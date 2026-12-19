@@ -1,0 +1,70 @@
+// Tourist ships (Star Colonies stage D): build list, liner card, Send tourists on a friend planet, tourists shown in the friend colony.
+// Run: desktop\node_modules\electron\dist\electron.exe tests\ui-tour-test.js   Shots: to-*.png
+process.env.PORT = '8805';
+process.env.AEROCHAT_TEST_SIGNUP = '1';
+const { app, BrowserWindow } = require('electron');
+const fs = require('fs'), path = require('path');
+const OUT = path.join(__dirname, '..');
+const DATA = path.join(OUT, 'uidata-tour');
+fs.rmSync(DATA, { recursive: true, force: true });
+const chat = require('C:/Users/Fekre/aero-chat/server.js');
+const civ = require('C:/Users/Fekre/aero-chat/civ.js');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const errors = [];
+let fails = 0;
+const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) fails++; };
+const BASE = 'http://127.0.0.1:8805';
+
+process.on('unhandledRejection', e => { console.log('CRASH ' + e.stack); app.exit(1); });
+app.whenReady().then(async () => {
+  await chat.start({ dataDir: DATA, log: () => {} });
+  const w = new BrowserWindow({ width: 1280, height: 800, show: false, webPreferences: { offscreen: true, backgroundThrottling: false } });
+  w.webContents.setFrameRate(30);
+  w.webContents.on('console-message', e => { if (e.level === 'error') errors.push(`${e.message} (line ${e.lineNumber})`); });
+  const js = code => w.webContents.executeJavaScript(`(async () => { try { ${code} } catch (e) { return 'STEPERR: ' + e.message; } })()`).then(r => { if (typeof r === 'string' && r.startsWith('STEPERR')) { console.log(r); errors.push(r); } return r; });
+  const shot = async n => { await wait(700); fs.writeFileSync(path.join(OUT, `to-${n}.png`), (await w.webContents.capturePage()).toPNG()); };
+  const key = async (k, ms) => { w.webContents.sendInputEvent({ type: 'keyDown', keyCode: k }); await wait(ms); w.webContents.sendInputEvent({ type: 'keyUp', keyCode: k }); await wait(200); };
+  const pos = () => js(`const n = document.querySelector('.cv-walker'); return n ? { x: parseFloat(n.style.left), y: parseFloat(n.style.top), say: n.querySelector('.cv-walk-say').className.includes('on') ? n.querySelector('.cv-walk-say').textContent : '' } : null;`);
+
+  await w.loadURL(`${BASE}/?quiet`);
+  await wait(500);
+  await js(`modeBtn.click(); nameIn.value='Nova'; pwIn.value='bubbles1'; pw2In.value='bubbles1'; signonBtn.click();`);
+  await wait(1500);
+
+  await w.loadURL(`${BASE}/?quiet`);
+  await wait(500);
+  await js(`modeBtn.click(); nameIn.value='Nova'; pwIn.value='bubbles1'; pw2In.value='bubbles1'; signonBtn.click();`);
+  await wait(1500);
+  await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
+  civ.api('nova', 'Nova', { type: 'civ.found', ptype: 'lush', name: 'Bubbleton' });
+  civ.api('bolt', 'Bolt', { type: 'civ.found', ptype: 'desert', name: 'Boltburg' });
+  const Wd = civ._world(), pn = Wd.players.nova, pb = Wd.players.bolt, T = civ._cfg.tour;
+  pn.ships.push({ id: 's90', cls: 'tourist', name: 'Sunny Liner', lvl: 1, hp: 64, hpT: Date.now(), at: pn.home, owner: 'nova', mission: null, paint: 'pink' });
+  Wd.planets[pn.home].colony.pop = 9;
+  await js(`coloniesBtn.click();`);
+  await wait(1300);
+  const nav = n => js(`const b = [...document.querySelectorAll('.cv-nav .btn')].find(x => /${n}/.test(x.textContent)); if (!b) return 'no'; b.click(); await new Promise(r => setTimeout(r, 1300)); return 'ok';`);
+  check(await nav('Hangar') === 'ok', 'hangar opens');
+  check(await js(`return [...document.querySelectorAll('.cv-shipcard')].some(c => /Sunny Liner/.test(c.textContent) && /Pick a friend/.test(c.textContent));`), 'liner card has Pick a friend’s colony');
+  check(await js(`return /Tourist Liner/.test(document.body.textContent);`), 'Tourist Liner is in the build list');
+  await shot('1-hangar');
+  check(await nav('Map') === 'ok', 'map opens');
+  check(await js(`const pl = [...document.querySelectorAll('.cv-pl')].find(n => (n.querySelector('.tag') || {}).textContent === 'Bolt'); if (!pl) return false; pl.click(); await new Promise(r => setTimeout(r, 700)); return /Send tourists/.test(document.body.textContent);`), 'friend planet card offers Send tourists');
+  check(await js('return /Park fighting ships here to guard Bolt/.test(document.body.textContent);'), 'friend planet card offers parking fighting ships');
+  await shot('2-pick');
+  check(await js(`const b = [...document.querySelectorAll('button')].find(x => /Bon voyage/.test(x.textContent)); if (!b) return false; b.click(); await new Promise(r => setTimeout(r, 1200)); return true;`), 'Bon voyage clicked');
+  const s = pn.ships.find(x => x.id === 's90');
+  check(s.mission && s.mission.type === 'tour' && s.mission.tourists === T.seats, 'liner is touring with ' + (s.mission && s.mission.tourists));
+  s.mission.arrive = Date.now() - 1;
+  civ.api('nova', 'Nova', { type: 'civ.state' });
+  check(s.mission.arrived && pb.log.some(l => /tourists from Nova/.test(l.text)), 'arrived: host told');
+  check(await nav('Hangar') === 'ok', 'hangar again');
+  check(await js(`return /tourists on holiday/.test(document.body.textContent);`), 'hangar shows tourists on holiday');
+  await nav('Map');
+  check(await js(`const pl = [...document.querySelectorAll('.cv-pl')].find(n => (n.querySelector('.tag') || {}).textContent === 'Bolt'); pl.click(); await new Promise(r => setTimeout(r, 700)); const b = [...document.querySelectorAll('button')].find(x => /Visit Bolt/.test(x.textContent)); b.click(); await new Promise(r => setTimeout(r, 1800)); return document.querySelectorAll('.cv-scene .cv-tourist').length;`) === T.seats, 'tourists stroll around the friend colony');
+  check(await js(`return /Nova/.test(document.querySelector('.cv-tourist .who').textContent);`), 'tourist group labelled');
+  await shot('3-tourists');
+  check(errors.length === 0, 'no console errors ' + JSON.stringify(errors.slice(0, 5)));
+  console.log(fails ? `\n${fails} FAILED` : '\nall passed');
+  app.exit(fails ? 1 : 0);
+});

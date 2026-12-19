@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AeroChat main window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&amp;display=swap">
+<style>
+body{margin:0;font-family:"Segoe UI","Nunito Sans",sans-serif}
+a{color:#0a6fb0}a:hover{color:#06507f}
+@keyframes tw{50%{opacity:.25;transform:scale(.6)}}
+.pane{border-radius:14px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(225,245,255,.45));backdrop-filter:blur(14px) saturate(170%);-webkit-backdrop-filter:blur(14px) saturate(170%);border:1px solid rgba(255,255,255,.95);box-shadow:0 0 0 1px rgba(0,70,130,.35),0 14px 34px rgba(0,40,100,.35)}
+.hd{height:36px;flex-shrink:0;display:flex;align-items:center;gap:8px;padding:0 10px;background:linear-gradient(180deg,#9fe0ff 0%,#3fb0ee 48%,#1590d8 52%,#4cc0f4 100%);border-bottom:1px solid #0b6fae;color:#fff;font-weight:700;font-size:14px;text-shadow:0 1px 2px rgba(0,40,90,.6);position:relative}
+.hd:after{content:"";position:absolute;left:0;right:0;top:0;height:48%;background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,.1));pointer-events:none}
+.orb{width:18px;height:18px;border-radius:50%;flex-shrink:0;background:radial-gradient(circle at 35% 30%,#f0ffd8,#5fcf2e 55%,#2e8f12);border:1px solid #fff}
+.gl{position:relative;overflow:hidden}.gl:after{content:"";position:absolute;left:4%;right:4%;top:1px;height:48%;border-radius:999px 999px 50% 50%;background:linear-gradient(rgba(255,255,255,.95),rgba(255,255,255,.12));pointer-events:none}
+.av{width:30px;height:30px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 0 0 1px rgba(60,170,240,.8),0 2px 5px rgba(0,60,120,.3);flex-shrink:0}
+.hb{height:22px;padding:0 9px;border-radius:999px;border:1px solid rgba(255,255,255,.9);background:rgba(255,255,255,.25);color:#fff;font:inherit;font-size:12px;font-weight:600;cursor:pointer;position:relative;z-index:1}
+.grp{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(215,240,255,.8));border:1px solid #fff;font-size:12px;font-weight:700;color:#0b5c94}
+.dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;background:radial-gradient(circle at 35% 30%,#eaffd0,#4ccf1c);border:1px solid #fff}
+.t{font-size:11px;color:#4f7a96;width:52px;flex-shrink:0;padding-top:2px}
+.tb{height:28px;min-width:28px;border-radius:6px;border:1px solid #9cc9e6;background:linear-gradient(#fff,#dff1fc);font:inherit;font-size:13px;color:#0b4f80;cursor:pointer}
+.spk{position:absolute;width:22px;height:22px;animation:tw 2.4s ease-in-out infinite;filter:drop-shadow(0 0 6px #fff)}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 800px; overflow: hidden">
+  <div style="position: absolute; inset: 0"><dc-import name="Scene" hint-size="1280px,800px"></dc-import></div>
+  <svg class="spk" aria-hidden="true" viewBox="0 0 20 20" style="left: 232px; top: 2px"><path d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8z" fill="#fff"></path></svg>
+  <svg class="spk" aria-hidden="true" viewBox="0 0 20 20" style="left: 996px; top: 268px; animation-delay: -1.2s"><path d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8z" fill="#fff"></path></svg>
+
+  <div style="position: absolute; inset: 14px; display: flex; gap: 12px">
+
+    <div class="pane" style="width: 212px; flex-shrink: 0">
+      <div class="hd"><span class="orb"></span>Chat Rooms</div>
+      <div style="padding: 8px; display: flex; flex-direction: column; gap: 4px">
+        <div style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; border-radius: 9px; background: linear-gradient(180deg,#e9f8ff,#b9e3fb); border: 1px solid #fff; box-shadow: 0 0 0 1px #6cbcec"><img class="av" src="/_blob/1779bdc5a0d28fae158bd46c93d58877" alt="" style="width: 24px; height: 24px"><b style="font-size: 14px; color: #08304f; flex-grow: 1">Lobby</b><span style="font-size: 11px; font-weight: 700; color: #0b5c94; background: #fff; border-radius: 999px; padding: 1px 8px; border: 1px solid #9cc9e6">2</span></div>
+        <div style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px"><img class="av" src="/_blob/84aece67b66ee6122ead5171bf0e2a33" alt="" style="width: 24px; height: 24px"><span style="font-size: 14px; color: #08304f; flex-grow: 1">Gaming</span><span style="font-size: 11px; font-weight: 700; color: #4f7a96; background: rgba(255,255,255,.85); border-radius: 999px; padding: 1px 8px">0</span></div>
+        <div style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px"><img class="av" src="/_blob/814af7782cd8de27ab78a5048b361312" alt="" style="width: 24px; height: 24px"><span style="font-size: 14px; color: #08304f; flex-grow: 1">Music</span><span style="font-size: 11px; font-weight: 700; color: #4f7a96; background: rgba(255,255,255,.85); border-radius: 999px; padding: 1px 8px">0</span></div>
+        <div style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px"><img class="av" src="/_blob/c1d6bb3e85665c112097447732afd811" alt="" style="width: 24px; height: 24px"><span style="font-size: 14px; color: #08304f; flex-grow: 1">Sky Lounge</span><span style="font-size: 11px; font-weight: 700; color: #4f7a96; background: rgba(255,255,255,.85); border-radius: 999px; padding: 1px 8px">0</span></div>
+      </div>
+      <div style="flex-grow: 1"></div>
+      <div style="display: flex; gap: 5px; padding: 8px; border-top: 1px solid rgba(255,255,255,.9)">
+        <input placeholder="Find or make a room" aria-label="Find or make a room" style="flex-grow: 1; min-width: 0; height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid #9cc9e6; font: inherit; font-size: 12px; outline: 0">
+        <button aria-label="Private room" class="tb" style="border-radius: 999px; width: 30px"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0b4f80" stroke-width="2.6"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></button>
+        <button class="gl" style="height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid #0b6fae; background: linear-gradient(180deg,#86d9ff,#1e98e0 50%,#0b7cc4 51%,#43b8f2); color: #fff; font-weight: 700; font-size: 12px">Go</button>
+      </div>
+      <div style="padding: 0 8px 8px; display: flex; flex-direction: column; gap: 7px">
+        <div style="position: relative; height: 126px; border-radius: 10px; overflow: hidden; border: 2px solid #fff; box-shadow: 0 0 0 1px #6cbcec">
+          <img src="/_blob/c1d6bb3e85665c112097447732afd811" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 30%; filter: saturate(1.4) brightness(1.1)"><img src="/_blob/173c63143268e0281c3091d707b04ff6" alt="" style="position: absolute; left: 0; bottom: 0; width: 100%; height: 55%; object-fit: cover; filter: saturate(1.5) brightness(1.2); -webkit-mask-image: linear-gradient(transparent, #000 40%); mask-image: linear-gradient(transparent, #000 40%)">
+          <div style="position: absolute; left: 72px; top: 56px; width: 52px; height: 48px; border-radius: 50% 50% 46% 46%; background: radial-gradient(circle at 34% 26%,#ffffff 0,#bff0ff 14%,#3ab4f2 55%,#0a74c4); box-shadow: 0 6px 10px rgba(0,50,40,.35), inset -4px -6px 10px rgba(0,40,110,.35)"><span style="position: absolute; left: 14px; top: 18px; width: 6px; height: 8px; border-radius: 50%; background: #08304f"></span><span style="position: absolute; left: 30px; top: 18px; width: 6px; height: 8px; border-radius: 50%; background: #08304f"></span><span style="position: absolute; left: 20px; top: 30px; width: 12px; height: 5px; border-radius: 0 0 8px 8px; background: #08304f"></span></div>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between"><b style="font-size: 12px; color: #08304f">Bubbles</b><span style="font-size: 12px; font-weight: 800; color: #0b5c94; background: #fff; border: 1px solid #9cc9e6; border-radius: 999px; padding: 2px 10px">150</span></div>
+        <div style="display: flex; gap: 6px"><button class="gl" style="flex: 1 1 0; height: 28px; border-radius: 999px; border: 1px solid #0b6fae; background: linear-gradient(180deg,#86d9ff,#1e98e0 50%,#0b7cc4 51%,#43b8f2); color: #fff; font-weight: 700; font-size: 12px">Pet Shop</button><button class="gl" style="flex: 1 1 0; height: 28px; border-radius: 999px; border: 1px solid #5a2fb0; background: linear-gradient(180deg,#d6c2ff,#8a5cf0 50%,#6d3fe0 51%,#a07cf6); color: #fff; font-weight: 700; font-size: 12px">Galaxy</button></div>
+        <button class="gl" style="height: 30px; border-radius: 999px; border: 1px solid #3c8f10; background: linear-gradient(180deg,#c9f78c,#68c625 50%,#4aa912 51%,#8adf47); color: #fff; font-weight: 800; font-size: 13px; text-shadow: 0 1px 1px rgba(20,70,0,.6)">Star Colonies</button>
+      </div>
+    </div>
+
+    <div class="pane" style="flex-grow: 1; min-width: 0">
+      <div class="hd"><span class="orb"></span>Lobby<span style="flex-grow: 1"></span><button class="hb">Topic</button><button class="hb">Invite</button><button class="hb" aria-label="Mute sounds">♪</button></div>
+      <div style="height: 58px; flex-shrink: 0; position: relative; overflow: hidden; border-bottom: 1px solid rgba(255,255,255,.9)">
+        <img src="/_blob/1779bdc5a0d28fae158bd46c93d58877" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 62%; filter: saturate(1.5) brightness(1.1)">
+        <div style="position: absolute; inset: 0; background: linear-gradient(90deg,rgba(0,60,110,.5),rgba(0,60,110,0) 60%)"></div>
+        <div style="position: absolute; left: 14px; top: 18px; color: #fff; font-size: 13px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,30,60,.8)">Topic: welcome to the lobby, be nice and have fun</div>
+      </div>
+      <div style="flex-grow: 1; min-height: 0; padding: 12px 14px; display: flex; flex-direction: column; gap: 7px; background: rgba(255,255,255,.55)">
+        <div style="align-self: center; padding: 3px 12px; border-radius: 999px; background: linear-gradient(180deg,#f2ffe6,#d3f5ad); border: 1px solid #9fd86a; font-size: 12px; color: #2c6a00"><span style="color: #557a3a">3:18 AM</span> <b>AeroHost:</b> <i>Marina has entered the room.</i></div>
+        <div style="align-self: center; padding: 3px 12px; border-radius: 999px; background: linear-gradient(180deg,#f2ffe6,#d3f5ad); border: 1px solid #9fd86a; font-size: 12px; color: #2c6a00"><span style="color: #557a3a">3:18 AM</span> <b>AeroHost:</b> <i>Coralie has entered the room.</i></div>
+        <div style="display: flex; align-items: flex-start; gap: 8px"><span class="t">3:18 AM</span><img class="av" src="/_blob/c8ce81a929134d3b979b3521b016da0b" alt="" style="width: 22px; height: 22px"><div style="font-size: 14px; color: #12364d"><b style="color: #0a6fb0">Coralie:</b> hiii welcome to the lobby</div></div>
+        <div style="display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; border-radius: 6px; background: rgba(200,232,252,.55)"><span class="t">3:18 AM</span><img class="av" src="/_blob/30eea762c824c8a85b685c27aa741b7a" alt="" style="width: 22px; height: 22px"><div style="font-size: 14px; color: #12364d"><b style="color: #0a6fb0">Marina:</b> hey Coralie! love the new look</div></div>
+        <div style="align-self: center; padding: 3px 12px; border-radius: 999px; background: linear-gradient(180deg,#f7efff,#e2d1ff); border: 1px solid #b89af0; font-size: 12px; color: #5a2fb0"><span style="color: #74609e">3:18 AM</span> <b>AeroHost:</b> <i>Coralie rolled 2 6-sided dice: 2 3</i></div>
+        <div style="display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; border-radius: 6px; background: rgba(200,232,252,.55)"><span class="t">3:18 AM</span><img class="av" src="/_blob/30eea762c824c8a85b685c27aa741b7a" alt="" style="width: 22px; height: 22px"><div style="font-size: 14px; color: #12364d"><b style="color: #0a6fb0">Marina:</b> want to see my pet?</div></div>
+        <div style="display: flex; align-items: flex-start; gap: 8px"><span class="t">3:18 AM</span><img class="av" src="/_blob/c8ce81a929134d3b979b3521b016da0b" alt="" style="width: 22px; height: 22px"><div style="font-size: 14px; color: #12364d"><b style="color: #0a6fb0">Coralie:</b> yes!!</div></div>
+      </div>
+      <div style="flex-shrink: 0; padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 8px; background: linear-gradient(180deg,rgba(240,250,255,.92),rgba(215,238,252,.92)); border-top: 1px solid #fff">
+        <div style="display: flex; align-items: center; gap: 6px">
+          <select aria-label="Font" style="height: 28px; border-radius: 6px; border: 1px solid #9cc9e6; font: inherit; font-size: 12px; width: 120px"><option>Segoe UI</option></select>
+          <select aria-label="Size" style="height: 28px; border-radius: 6px; border: 1px solid #9cc9e6; font: inherit; font-size: 12px"><option>Normal</option></select>
+          <span style="width: 1px; height: 20px; background: #9cc9e6"></span>
+          <button class="tb" aria-label="Bold"><b>B</b></button><button class="tb" aria-label="Italic"><i>I</i></button><button class="tb" aria-label="Underline"><u>U</u></button>
+          <span style="width: 1px; height: 20px; background: #9cc9e6"></span>
+          <button class="tb" aria-label="Text color"><span style="display: inline-block; width: 14px; height: 14px; border-radius: 3px; background: #1565c0; vertical-align: middle"></span></button>
+          <button class="tb" aria-label="Highlight"><span style="display: inline-block; width: 14px; height: 14px; border-radius: 3px; background: #fff59d; border: 1px solid #ccc; vertical-align: middle"></span></button>
+          <span style="width: 1px; height: 20px; background: #9cc9e6"></span>
+          <button class="tb" aria-label="Emoticons"><span style="display: inline-block; width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 35% 30%,#fff7b0,#ffc21a); vertical-align: middle"></span></button>
+          <button class="tb" aria-label="Roll dice"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0b4f80" stroke-width="2.2" style="vertical-align: middle"><rect x="4" y="4" width="16" height="16" rx="4"></rect><circle cx="9" cy="9" r="1.2" fill="#0b4f80"></circle><circle cx="15" cy="15" r="1.2" fill="#0b4f80"></circle></svg></button>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <textarea aria-label="Message" placeholder="Say something nice… (Enter to send, /help for commands)" style="flex-grow: 1; height: 52px; resize: none; padding: 9px 12px; border-radius: 10px; border: 1px solid #8cbcd9; box-shadow: inset 0 2px 3px rgba(0,60,110,.15); font: inherit; font-size: 14px; outline: 0"></textarea>
+          <button class="gl" style="width: 84px; border-radius: 12px; border: 1px solid #3c8f10; background: linear-gradient(180deg,#c9f78c,#68c625 50%,#4aa912 51%,#8adf47); color: #fff; font-weight: 800; font-size: 15px; text-shadow: 0 1px 1px rgba(20,70,0,.6)">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="width: 262px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px">
+      <div class="pane" style="height: 256px; flex-shrink: 0">
+        <div class="hd"><span class="orb"></span>People Here<span style="flex-grow: 1"></span><span style="position: relative; z-index: 1">2</span></div>
+        <div style="padding: 8px; display: flex; flex-direction: column; gap: 2px">
+          <div style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 6px"><span class="dot"></span><img class="av" src="/_blob/c8ce81a929134d3b979b3521b016da0b" alt=""><span style="font-size: 14px; color: #08304f">Coralie</span></div>
+          <div style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 6px"><span class="dot"></span><img class="av" src="/_blob/30eea762c824c8a85b685c27aa741b7a" alt=""><span style="font-size: 14px; color: #08304f">Marina (you)</span></div>
+        </div>
+      </div>
+      <div class="pane" style="flex-grow: 1; min-height: 0">
+        <div class="hd"><span class="orb"></span>Buddy List<span style="flex-grow: 1"></span><button class="hb" aria-label="Add buddy">+</button><button class="hb" aria-label="Galaxy">✦</button><button class="hb" aria-label="Settings">⚙</button></div>
+        <div style="padding: 8px; display: flex; flex-direction: column; gap: 5px; flex-grow: 1">
+          <div class="grp">▼ Buddies <span style="font-weight: 400">(0/0)</span></div>
+          <div class="grp">▼ Family <span style="font-weight: 400">(0/0)</span></div>
+          <div class="grp">▼ Co-Workers <span style="font-weight: 400">(0/0)</span></div>
+          <div class="grp">▼ Everyone Online <span style="font-weight: 400">(1)</span></div>
+          <div style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px"><span class="dot"></span><img class="av" src="/_blob/c8ce81a929134d3b979b3521b016da0b" alt=""><span style="font-size: 14px; color: #08304f">Coralie</span></div>
+          <div class="grp">▶ Offline <span style="font-weight: 400">(0)</span></div>
+        </div>
+        <div style="flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: linear-gradient(180deg,rgba(255,255,255,.85),rgba(215,238,252,.9)); border-top: 1px solid #fff">
+          <img class="av" src="/_blob/30eea762c824c8a85b685c27aa741b7a" alt="" style="width: 36px; height: 36px">
+          <div style="flex-grow: 1"><div style="font-weight: 800; font-size: 14px; color: #08304f">Marina</div><div style="font-size: 12px; color: #2a7a2a">Online</div></div>
+          <button class="tb" style="border-radius: 999px; padding: 0 10px; font-size: 12px">Sign Off</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
