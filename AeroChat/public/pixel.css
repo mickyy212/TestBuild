@@ -1,0 +1,217 @@
+/* Pixel layer (pixel stage 1, 2026-12-15). Loads after handmade.css; everything is scoped to html.px,
+   which pixel.js sets (off with ?classic or ?nopixel). Art: /art/px-*.png, drawn by tools/pixel-art.js.
+   Readability rule: text never sits straight on art. It sits on white plates, on pale title bars, or in white panes. */
+
+/* ---------- jellyfish cursor (colour chosen in Preferences > General; pixel.js sets the vars) ---------- */
+html.px { --px-cur: url(/art/px-cur-blue.png) 1 1, auto; --px-hand: url(/art/px-cur-blue-hand.png) 1 1, pointer; --px-text: url(/art/px-cur-text.png) 8 12, text; }
+html.px, html.px body, html.px #app, html.px #signon, html.px #galaxy { cursor: var(--px-cur); }
+html.px button, html.px .btn, html.px .tb-btn, html.px .tab, html.px select, html.px label, html.px a, html.px .list li:not(.empty),
+html.px .swatch, html.px .xbtn, html.px [onclick], html.px .habitat, html.px #meIcon, html.px .linkish, html.px .px-swatch { cursor: var(--px-hand) !important; }
+html.px input[type=text], html.px input[type=password], html.px textarea { cursor: var(--px-text) !important; }
+html.px.px-cur-off, html.px.px-cur-off * { --px-cur: auto; --px-hand: pointer; --px-text: text; }
+
+/* ---------- wallpaper: the pixel city with bubbles ---------- */
+html.px.hm #sky .kb, html.px.hm #signonScene .kb, html.px.hm .ph-gate .bg { content: url(/art/px-wall.png) !important; object-position: 50% 100% !important; image-rendering: pixelated; }
+html.px #sky, html.px #signonScene { background: #57aaf5; }
+html.px .px-bub { position: absolute; bottom: -40px; image-rendering: pixelated; pointer-events: none; animation: px-rise linear infinite; z-index: 1; }
+@keyframes px-rise { 0% { transform: translate(0, 0); } 25% { transform: translate(6px, -25vh); } 50% { transform: translate(0, -50vh); } 75% { transform: translate(-6px, -75vh); } 100% { transform: translate(0, -110vh); } }
+@media (prefers-reduced-motion: reduce) { html.px .px-bub { display: none; } }
+
+/* the app frame is see-through now, so the wallpaper shows between the panes */
+html.px.hm #app { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; padding: 10px !important; gap: 10px !important; }
+html.px.hm #app .stack { gap: 10px !important; }
+
+/* ---------- panes: pixel frame (2-step corners, navy line, pale-blue bevel) and a hard pixel shadow ---------- */
+html.px.hm body.ph #app > .col.win, html.px.hm body.ph #app > .stack > .win, html.px.hm #app > .col.win, html.px.hm #app > .stack > .win,
+html.px.hm .float, html.px.hm #signon .win, html.px.hm body.ph #signon .win {
+  border: 6px solid transparent !important; border-image: url(/art/px-frame.png) 3 fill / 6px stretch !important; image-rendering: pixelated;
+  border-radius: 0 !important; background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  box-shadow: 4px 4px 0 rgba(10, 40, 90, .35) !important; padding: 0 !important; }
+html.px.hm .float > :not(.titlebar), html.px.hm #signon .win > :not(.titlebar) { border-left: 0 !important; border-right: 0 !important; }
+html.px.hm .float > :last-child, html.px.hm #signon .win > :last-child { border-bottom: 0 !important; }
+
+/* title bars: stepped aqua bands, navy bold text (contrast 9:1) */
+html.px.hm #app .titlebar, html.px.hm body.ph #app .titlebar, html.px.hm .float > .titlebar, html.px.hm #signon .titlebar {
+  background: url(/art/px-titlebar.png) repeat-x 0 0 / 4px 100% !important; image-rendering: pixelated;
+  color: #0b2a5c !important; text-shadow: 1px 1px 0 rgba(255, 255, 255, .8) !important; font-weight: 700 !important;
+  border-bottom: 2px solid #1d4f8f !important; min-height: 26px !important; padding: 2px 6px !important; }
+html.px.hm #app .win > .titlebar + * { border-top: 0 !important; }
+html.px .px-ti { width: 16px; height: 16px; flex: none; vertical-align: -3px; image-rendering: pixelated; margin-right: 5px; }
+
+/* ---------- buttons: pixel Aero (2 gloss bands, cut corners) ---------- */
+html.px.hm .btn, html.px.hm button.btn, html.px.hm .tb-btn, html.px.hm .lockbtn, html.px.hm .mbtn, html.px.hm .xbtn {
+  border-radius: 0 !important; border: 2px solid #3c6a9e !important; min-height: 24px;
+  background: linear-gradient(#fff 0 3px, #eef6fd 3px 50%, #d3e7f8 50% 75%, #bcd8f1 75%) !important;
+  box-shadow: inset 0 2px 0 #fff !important; color: #0b2a5c !important; font-weight: 600 !important;
+  clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 0 calc(100% - 2px), 0 2px);
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+html.px.hm .btn:hover:not(:disabled), html.px.hm .tb-btn:hover, html.px.hm .lockbtn:hover, html.px.hm .mbtn:hover {
+  background: linear-gradient(#f0fbff 0 3px, #d6f1ff 3px 50%, #a9dcfb 50% 75%, #86caf5 75%) !important; border-color: #1f72b8 !important; }
+html.px.hm .btn:active:not(:disabled), html.px.hm .tb-btn:active { background: linear-gradient(#a9d9f7, #7cc0ee 50%, #5aa9e3 50%) !important; transform: translateY(1px) !important; }
+html.px.hm .btn.green, html.px.hm .hm-primary, html.px.hm #sendBtn, html.px.hm #coloniesBtn {
+  border-color: #24731a !important; color: #fff !important; text-shadow: 1px 1px 0 #24731a !important;
+  background: linear-gradient(#d8ffbd 0 3px, #a8ec7a 3px 50%, #6ccf45 50% 75%, #4cb22c 75%) !important; }
+html.px.hm .btn.green:hover:not(:disabled), html.px.hm .hm-primary:hover, html.px.hm #sendBtn:hover, html.px.hm #coloniesBtn:hover {
+  background: linear-gradient(#e6ffd2 0 3px, #bcf394 3px 50%, #80dc58 50% 75%, #5cc23a 75%) !important; }
+html.px.hm .btn:disabled { color: #7a8796 !important; text-shadow: none !important; background: #eef2f6 !important; border-color: #a9b6c4 !important; }
+html.px.hm .titlebar .tb-btn { background: transparent !important; border-color: transparent !important; box-shadow: none !important; min-height: 22px; height: 22px; padding: 0 4px !important; }
+html.px.hm .titlebar .tb-btn:hover { background: rgba(255, 255, 255, .7) !important; border-color: #1f72b8 !important; }
+html.px.hm .float .titlebar .xbtn { border-color: #6e1a0e !important; color: #fff !important; background: linear-gradient(#ffb3a3 0 3px, #f0705a 3px 50%, #d24a30 50%) !important; text-shadow: 1px 1px 0 #6e1a0e !important; margin: 0 !important; }
+
+/* pixel icons on buttons (16px). Icon-only toolbar buttons drop their word label; the tooltip keeps the name. */
+html.px.hm .px-ico::before { content: "" !important; display: inline-block !important; width: 16px; height: 16px; flex: none; image-rendering: pixelated; background: var(--ico) center / 16px 16px no-repeat; }
+html.px.hm .px-ico.px-only.hm-word::after { content: none !important; }
+html.px.hm .px-ico.px-only { font-size: 0 !important; min-width: 26px; padding: 0 3px !important; }
+html.px #topicBtn { --ico: url(/art/px-i-topic.png); }
+html.px #inviteBtn { --ico: url(/art/px-i-invite.png); }
+html.px #muteBtn { --ico: url(/art/px-i-sound.png); }
+html.px #muteBtn.px-muted { --ico: url(/art/px-i-mute.png); }
+html.px #addBuddyBtn { --ico: url(/art/px-i-add.png); }
+html.px #galaxyBtn2, html.px #galaxyBtn { --ico: url(/art/px-i-galaxy.png); }
+html.px #dirBtn { --ico: url(/art/px-i-dir.png); }
+html.px #inviteFriendBtn { --ico: url(/art/px-i-ticket.png); }
+html.px #prefsBtn { --ico: url(/art/px-i-gear.png); }
+html.px #lockBtn { --ico: url(/art/px-i-lock.png); }
+html.px #petShopBtn { --ico: url(/art/px-i-shop.png); }
+html.px #coloniesBtn { --ico: url(/art/px-i-rocket.png); }
+html.px #sendBtn { --ico: url(/art/px-i-send.png); }
+html.px #lockBtn.on, html.px #lockBtn[aria-pressed=true] { background: linear-gradient(#fff3b8, #ffcf3f) !important; }
+
+/* ---------- pane art: each list sits on a white pane with a small pixel scene along its bottom ---------- */
+html.px.hm #app #rooms, html.px.hm #app #people, html.px.hm #app #buddies {
+  background-color: #fff !important; background-repeat: no-repeat !important; background-position: 50% 100% !important;
+  background-size: 100% auto !important; image-rendering: pixelated; padding-bottom: 64px !important; }
+html.px.hm #app #rooms { background-image: url(/art/px-strip-sky.png) !important; }
+html.px.hm #app #people { background-image: url(/art/px-strip-reef.png) !important; }
+html.px.hm #app #buddies { background-image: url(/art/px-strip-meadow.png) !important; }
+/* list rows carry their own white plate so a name is readable wherever it lands */
+html.px.hm .list li, html.px.hm body.ph .list li { background: rgba(255, 255, 255, .9) !important; margin: 1px 3px !important; }
+html.px.hm .list li.empty { background: rgba(255, 255, 255, .9) !important; color: #3d5470 !important; }
+html.px.hm .list li:hover:not(.empty) { background: #e3f4ff !important; border-color: #5fb0f0 !important; }
+html.px.hm .list li.on, html.px.hm body.ph .list li.on { background: #c9ecff !important; border-color: #1f72b8 !important; }
+html.px.hm .group-h, html.px.hm body.ph .group-h { background: rgba(255, 255, 255, .9) !important; color: #0b2a5c !important; }
+html.px.hm .room-av, html.px.hm body.ph .room-av { image-rendering: pixelated; border: 0 !important; border-radius: 0 !important; background: none !important; object-fit: contain; }
+
+/* ---------- the main chat: lagoon backdrop, every message on its own plate ---------- */
+html.px.hm #app #log { background: #f9c6c6 url(/art/px-lagoon.png) 50% 100% / cover no-repeat !important; image-rendering: pixelated; padding: 6px 4px !important; }
+html.px.hm #log .line { width: fit-content; max-width: calc(100% - 12px); box-sizing: border-box; margin: 0 4px 3px !important; padding: 2px 8px !important;
+  background: rgba(255, 255, 255, .93) !important; border: 2px solid rgba(29, 79, 143, .55) !important; color: #1e1e1e !important;
+  clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 0 calc(100% - 2px), 0 2px); image-rendering: auto; }
+html.px.hm #log .line.sys, html.px.hm #log .line.galaxy, html.px.hm #log .line.enter, html.px.hm #log .line.roll {
+  background: rgba(232, 246, 255, .9) !important; border-color: rgba(29, 79, 143, .3) !important; color: #3d5470 !important; }
+html.px.hm #log .line.sys *, html.px.hm #log .line.galaxy *, html.px.hm #log .line.enter * { color: #3d5470 !important; }
+html.px.hm #log .line .ts { color: #5a6b80 !important; }
+html.px.hm #typing { background: #fff; }
+html.px.hm #typing:not(:empty) { color: #3d5470; }
+
+/* ---------- sign-on: pixel logo and the lagoon picture ---------- */
+html.px.hm .logo { background: url(/art/px-logo.png) center / 64px 64px no-repeat #e8f6ff !important; image-rendering: pixelated; border-radius: 0 !important; }
+html.px .ph-so-pic img { content: url(/art/px-lagoon.png); object-fit: cover; image-rendering: pixelated; }
+html.px .ph-so-pic .cap, html.px .ph-fishbub, html.px .ph-spark { display: none !important; }
+
+/* ---------- pixel scroll bars ---------- */
+html.px ::-webkit-scrollbar { width: 12px; height: 12px; }
+html.px ::-webkit-scrollbar-track { background: #e8f2fb; border-left: 2px solid #c2d6ea; border-radius: 0; }
+html.px ::-webkit-scrollbar-thumb { border-radius: 0; border: 2px solid #1d4f8f; background: linear-gradient(90deg, #c9ecff 0 3px, #7fc4fa 3px 6px, #4a9fe8 6px); }
+
+/* ---------- cursor picker (Preferences > General) ---------- */
+html.px .px-curpick { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0 10px; }
+html.px .px-swatch { width: 40px; height: 40px; border: 2px solid #a9bdd6; background: #fff center / 32px 32px no-repeat; image-rendering: pixelated; padding: 0; }
+html.px .px-swatch.on { border-color: #1f72b8; background-color: #c9ecff; }
+html.px .px-swatch.off { width: auto; padding: 0 8px; font-size: 12px; }
+html.px body.ph .ph-so .brand::before { background: url(/art/px-logo.png) center / 48px 48px no-repeat #e8f6ff !important; image-rendering: pixelated; border-radius: 0 !important; border: 2px solid #1d4f8f !important; box-shadow: 3px 3px 0 rgba(10, 40, 90, .3) !important; }
+
+/* ---------- pixel stage 2: avatars ---------- */
+html.px .bicon.pxav { background: #fff !important; border-radius: 0 !important; border: 2px solid #1d4f8f !important; box-shadow: 2px 2px 0 rgba(10, 40, 90, .3) !important; overflow: hidden; transform: none !important; }
+html.px .bicon.pxav::after { display: none; }
+html.px .bicon.pxav > img { width: 100%; height: 100%; display: block; image-rendering: pixelated; border-radius: 0 !important; object-fit: cover; }
+html.px .av-builder { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 2px solid #a8d8ff; padding: 8px; margin-bottom: 6px; }
+html.px .av-side { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: none; }
+html.px .av-prev { width: 96px; height: 96px; image-rendering: pixelated; border: 2px solid #1d4f8f; box-shadow: 3px 3px 0 rgba(10, 40, 90, .3); }
+html.px .av-main { flex: 1; min-width: 0; }
+html.px .av-tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 6px; }
+html.px .av-tab { font: 12px "Segoe UI", sans-serif; padding: 2px 8px; border: 1px solid #7fa6cc; background: #eef6fd; color: #1d3f66; }
+html.px .av-tab.on { background: #bfe4ff; border-color: #1d4f8f; font-weight: 600; }
+html.px .av-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px; }
+html.px .av-lbl { width: 72px; flex: none; font-size: 12px; color: #3d6584; padding-top: 4px; }
+html.px .av-opts, html.px .av-sw { display: flex; flex-wrap: wrap; gap: 3px; }
+html.px .av-opts button { width: 36px; height: 36px; padding: 0; border: 2px solid #c6d8ec; background: #fff; }
+html.px .av-opts button img { width: 32px; height: 32px; display: block; image-rendering: pixelated; }
+html.px .av-sw button { width: 20px; height: 20px; padding: 0; border: 2px solid #fff; outline: 1px solid #7fa6cc; }
+html.px .av-opts button.on, html.px .av-sw button.on { border-color: #1d4f8f; outline: 2px solid #ffcf3f; }
+
+/* ---------- pixel stage 2: stickers in chat + picker ---------- */
+.px-emo { width: 32px; height: 32px; vertical-align: middle; image-rendering: pixelated; margin: -6px 1px -4px; }
+.emoji-grid.pxgrid { grid-template-columns: repeat(7, 1fr); }
+.emoji-grid.pxgrid button { height: 40px; display: flex; align-items: center; justify-content: center; }
+.emoji-grid.pxgrid button img, .px-tabimg { image-rendering: pixelated; }
+.emoji-grid.pxgrid button img { width: 32px; height: 32px; }
+.px-tabimg { width: 16px; height: 16px; vertical-align: middle; }
+html.px .bicon.pxav.sm > img { image-rendering: auto; }
+html.px .fbtn.px-emobtn { font-size: 0 !important; }
+html.px .fbtn.px-emobtn img { width: 16px; height: 16px; image-rendering: pixelated; display: block; }
+
+/* ---------- pixel stage 3: Star Colonies, pet, pet galaxy (sprites from tools/pixel-civ.js + public/pxpet.js) ---------- */
+html.px .px-spr, html.px .pxpet { image-rendering: pixelated; image-rendering: crisp-edges; }
+html.px .px-spr { display: inline-block; vertical-align: middle; -webkit-user-drag: none; }
+html.px #galaxy.pxbg { background: #0a1438 url(/art/px-space.png) center / cover no-repeat; image-rendering: pixelated; }
+html.px #galaxy.pxbg-wall { background: #3a92ee url(/art/px-wall.png) center bottom / cover no-repeat; }
+/* planets */
+html.px .cvp.pxp { background: none !important; box-shadow: none; }
+html.px .cvp.pxp > img { position: absolute; inset: 0; }
+html.px .cvp.pxp.unknown { opacity: .8; }
+html.px .pxring { position: absolute; left: 50%; top: 50%; border-radius: 50%; border-style: solid; border-color: #ffe6a0; transform: translate(-50%, -50%) rotate(-16deg); pointer-events: none; box-shadow: 0 0 0 1px #8a5a10; }
+html.px .gplanet.pxgp { background: none !important; box-shadow: none !important; position: relative; }
+html.px .gplanet.pxgp .pxring { position: absolute; }
+/* colony scene */
+html.px .cv-scene.pxsc { background: #57aaf5; }
+html.px .cv-scene .px-sky { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; pointer-events: none; }
+html.px .cv-ground.pxg { image-rendering: pixelated; box-shadow: 0 -4px 0 rgba(255,255,255,.55), 0 -8px 0 rgba(255,255,255,.18), inset 0 10px 0 rgba(255,255,255,.18) !important; }
+html.px .cv-bld .bub.pxb { background: none !important; box-shadow: none !important; border: 0 !important; border-radius: 0; overflow: visible; }
+html.px .cv-bld .bub.pxb > img { filter: drop-shadow(0 2px 0 rgba(10,40,70,.25)); }
+html.px .cv-crops .pxcrop { filter: none; }
+html.px .cv-crops .pxcrop img { display: block; }
+html.px .cv-colonist { width: 18px; height: 24px; }
+html.px .cv-colonist .pxhat, html.px .cv-hatprev .pxhat { position: absolute; left: 50%; transform: translateX(-50%); top: -7px; }
+html.px .cv-hatprev .pxhat { top: 0; }
+html.px .cv-hatprev > img.cv-cn { position: absolute; bottom: 0; left: 7px; }
+html.px .cv-flag .cloth.pxcloth { background: none; box-shadow: none; padding: 0; left: -1px; top: -4px; }
+html.px .ph-moon.pxmoon img { border-radius: 0; object-fit: contain; width: 40px; height: 40px; margin: -20px 0 0 -20px; box-shadow: none; filter: none; }
+html.px .ph-ufo-art > img { position: absolute; left: 0; top: 4px; filter: drop-shadow(0 0 8px rgba(160,110,255,.6)); }
+html.px .cv-swatch, html.px .cv-sw.pxsw { background-size: cover; image-rendering: pixelated; border-radius: 4px; box-shadow: 0 0 0 2px #1d4f8f; }
+/* build tab: pixel building instead of the photo + emoji */
+html.px .cv-row .ic > img.px-spr, html.px .cv-grid .prev > img.px-spr { display: block; margin: 0 auto; }
+/* pet + habitats */
+html.px .habitat .hab-bg.pxhab { display: block !important; position: absolute; inset: 0; background-size: cover; background-position: center bottom; image-rendering: pixelated; pointer-events: none; }
+html.px body.ph .habitat { background: #57aaf5 !important; }
+html.px .habitat .hab-poop { line-height: 0; }
+html.px .sun-wrap img.sunb { position: absolute; }
+html.px img.sunb { box-shadow: none !important; border: 0 !important; background: none !important; border-radius: 0 !important; filter: drop-shadow(0 0 18px rgba(255,210,100,.7)); }
+
+/* ---- pixel stage 5: pixel icons for the common Star Colonies emoji (pixel.js swaps them in; the emoji text stays, hidden) ---- */
+html.px .px-ic { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.22em; overflow: hidden; text-indent: 3em; white-space: nowrap;
+  color: transparent; background: center / contain no-repeat; image-rendering: pixelated; line-height: 1; font-style: normal; }
+html.px .px-ic::selection { color: transparent; }
+
+/* ---------- Stage 1 message extras: hover tools, reactions, quotes in the pixel look ---------- */
+html.px .msg-tools { border-radius: 0; border: 2px solid #1b2033; box-shadow: 2px 2px 0 #1b2033; background: #fff; }
+html.px .msg-react { border-radius: 0 !important; border: 2px solid rgba(29, 79, 143, .55) !important; }
+html.px .msg-react.on { background: #cfeeff !important; border-color: #1d4f8f !important; }
+html.px .reply-bar { border-radius: 0; border: 2px solid #1b2033; background: #e8f6ff; }
+html.px .msg-quote { border-left: 3px solid rgba(29, 79, 143, .55); }
+
+/* ---------- Stage 2 @mentions in the pixel look ---------- */
+html.px #log .line.mention-me, html.px.hm #log .line.mention-me { background: #fff1c9 !important; box-shadow: inset 4px 0 0 #f0b429, 2px 2px 0 rgba(27, 32, 51, .35) !important; }
+html.px .at-name { border-radius: 0; }
+html.px .list .count.mention-n, html.hm .list .count.mention-n, html.hm body.ph .list .count.mention-n { background: #ffd58a !important; border: 2px solid #c98a12 !important; border-radius: 0 !important; color: #5a3a00 !important; font-weight: 700 !important; padding: 0 3px; }
+html.px .at-pop { border-radius: 0; border: 2px solid #1b2033; box-shadow: 2px 2px 0 #1b2033; }
+
+/* ---------- Stages 3-5 (code, spoilers, pins, search, link cards, polls, groups) in the pixel look ---------- */
+html.px .msg-code, html.px .msg-ic, html.px .poll, html.px .poll-opt, html.px .link-card, html.px .link-card .lc-img img, html.px .pins-pop, html.px .spoiler, html.px .sr-item mark { border-radius: 0 !important; }
+html.px .msg-code, html.px .poll, html.px .link-card { border: 2px solid rgba(29, 79, 143, .55); }
+html.px .link-card { border-left: 4px solid #1d4f8f; }
+html.px .poll-opt { border: 2px solid rgba(29, 79, 143, .35); }
+html.px .poll-opt.mine { border-color: #1d4f8f; }
+html.px .poll-opt i { background: #9edcf9; }
+html.px .pins-pop { border: 2px solid #1b2033; box-shadow: 2px 2px 0 #1b2033; }
+html.px .link-card.yt .lc-img::after { border-radius: 0; }

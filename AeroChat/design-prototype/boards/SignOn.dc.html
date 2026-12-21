@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AeroChat sign in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&amp;display=swap">
+<style>
+body{margin:0;font-family:"Segoe UI","Nunito Sans",sans-serif}
+a{color:#0a6fb0}a:hover{color:#06507f}
+@keyframes bob{50%{transform:translateY(-14px)}}
+@keyframes tw{50%{opacity:.25;transform:scale(.6)}}
+.bub{position:absolute;border-radius:50%;animation:bob 6s ease-in-out infinite;background:radial-gradient(circle at 30% 24%,rgba(255,255,255,.98) 0,rgba(255,255,255,.9) 5%,rgba(255,255,255,0) 17%),radial-gradient(circle at 68% 82%,rgba(140,255,240,.5),rgba(255,255,255,0) 32%),radial-gradient(circle,rgba(255,255,255,0) 56%,rgba(190,230,255,.3) 74%,rgba(255,190,250,.45) 88%,rgba(255,255,255,.9) 100%);box-shadow:inset 0 0 18px rgba(255,255,255,.35),0 8px 24px rgba(0,70,150,.25)}
+.fishb{position:absolute;border-radius:50%;overflow:hidden;animation:bob 7s ease-in-out infinite;box-shadow:0 10px 30px rgba(0,60,140,.4),0 0 0 2px rgba(255,255,255,.8)}
+.fishb img{width:100%;height:100%;object-fit:cover;display:block}
+.fishb:after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 30% 22%,rgba(255,255,255,.95) 0,rgba(255,255,255,.6) 8%,rgba(255,255,255,0) 26%),radial-gradient(circle,rgba(255,255,255,0) 60%,rgba(170,235,255,.35) 82%,rgba(255,255,255,.85) 100%);box-shadow:inset -14px -18px 30px rgba(0,60,120,.35)}
+.spk{position:absolute;width:26px;height:26px;animation:tw 2.4s ease-in-out infinite;filter:drop-shadow(0 0 6px #fff)}
+.gl{position:relative;overflow:hidden}.gl:after{content:"";position:absolute;left:4%;right:4%;top:1px;height:48%;border-radius:999px 999px 50% 50%;background:linear-gradient(rgba(255,255,255,.95),rgba(255,255,255,.12));pointer-events:none}
+.av{width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 0 0 2px rgba(80,190,255,.7),0 3px 8px rgba(0,60,120,.35)}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 800px; overflow: hidden">
+  <div style="position: absolute; inset: 0"><dc-import name="Scene" hint-size="1280px,800px"></dc-import></div>
+  <div class="fishb" style="left: 1066px; top: 150px; width: 170px; height: 170px"><img src="/_blob/c8ce81a929134d3b979b3521b016da0b" alt="Clownfish in a bubble" style="object-position: 28% 22%; transform: scale(1.15) translate(4%,6%)"></div>
+  <div class="fishb" style="left: 60px; top: 110px; width: 130px; height: 130px; animation-delay: -3s"><img src="/_blob/30ccc46042a7c55d015c39550ae30bc2" alt="Goldfish in a bubble" style="object-position: 0% 35%; transform: scale(1.05)"></div>
+  <div class="bub" style="left: 120px; top: 360px; width: 96px; height: 96px; animation-delay: -1s"></div>
+  <div class="bub" style="left: 40px; top: 470px; width: 46px; height: 46px; animation-delay: -4s"></div>
+  <div class="bub" style="left: 1110px; top: 380px; width: 110px; height: 110px; animation-delay: -2s"></div>
+  <div class="bub" style="left: 1200px; top: 520px; width: 40px; height: 40px"></div>
+  <div class="bub" style="left: 980px; top: 40px; width: 60px; height: 60px; animation-delay: -5s"></div>
+  <div class="bub" style="left: 230px; top: 46px; width: 34px; height: 34px; animation-delay: -2.5s"></div>
+  <svg class="spk" aria-hidden="true" viewBox="0 0 20 20" style="left: 210px; top: 300px"><path d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8z" fill="#fff"></path></svg>
+  <svg class="spk" aria-hidden="true" viewBox="0 0 20 20" style="left: 1040px; top: 110px; animation-delay: -1s"><path d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8z" fill="#fff"></path></svg>
+  <svg class="spk" aria-hidden="true" viewBox="0 0 20 20" style="left: 1230px; top: 340px; width: 18px; height: 18px; animation-delay: -1.7s"><path d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8z" fill="#fff"></path></svg>
+
+  <div style="position: absolute; left: 270px; top: 130px; width: 740px; height: 520px; border-radius: 14px; padding: 7px; box-sizing: border-box; background: linear-gradient(180deg,rgba(255,255,255,.55),rgba(190,235,255,.28) 40%,rgba(120,200,255,.25)); backdrop-filter: blur(12px) saturate(180%); -webkit-backdrop-filter: blur(12px) saturate(180%); border: 1px solid rgba(255,255,255,.95); box-shadow: 0 0 0 1px rgba(0,60,110,.45), 0 26px 60px rgba(0,40,100,.5), inset 0 1px 0 #fff; display: flex">
+    <div style="flex-grow: 1; display: flex; border-radius: 8px; overflow: hidden; border: 1px solid rgba(0,60,110,.45); background: rgba(255,255,255,.92)">
+      <div style="width: 300px; flex-shrink: 0; position: relative; overflow: hidden">
+        <img src="/_blob/986f557b566d4b852ad1e3e0d9610219" alt="Handmade diorama with mint TVs, moss, bubbles and a koi pond" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(1.25) brightness(1.05)">
+        <div style="position: absolute; inset: 0; background: linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 30%,rgba(0,40,80,0) 70%,rgba(0,40,80,.45))"></div>
+        <div style="position: absolute; left: 18px; bottom: 16px; color: #fff; font-size: 13px; font-weight: 700; text-shadow: 0 1px 4px rgba(0,30,60,.8)">Made by Auroa</div>
+      </div>
+      <div style="flex-grow: 1; padding: 34px 38px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: center; gap: 12px"><div class="fishb" style="position: relative; width: 52px; height: 52px; animation: none"><img src="/_blob/30eea762c824c8a85b685c27aa741b7a" alt=""></div><h1 style="margin: 0; font-size: 34px; font-weight: 800; color: #08406b">AeroChat</h1></div>
+        <p style="margin: 0; font-size: 15px; color: #3f6f8e">Sign in to see who’s floating around.</p>
+        <label style="display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; color: #1b5a85">Screen name<input value="Auroa" style="height: 38px; padding: 0 12px; border-radius: 6px; border: 1px solid #8cbcd9; box-shadow: inset 0 2px 3px rgba(0,60,110,.15); font: inherit; font-size: 15px; outline: 0"></label>
+        <label style="display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; color: #1b5a85">Password<input type="password" value="bubbles123" style="height: 38px; padding: 0 12px; border-radius: 6px; border: 1px solid #8cbcd9; box-shadow: inset 0 2px 3px rgba(0,60,110,.15); font: inherit; font-size: 15px; outline: 0"></label>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #3f6f8e"><input type="checkbox" checked style="width: 16px; height: 16px"> Sign me in automatically</label>
+        <button class="gl" style="height: 44px; border-radius: 6px; font-size: 16px; border: 1px solid #3c8f10; background: linear-gradient(180deg,#c9f78c,#68c625 50%,#4aa912 51%,#8adf47); color: #fff; font-weight: 800; text-shadow: 0 1px 1px rgba(20,70,0,.6)">Sign in</button>
+        <a href="#" style="font-size: 13px; font-weight: 700; align-self: center">Get a new account</a>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
