@@ -99,10 +99,3 @@ anything that changes what a player gets.
 - **§9:** each traveller leaves alone but lands in one shared galaxy; no slow glassing of the old
   galaxy (people who stay are untouched — §0 rule 2); journey is once for now, with `gen` kept an
   integer and `legacyOpen` as the gate so expansion 2 can open gen 2 later.
-
-## Hard rules I am also keeping
-
-Nothing near the live build. Never `tools/sync.js hot`, never the installer, never `%APPDATA%\AeroChat`,
-never a push to `aerochat`. Branch is `aerochat-legacy`. Live backup: `aerochat-pre-legacy-2026-12-16`
-at `d46f22b`. The reference images in `AERO_TOOLKIT/refs/` are style reference only — never copied
-pixel-for-pixel, never shipped in `public/` or the installer.
