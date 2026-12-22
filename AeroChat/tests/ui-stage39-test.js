@@ -55,7 +55,7 @@ app.whenReady().then(async () => {
   await p.js(`document.querySelector('#phoneTabs [data-tab=rooms]').click(); coloniesBtn.click();`); check(await p.until(`/don’t have a colony/.test(document.querySelector('.checkin')?.innerText || '')`), 'phone: check-in without a colony says what to do'); await closeAll(p);
   const f = await civ('found', { ptype: 'terran', name: 'Boltia' }); if (f.error) { const st = await civ('state', { static: true }); const t = Object.keys(st.static.PTYPES).find(k => st.static.PTYPES[k].home); console.log((await civ('found', { ptype: t, name: 'Boltia' })).error || 'founded ' + t); }
   await p.js(`coloniesBtn.click();`); check(await p.until(`/Boltia/.test(document.querySelector('.checkin')?.innerText || '') && document.getElementById('ciAll')`), 'phone: check-in shows the colony');
-  check(await p.js(`return ciAll.offsetHeight >= 44 && ciFull.offsetHeight >= 44;`), 'phone: buttons are thumb-sized'); await p.shot('checkin');
+  check(await p.js(`return ciAll.offsetHeight >= 44 && ciHub.offsetHeight >= 44 && ciDef.offsetHeight >= 44;`), 'phone: buttons are thumb-sized'); await p.shot('checkin');
   check(await p.js(`return !window.AeroCiv && [...document.querySelectorAll('.checkin .card, .checkin .btn')].every(e => e.getBoundingClientRect().right <= innerWidth);`), 'phone: fits, without loading the big game');
   await p.js(`ciAll.click();`); check(await p.until(`/You got|Nothing to collect/.test(toasts.innerText)`), 'phone: collect everything answers'); await closeAll(p);
   // voice

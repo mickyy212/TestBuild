@@ -676,9 +676,14 @@ window.AeroCiv = function (A) {
         el('button', { class: 'btn cv-g2ask', text: 'Reset Star Colonies…', onclick: e => { e.target.style.display = 'none'; go.style.display = ''; } }), go));
     document.body.appendChild(win);
   }
+  // On a phone the game is only its menus: Home (the check-in), Hub and Defense. The planet and the star map need a wide screen.
+  const MINI = () => document.documentElement.classList.contains('phone');
+  const ONLY_PC = 'That part of Star Colonies is on the computer version.';
   function nav(active) {
     const b = (k, label, fn) => { const i = label.indexOf(' '); return el('button', { class: 'btn small galaxy' + (k === active ? ' on' : ''), title: `${label.slice(i + 1)}: ${NAV_TIP[k] || ''}`, onclick: fn }, label.slice(0, i), el('span', { class: 'lbl', text: ' ' + label.slice(i + 1) })); };
-    const bar = el('span', { class: 'cv-nav' },
+    const bar = MINI() ? el('span', { class: 'cv-nav' },
+      b('home', '🏠 Home', () => { stopLive(); current = null; closeGalaxy(); A.openCheckin(); }), b('hub', '🌟 Hub', () => openHub()), b('colony', '🛡️ Defense', () => openColony()))
+      : el('span', { class: 'cv-nav' },
       ...(S.galaxyOff ? [] : [b('galaxy', '🪐 My Galaxy', () => { stopLive(); current = null; A.showGalaxy(S.me.name, S.me.eco.galaxy); })]), // hidden while My Galaxy is shelved
       b('map', '🗺 Star Map', () => openMap()),
       b('colony', '🏡 Colony', () => openColony()),
@@ -695,7 +700,7 @@ window.AeroCiv = function (A) {
       const mineUnder = me.invasions.some(i => i.ownerKey === (S.me && S.me.name.toLowerCase()));
       const any = me.invasions.length;
       document.querySelectorAll('.cv-nav .btn').forEach(x => {
-        if (mineUnder && x.textContent.includes('Colony')) x.appendChild(el('span', { class: 'badge', text: '🚨' }));
+        if (mineUnder && x.textContent.includes(MINI() ? 'Defense' : 'Colony')) x.appendChild(el('span', { class: 'badge', text: '🚨' }));
         if (any && x.textContent.includes('Star Map')) x.appendChild(el('span', { class: 'badge', text: '👾' }));
         if (x.textContent.includes('Hub') && (me.dailyReady || me.questsReady || me.seasonReady || me.event || (me.exps || []).some(e => e.mine && e.here))) x.appendChild(el('span', { class: 'badge', text: (me.exps || []).some(e => e.mine && e.here) ? '🛰️' : me.event ? me.event.icon : '🎁' }));
       });
@@ -794,6 +799,7 @@ window.AeroCiv = function (A) {
 
   // ---------- star map ----------
   async function openMap(focusId) {
+    if (MINI()) return toast(ONLY_PC);
     if (!(await ensure())) return;
     const r = await api('civ.map');
     if (!r.ok) return;
@@ -1101,7 +1107,34 @@ window.AeroCiv = function (A) {
     return Math.min(d.caps[k], (colony.buf[k] || 0) + (d.rates[k] || 0) * Math.max(0, hrs));
   };
 
+  // Phones: getting ready for raids, as one page. Same cards and rules as the colony panel.
+  function drawDefense() {
+    const c = colony, keep = document.querySelector('.cv-mini .body'), sy = keep && keep.dataset.planet === c.planet.id ? keep.scrollTop : 0;
+    const root = frame('colony', '🛡️ Defense'), body = el('div', { class: 'body', 'data-planet': c.planet.id });
+    resBar(root);
+    const box = el('div', { class: 'win cv-mini' });
+    if (c.own && me.colonies.length > 1 && !mapPlanets.size) loadPlanets().then(() => { if (current === 'colony' && MINI() && mapPlanets.size) drawDefense(); }); // their names
+    if (c.own && me.colonies.length > 1) box.appendChild(el('div', { class: 'tabs' }, me.colonies.map(id => el('button', { class: 'tab' + (id === c.planet.id ? ' on' : ''), text: (me.invasions || []).some(i => i.planet === id) ? `🚨 ${planetName(id)}` : planetName(id), onclick: () => openColony(id) }))));
+    if (c.invasion) body.appendChild(invasionBanner(c.invasion, c.own));
+    else if (c.own) body.appendChild(el('div', { class: 'cv-sec' }, el('b', { text: `No raid is heading for ${c.planet.name}.` }), el('div', { class: 'cv-why', style: { fontSize: '13px' }, text: 'Get ready below: your role and standing order also work while you’re away.' })));
+    if (c.fix) body.appendChild(fixBox(c));
+    body.appendChild(defenseSec(c));
+    if (c.own) {
+      const hurt = me.ships.filter(s => s.at === c.planet.id && !s.mission && ST.SHIPS[s.cls].combat);
+      if (hurt.length) body.appendChild(el('div', { class: 'cv-sec' }, el('h4', { text: '🛸 Fighting ships here' }), hurt.map(s => {
+        const miss = Math.ceil(s.stats.maxHp - s.hp), metal = { metal: miss * ST.CFG.repairCostPerHp }, money = { money: Math.max(1, Math.ceil(miss * (ST.CFG.repairMoneyPerHp || .5))) };
+        const fix = (cost, pay) => el('button', { class: 'btn small', disabled: !canPay(cost), text: `🔧 Repair · ${amtList(cost)}`, onclick: async () => { if (await shipAct('shiprepair', { ship: s.id, ...pay })) openColony(c.planet.id); } });
+        return el('div', { class: 'cv-row' }, el('div', { class: 'ic' }, shipSVG(s.cls, s.paint, 34)), el('div', { class: 'grow' }, el('b', { text: s.name }), el('div', { text: `Health ${Math.round(s.hp)} / ${Math.round(s.stats.maxHp)}` })), miss > 0 ? el('div', { class: 'acts' }, fix(metal, {}), fix(money, { pay: 'money' })) : null);
+      })));
+      const old = (me.reports || []).filter(x => !x.elite).slice(0, 3);
+      if (old.length) body.appendChild(el('div', { class: 'cv-sec' }, el('h4', { text: '📜 Last raids' }), old.map(reportCard)));
+    }
+    box.appendChild(body);
+    root.insertBefore(box, root.querySelector('.gx-bar'));
+    body.scrollTop = sy;
+  }
   function drawColony() {
+    if (MINI()) return drawDefense();
     const c = colony, P = c.planet;
     const keepScroll = document.querySelector('.cv-side .body')?.scrollTop || 0;
     const root = frame('colony', c.own ? `🏡 ${P.name}` : `👋 ${c.owner}’s colony`);
@@ -2293,6 +2326,7 @@ window.AeroCiv = function (A) {
 
   // ---------- hangar ----------
   async function openHangar() {
+    if (MINI()) return toast(ONLY_PC);
     if (!(await ensure())) return;
     if (!me.home) return openFound();
     await loadPlanets();
@@ -2387,7 +2421,7 @@ window.AeroCiv = function (A) {
         inv.alert ? el('div', { class: 'cv-alertok', text: `✓ Garrison Alert: +${Math.round(LT().alert * 100)}% colony defense because you’re here` }) : null,
         inv.plan && !onMap ? riskLine(inv) : null,
         lit(2) && own && !onMap ? prepBox(inv) : null,
-        onMap ? null : own ? el('button', { class: 'btn tiny galaxy', style: { marginTop: '4px' }, text: '🛸 Go to Hangar', onclick: openHangar })
+        onMap || MINI() ? null : own ? el('button', { class: 'btn tiny galaxy', style: { marginTop: '4px' }, text: '🛸 Go to Hangar', onclick: openHangar })
           : el('button', { class: 'btn tiny green', style: { marginTop: '4px' }, text: '🛡️ Send help', onclick: () => openMap(inv.planet) })));
   }
   const LT = () => (ST && ST.CFG && ST.CFG.light) || {};
@@ -2860,7 +2894,7 @@ window.AeroCiv = function (A) {
     sec('Ready for you', [Object.keys(r.wait).length && `📦 To collect: ${amtList(r.wait)}`, r.crops.ripe && `🌾 ${r.crops.ripe} ripe crop${r.crops.ripe === 1 ? '' : 's'}`, r.crops.wilted && `🥀 ${r.crops.wilted} wilted crop${r.crops.wilted === 1 ? '' : 's'}, still good for half`, r.choose && `🛰️ ${r.choose === 1 ? 'An expedition is' : r.choose + ' expeditions are'} waiting for your choice`, me.dailyReady && '🎁 Your daily supply crate']);
     if (!b.children.length) b.appendChild(el('div', { class: 'ln', text: 'All quiet. Your colony is just as you left it.' }));
     b.appendChild(el('div', { class: 'ft' }, r.coming ? el('button', { class: 'btn small green', text: '🛡️ Defend', onclick: () => bye(() => openColony((me.invasions.find(i => i.ownerKey === S.me.name.toLowerCase()) || {}).planet)) }) : null,
-      el('button', { class: 'btn small ' + (r.coming ? 'silver' : 'green'), text: '🏡 To my colony', onclick: () => bye(() => openColony()) }), el('button', { class: 'btn small silver', text: '🌟 To the Hub', onclick: () => bye(() => openHub('today')) })));
+      el('button', { class: 'btn small ' + (r.coming ? 'silver' : 'green'), text: MINI() ? '🛡️ Defense' : '🏡 To my colony', onclick: () => bye(() => openColony()) }), el('button', { class: 'btn small silver', text: '🌟 To the Hub', onclick: () => bye(() => openHub('today')) })));
     document.body.appendChild(el('div', { class: 'win cv-tutmenu cv-back-card', role: 'dialog' }, el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: `👋 Welcome back! You were away ${fmtDur(r.to - r.from)}` }), el('button', { class: 'xbtn', text: '✕', onclick: () => bye() })), b));
   }
   async function openHub(tab) {

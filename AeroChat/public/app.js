@@ -3522,7 +3522,7 @@
     return loading.get(src);
   }
   let civReal = null;
-  const civLoad = () => civReal ? Promise.resolve(civReal) : loadScript('/civ-ui.js').then(() => civReal = civReal || window.AeroCiv({ $, el, sv, api, toast, S, tone, petSVG, serverNow, showGalaxy, closeGalaxy, ask, openCare }));
+  const civLoad = () => civReal ? Promise.resolve(civReal) : loadScript('/civ-ui.js').then(() => civReal = civReal || window.AeroCiv({ $, el, sv, api, toast, S, tone, petSVG, serverNow, showGalaxy, closeGalaxy, ask, openCare, openCheckin: () => $('coloniesBtn').click() }));
   const civTry = fn => civLoad().then(fn, () => toast('Star Colonies didn’t load. Check your connection and try again.', { err: true }));
   const CIV_NEWS = d => ['galaxy2', 'log', 'crops', 'wilt'].includes(d.kind) || (d.kind === 'event' && d.event) || (d.kind === 'nest' && d.open); // these show a notice even with the game closed
   const civ = {
@@ -3535,13 +3535,13 @@
     },
     reset: () => { if (civReal) civReal.reset(); },
   };
-  for (const k of ['openColony', 'openPeople', 'openMap']) civ[k] = (...a) => civReal ? civReal[k](...a) : civTry(c => c[k](...a));
+  for (const k of ['openColony', 'openPeople', 'openMap', 'openHub']) civ[k] = (...a) => civReal ? civReal[k](...a) : civTry(c => c[k](...a));
   $('coloniesBtn').onpointerenter = () => { if (!document.documentElement.classList.contains('phone')) civLoad().catch(() => {}); }; // a head start
   let checkin = null;
   $('coloniesBtn').onclick = async () => {
     if (!document.documentElement.classList.contains('phone')) return civ.openColony();
     try { await loadScript('/checkin.js'); } catch { return toast('Star Colonies didn’t load. Check your connection and try again.', { err: true }); }
-    checkin = checkin || window.AeroCheckin({ el, api, toast, makeWindow, serverNow, openFull: () => civ.openColony() });
+    checkin = checkin || window.AeroCheckin({ el, api, toast, makeWindow, serverNow, openHub: () => civ.openHub('today'), openDefense: id => civ.openColony(id) });
     checkin();
   };
 

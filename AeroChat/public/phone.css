@@ -14,7 +14,7 @@ html.phone #signon { padding: calc(12px + env(safe-area-inset-top)) 0 calc(12px 
 html.phone #signon .win { width: min(380px, calc(100vw - 24px)) !important; }
 
 /* the three columns become full-screen panels; only the chosen one shows */
-html.phone #app.on { display: block !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: auto !important; height: var(--appH, 100dvh) !important; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) var(--tabbar) env(safe-area-inset-left); }
+html.phone #app.on { display: block !important; top: var(--appTop, 0px) !important; left: 0 !important; right: 0 !important; bottom: auto !important; height: var(--appH, 100dvh) !important; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) var(--tabbar) env(safe-area-inset-left); }
 html.phone #app > .col, html.phone #app > .stack { position: absolute !important; inset: calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(var(--tabbar) + 6px) calc(6px + env(safe-area-inset-left)) !important;
   display: none !important; width: auto !important; height: auto !important; margin: 0 !important; }
 html.phone[data-tab="rooms"] #app > .col:nth-child(1),
@@ -38,7 +38,7 @@ html.phone #log { -webkit-overflow-scrolling: touch; }
 html.phone input[type="text"], html.phone input[type="password"], html.phone input:not([type]), html.phone textarea, html.phone select { font-size: 16px !important; }
 
 /* windows (DMs, profile, shops, info…) open full screen; ✕ goes back */
-html.phone .win.float { left: 0 !important; top: 0 !important; width: 100vw !important; height: var(--appH, 100dvh) !important; max-width: none !important; max-height: none !important;
+html.phone .win.float { left: 0 !important; top: var(--appTop, 0px) !important; width: 100vw !important; height: var(--appH, 100dvh) !important; max-width: none !important; max-height: none !important;
   resize: none !important; border-radius: 0 !important; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; display: flex; flex-direction: column; }
 html.phone .win.float > .titlebar { min-height: 44px; flex: none; }
 html.phone .win.float > .titlebar .xbtn { min-width: 40px; min-height: 34px; font-size: 18px; }
@@ -65,7 +65,7 @@ html.phone .pic-view-bar .btn { min-height: 40px; padding: 0 18px; }
 /* the tab bar */
 #phoneTabs { display: none; }
 html.phone #app.on ~ #phoneTabs { display: flex; }
-#phoneTabs { position: fixed; left: 0; right: 0; top: calc(var(--appH, 100dvh) - var(--tabbar)); bottom: auto; z-index: 4; height: var(--tabbar); padding: 4px 6px env(safe-area-inset-bottom);
+#phoneTabs { position: fixed; left: 0; right: 0; top: calc(var(--appTop, 0px) + var(--appH, 100dvh) - var(--tabbar)); bottom: auto; z-index: 4; height: var(--tabbar); padding: 4px 6px env(safe-area-inset-bottom);
   box-sizing: border-box; gap: 4px; background: rgba(255,255,255,.88); border-top: 1px solid rgba(0,60,110,.18);
   -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
 #phoneTabs button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 0; border-radius: 12px;
@@ -80,7 +80,7 @@ html.phone.dcdark #phoneTabs button { color: #9cc7e6; }
 html.phone.dcdark #phoneTabs button.on { background: rgba(42,155,224,.25); color: #e6f3ff; }
 
 /* toasts at the top, so they never cover the message box */
-html.phone #toasts { top: calc(8px + env(safe-area-inset-top)) !important; bottom: auto !important; right: 8px !important; left: 8px !important; flex-direction: column-reverse; }
+html.phone #toasts { top: calc(var(--appTop, 0px) + 8px + env(safe-area-inset-top)) !important; bottom: auto !important; right: 8px !important; left: 8px !important; flex-direction: column-reverse; }
 html.phone #toasts > * { max-width: none !important; }
 
 /* the install hint (iPhone Safari only: Share, then Add to Home Screen) */
@@ -94,3 +94,46 @@ html.phone #toasts > * { max-width: none !important; }
 /* the Star Colonies check-in: thumb-sized buttons */
 html.phone .checkin > .btn { min-height: 46px !important; font-size: 16px !important; }
 html.phone #nightBar .btn { min-height: 34px !important; }
+
+/* the keyboard is up: only the messages and the message box, so the last messages stay readable */
+html.phone.kb .win.float { padding-bottom: 0; }
+html.phone.kb .win.float .im-head, html.phone.kb #fmtBar, html.phone.kb #nightBar, html.phone.kb #petStrip { display: none !important; }
+html.phone.kb #app .col:nth-child(2) > .titlebar > :not(.grow):not(.orb) { display: none !important; }
+html.phone.kb #app > .col { inset: calc(2px + env(safe-area-inset-top)) 2px 2px !important; }
+html.phone .win.float .imlog { overflow-anchor: none; }
+
+/* Star Colonies on a phone: only the Hub and Defense menus, as plain pages under each other: no planet, no star map */
+html.phone #galaxy.civ.on { display: flex; flex-direction: column; top: var(--appTop, 0px); bottom: auto; height: var(--appH, 100dvh); box-sizing: border-box; gap: 6px;
+  padding: calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left)); }
+html.phone #galaxy.civ .gx-bar { order: 0; position: static !important; transform: none !important; width: 100% !important; box-sizing: border-box; display: flex !important; flex: none; gap: 6px !important; padding: 4px 6px !important; border-radius: 10px !important; height: auto !important; margin: 0 !important; }
+html.phone #galaxy.civ .gx-bar .title, html.phone #galaxy.civ .cv-g2btn, html.phone #galaxy.civ .cv-tutbtn { display: none !important; }
+html.phone #galaxy.civ .cv-nav { flex: 1; display: flex; flex-wrap: nowrap; gap: 6px !important; }
+html.phone #galaxy.civ .cv-nav .btn { flex: 1; min-height: 44px !important; font-size: 15px !important; justify-content: center; }
+html.phone #galaxy.civ .cv-nav .lbl { display: inline; }
+html.phone #galaxy.civ .cv-back { min-width: 44px; min-height: 44px !important; font-size: 17px !important; }
+html.phone #galaxy.civ .cv-res { order: 1; position: static !important; transform: none; max-width: none; flex: none; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; pointer-events: auto; scrollbar-width: none; }
+html.phone #galaxy.civ .cv-res > * { flex: none; }
+html.phone #galaxy.civ .cv-hub, html.phone #galaxy.civ .cv-mini { order: 2; position: relative !important; inset: auto !important; transform: none !important; width: 100% !important; margin: 0 !important; box-sizing: border-box; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+html.phone #galaxy.civ .cv-found { order: 2; position: relative !important; inset: auto !important; flex: 1 1 0; min-height: 0; padding: 6px 4px 20px; }
+html.phone #galaxy.civ .tabs { flex: none; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+html.phone #galaxy.civ .tabs .tab { flex: none; min-height: 42px; font-size: 14px; }
+html.phone #galaxy.civ .cv-hub .body, html.phone #galaxy.civ .cv-mini .body { flex: 1 1 0; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; font-size: 14px; }
+html.phone #galaxy.civ .body .btn { min-height: 40px !important; font-size: 14px !important; white-space: normal; }
+html.phone #galaxy.civ .cv-prep { min-height: 44px; font-size: 14px; }
+html.phone #galaxy.civ .body .cv-row { flex-wrap: wrap; }
+html.phone #galaxy.civ .body table { display: block; max-width: 100%; overflow-x: auto; }
+html.phone .cv-tutmenu { left: 8px !important; right: 8px !important; width: auto !important; max-width: none !important; transform: none !important; top: calc(var(--appTop, 0px) + 60px + env(safe-area-inset-top)) !important; max-height: calc(var(--appH, 100dvh) - 90px) !important; overflow-y: auto; }
+html.phone .cv-tutmenu .btn { min-height: 42px; }
+html.phone .checkin .ci-go { display: flex; gap: 8px; }
+html.phone .checkin .ci-go .btn { flex: 1; min-height: 50px !important; font-size: 16px !important; }
+html.phone .checkin .ci-timer { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 3px 0; }
+html.phone .checkin .ci-timer b { white-space: nowrap; } html.phone .checkin .ci-timer.red { color: #b3301a; }
+html.phone .checkin .ci-raid { display: flex; gap: 8px; align-items: center; } html.phone .checkin .ci-raid .btn { min-height: 44px !important; }
+/* notifications go to the bottom while Star Colonies is open, clear of the menu buttons */
+html.phone body:has(#galaxy.civ.on) #toasts, html.phone body:has(.float .checkin) #toasts { top: auto !important; bottom: calc(100dvh - var(--appTop, 0px) - var(--appH, 100dvh) + 10px + env(safe-area-inset-bottom)) !important; flex-direction: column; }
+/* the raid card uses the whole width */
+html.phone #galaxy.civ .cv-inv { display: block; }
+html.phone #galaxy.civ .cv-inv > .art { float: left; margin: 0 10px 4px 0; }
+html.phone #galaxy.civ .cv-inv > .grow { display: block; }
+html.phone #galaxy.civ .cv-inv .cv-preps { clear: both; }
+html.phone #galaxy.civ .cv-found .btn { min-height: 46px; font-size: 16px; }

@@ -111,9 +111,27 @@
     const vv = window.visualViewport, h = Math.round(vv ? vv.height : innerHeight);
     html.style.setProperty('--appH', h + 'px');
     tallest = Math.max(tallest, h);
-    html.classList.toggle('kb', h < tallest * 0.75); // the keyboard is up: hide the tab bar so the message box has room
+    const kb = h < tallest * 0.75, was = html.classList.contains('kb');
+    html.classList.toggle('kb', kb); // the keyboard is up: hide the tab bar and the extra rows so the messages have room
     if (vv && vv.offsetTop) scrollTo(0, 0);
+    html.style.setProperty('--appTop', (vv ? Math.round(vv.offsetTop) : 0) + 'px'); // an iPhone slides the page up under the keyboard: the chat follows the part you can see
+    if (kb !== was || kb) newest(kb && !was);
   }
+  // The message list gets shorter when the keyboard opens, which would leave the newest messages below its edge. Opening the keyboard
+  // always shows the newest ones; after that a list only stays at the end if it was there (so you can scroll up while you type).
+  const atEnd = new WeakMap();
+  const lists = () => document.querySelectorAll('#log, .win.float .imlog');
+  document.addEventListener('scroll', e => { const n = e.target; if (n.classList && (n.id === 'log' || n.classList.contains('imlog'))) atEnd.set(n, n.scrollHeight - n.scrollTop - n.clientHeight < 60); }, true);
+  function newest(all) {
+    const go = [...lists()].filter(n => all || atEnd.get(n) !== false), down = () => go.forEach(n => { n.scrollTop = n.scrollHeight; });
+    down(); requestAnimationFrame(down); // once more when the new height is laid out
+  }
+  const typing = n => n && n.matches && n.matches('input, textarea') && n.closest('.composer, .win.float form');
+  document.addEventListener('focusin', e => { // iPhones can report the new size late, or not at all
+    if (!html.classList.contains('phone') || !typing(e.target)) return;
+    for (const ms of [100, 350, 700]) setTimeout(() => { fit(); if (ms === 350) newest(true); }, ms);
+  });
+  document.addEventListener('focusout', () => { if (html.classList.contains('phone')) setTimeout(fit, 150); });
   addEventListener('resize', fit);
   addEventListener('orientationchange', () => { tallest = 0; setTimeout(fit, 300); });
   if (window.visualViewport) { visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); }

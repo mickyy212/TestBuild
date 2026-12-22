@@ -7,6 +7,8 @@ How AeroChat is built and what went wrong before. These are notes, not rules. Th
 
 **Stage 40: one person, several devices.** A session is one device. Use `tell(key, event, data)` for news to a person (all their devices), `send(session, ...)` only for one device, `onePer(list)` when counting people, and compare `.key`, not sessions, to ask "is this me?".
 
+**Stage 41: phones.** Star Colonies on a phone is menus only: `checkin.js` (Home, timers) and `civ-ui.js` with `MINI()` (Hub, Defense; `drawColony` draws `drawDefense`). The keyboard: `phone.js` sets `--appH`/`--appTop` and keeps the newest messages in view. Test: `ui-mini-test`.
+
 ## Where things live
 | What | File | Notes |
 |---|---|---|

@@ -1,0 +1,80 @@
+// Stage 41 on an iPhone-sized screen: the keyboard never hides the newest messages; Star Colonies as Home, Hub and Defense menus. Port 8875.
+process.env.PORT = '8875'; process.env.AEROCHAT_TEST_SIGNUP = '1'; process.env.AEROCHAT_ADMIN = 'boss';
+const { app, BrowserWindow, session } = require('electron');
+const fs = require('fs'), path = require('path'), http = require('http');
+const OUT = process.env.SHOTS || path.join(__dirname, '..'), DATA = path.join(__dirname, 'testdata-uimini'); fs.rmSync(DATA, { recursive: true, force: true });
+app.commandLine.appendSwitch('use-fake-device-for-media-stream');
+const civ = require('../civ.js'); const chat = require('../server.js'), B = 'http://127.0.0.1:8875', errors = [];
+let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; }, wait = ms => new Promise(r => setTimeout(r, ms));
+process.on('unhandledRejection', e => { console.log('CRASH ' + e.stack); app.exit(1); });
+const post = async (p, b) => { const r = await fetch(B + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return r.status === 204 ? {} : r.json(); };
+app.whenReady().then(async () => {
+  await chat.start({ dataDir: DATA, log() {} });
+  const open = async (part, size, ua) => {
+    const ses = session.fromPartition(part); ses.setPermissionRequestHandler((_w, _p, cb) => cb(true));
+    const w = new BrowserWindow({ ...size, show: false, webPreferences: { offscreen: true, backgroundThrottling: false, partition: part } });
+    if (ua) w.webContents.setUserAgent(ua);
+    w.webContents.on('console-message', e => { if (e.level === 'error') errors.push(`${e.message} (${e.sourceId}:${e.lineNumber})`); });
+    const js = c => w.webContents.executeJavaScript(`(async () => { try { ${c} } catch (e) { return 'STEPERR: ' + e.message; } })()`, true).then(r => { if (String(r).startsWith('STEPERR')) console.log(r); return r; });
+    const until = async (c, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await js(`return !!(${c});`) === true) return true; await wait(100); } return false; };
+    const shot = async n => { await wait(500); fs.writeFileSync(path.join(OUT, `s41-${n}.png`), (await w.webContents.capturePage()).toPNG()); };
+    await w.loadURL(B + '/?quiet'); await until(`document.getElementById('signonBtn')`);
+    return { w, js, until, shot };
+  };
+  const signUp = (p, n) => p.js(`modeBtn.click(); nameIn.value='${n}'; pwIn.value='bubbles1'; pw2In.value='bubbles1'; signonBtn.click();`).then(() => p.until(`app.classList.contains('on') && document.querySelector('#rooms li')`));
+  const closeAll = p => p.js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
+  const p = await open('p41', { width: 392, height: 850 }, 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148');
+  await p.js(`localStorage.phoneInstallSeen = '1'; localStorage.pushAsked = '1';`);
+  check(await signUp(p, 'Nova'), 'phone signs on'); await wait(1200); await closeAll(p);
+  // an iPhone's keyboard: the page keeps its size, only the visible part gets smaller and slides down
+  const keyboard = (h, top) => p.js(`const v = visualViewport; Object.defineProperty(v, 'height', { configurable: true, get: () => ${h} }); Object.defineProperty(v, 'offsetTop', { configurable: true, get: () => ${top} }); v.dispatchEvent(new Event('resize'));`);
+  const lines = (log, box, sel) => p.js(`const top = visualViewport.offsetTop, end = top + visualViewport.height, L = document.querySelector('${log}').getBoundingClientRect(), b = document.querySelector('${box}').getBoundingClientRect(), all = [...document.querySelectorAll('${log} ${sel}')];
+    const seen = all.filter(x => { const r = x.getBoundingClientRect(); return r.top >= Math.max(top, L.top) - 1 && r.bottom <= Math.min(end, L.bottom) + 1; });
+    return { n: seen.length, last: seen.at(-1) === all.at(-1), box: b.top >= top && b.bottom <= end + 1 };`);
+  const bolt = (await post('/login', { name: 'Bolt', password: 'bubbles1', create: true })).session; http.get(`${B}/events?s=${bolt}`, r => r.resume()); await wait(300);
+  const say = (t, d) => post('/api', { s: bolt, type: t, ...d });
+  await say('friend', { action: 'request', name: 'Nova' }); await p.until(`[...document.querySelectorAll('#buddies .freq button')].length`); await p.js(`document.querySelector('#buddies .freq button').click();`); await wait(400);
+  for (let i = 1; i <= 24; i++) { await say('dm', { to: 'Nova', text: 'message ' + i + (i % 4 ? '' : ', a longer one that needs a second line on a small screen') }); await wait(i % 6 ? 60 : 5200); }
+  await p.until(`document.querySelectorAll('.float.dm .imlog .line').length >= 24`); await wait(500);
+  check(await p.js(`const l = document.querySelector('.float.dm .imlog'), i = document.querySelector('.float.dm form input[type=text]'); i.focus(); return l.querySelectorAll('.line').length === 24 && document.activeElement === i;`), '24 messages, typing'); await keyboard(470, 90); await wait(900);
+  let r = await lines('.float.dm .imlog', '.float.dm form', '.line'); check(r.last && r.n >= 5 && r.box, 'DM with the keyboard open: newest message, at least 5, and the message box ' + JSON.stringify(r)); await p.shot('dm-kb');
+  await say('dm', { to: 'Nova', text: 'one more' }); await wait(700); r = await lines('.float.dm .imlog', '.float.dm form', '.line'); check(r.last && r.box, 'a new message shows while typing');
+  await p.js(`const l = document.querySelector('.float.dm .imlog'); l.scrollTop = 0; await new Promise(r => setTimeout(r, 200)); visualViewport.dispatchEvent(new Event('scroll'));`); await wait(300);
+  check(await p.js(`return document.querySelector('.float.dm .imlog').scrollTop < 50;`), 'you can still scroll up while typing');
+  await keyboard(850, 0); await p.js(`document.activeElement.blur();`); await wait(500);
+  check(await p.js(`return !document.documentElement.classList.contains('kb') && document.querySelector('.float.dm .im-head').offsetHeight > 0 && document.querySelector('.float.dm').getBoundingClientRect().top === 0;`), 'keyboard closed: everything is back'); await closeAll(p);
+  for (let i = 1; i <= 16; i++) { await say('say', { text: 'room line ' + i }); await wait(i % 6 ? 60 : 5200); }
+  await p.js(`msgIn.focus();`); await keyboard(470, 90); await wait(900); r = await lines('#log', '.composer', '.line'); check(r.last && r.n >= 5 && r.box, 'room chat with the keyboard open ' + JSON.stringify(r)); await p.shot('room-kb');
+  await p.js(`document.activeElement.blur();`); await keyboard(850, 0); await wait(400);
+  // Star Colonies
+  const fits = () => p.js(`const bad = [...document.querySelectorAll('#galaxy .btn, #galaxy .cv-prep, #galaxy .cv-sec, .checkin .btn, .checkin .card')].filter(e => { const r = e.getBoundingClientRect(); return r.width && !e.closest('.tabs, .cv-res, table') && (r.right > innerWidth + 1 || r.left < -1); }).map(e => e.className + ':' + e.textContent.slice(0, 30)); return bad.join(' | ');`);
+  const scenery = () => p.js(`return !!document.querySelector('.cv-scene, .cv-map, .cv-pl');`);
+  await p.js(`coloniesBtn.click();`); check(await p.until(`document.getElementById('ciFound')`), 'no colony yet: pick a home world');
+  await p.js(`ciFound.click();`); check(await p.until(`document.querySelector('.cv-found')`), 'the home worlds open'); await p.shot('found'); check(!await fits(), 'home worlds fit ' + await fits());
+  await p.js(`document.querySelector('.cv-back').click();`);
+  civ.api('nova', 'Nova', { type: 'civ.found', ptype: 'lush', name: 'Bubbleton' });
+  const W = civ._world(), pn = W.players.nova, home = W.planets[pn.home], H = 3600000;
+  for (const i in W.light.start) W.light.start[i] = Date.now() - 900 * H; pn.protectedUntil = 0; W.nextEventAt = Date.now() + 99 * H;
+  home.colony.buildings = ['dome', 'farm', 'mine', 'solar', 'storage', 'spaceport', 'oxygen', 'lab', 'turret', 'park'].map((kind, i) => ({ id: 'b' + (i + 1), kind, level: 3, done: null, started: Date.now(), dep: kind === 'mine' ? 0 : null })); home.colony.nextB = 50; home.colony.pop = 30; home.colony.t = Date.now();
+  home.colony.buildings[0].done = Date.now() + 65 * 60000;
+  Object.assign(pn.res, { metal: 5000, minerals: 5000, food: 5000, energy: 5000, science: 5000, crystal: 500, titanium: 500, quantum: 100, money: 5000 });
+  pn.ships.push({ id: 'z1', cls: 'defender', name: 'Buddy', lvl: 1, hp: 40, hpT: Date.now(), at: home.id, owner: 'nova', mission: null, paint: 'aqua' });
+  const inv = civ._spawn(home.id, 'crystal'); civ.api('nova', 'Nova', { type: 'civ.state' }); inv.strength = Math.round(civ._defense(inv).total * 1.02);
+  await p.js(`coloniesBtn.click();`); check(await p.until(`document.querySelector('.ci-timer.red b')`), 'check-in: the raid has a timer');
+  const t1 = await p.js(`return document.querySelector('.ci-timers').innerText;`); await wait(1500); const t2 = await p.js(`return document.querySelector('.ci-timers').innerText;`);
+  check(/Raid on Bubbleton/.test(t1) && /Dome.*on Bubbleton/.test(t1) && t1 !== t2, 'the timers count down: ' + t1.replace(/\n/g, ' ')); check(!await fits(), 'check-in fits ' + await fits()); await p.shot('home');
+  await p.js(`document.querySelector('.ci-raid .btn').click();`); check(await p.until(`document.querySelector('.cv-mini .cv-inv')`), 'Defend opens Defense with the raid'); await wait(600);
+  check(await p.js(`const n = document.querySelector('#galaxy .gx-bar').getBoundingClientRect(); return [...document.querySelectorAll('#toasts .toast')].every(t => t.getBoundingClientRect().top > n.bottom);`), 'notifications don’t cover the menu'); await p.js(`document.querySelectorAll('#toasts .toast').forEach(t => t.remove());`);
+  check(!await scenery(), 'no planet, no star map'); check(!await fits(), 'Defense fits ' + await fits()); await p.shot('defense');
+  check(await p.js(`const g = document.querySelector('.cv-mini').getBoundingClientRect(), n = document.querySelector('#galaxy .gx-bar').getBoundingClientRect(); return n.top >= 0 && n.bottom <= g.top && g.bottom <= innerHeight && document.querySelectorAll('.cv-nav .btn').length === 3;`), 'Home, Hub and Defense on top, the page under it');
+  const choice = `[...document.querySelectorAll('.cv-mini button.cv-prep:not(.sup):not(.pack)')].find(b => !b.disabled)`; const name = await p.js(`const b = ${choice}; b.click(); return b.querySelector('b').textContent;`);
+  check(await p.until(`[...document.querySelectorAll('.cv-mini .cv-prep.chosen b')].some(b => b.textContent === ${JSON.stringify(name)})`) && inv.prep, 'a defense choice works: ' + name);
+  await p.js(`[...document.querySelectorAll('.cv-mini .cv-row .btn')].find(b => /Repair/.test(b.textContent)).click();`); await wait(700); check(pn.ships.find(s => s.id === 'z1').hp > 40, 'a ship can be repaired here');
+  await p.js(`document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); document.querySelector('.cv-mini .body').scrollTop = 600;`); await p.shot('defense2');
+  await p.js(`document.querySelectorAll('.cv-nav .btn')[1].click();`); check(await p.until(`document.querySelector('.cv-hub')`), 'Hub opens'); await wait(500); await p.shot('hub');
+  for (const n of await p.js(`return document.querySelectorAll('.cv-hub .tabs .tab').length;`).then(n => [...Array(n).keys()])) { const t = await p.js(`const b = document.querySelectorAll('.cv-hub .tabs .tab')[${n}]; b.click(); return b.textContent;`); await wait(350); const bad = await fits(); check(!bad && !await scenery(), 'Hub ' + t + ' fits ' + bad); }
+  await p.js(`document.querySelectorAll('.cv-nav .btn')[0].click();`); check(await p.until(`document.getElementById('ciHub') && !galaxy.classList.contains('on')`), 'Home goes back to the check-in');
+  await p.js(`ciHub.click();`); check(await p.until(`document.querySelector('.cv-hub')`), 'and Hub opens from there'); await p.js(`document.querySelector('.cv-back').click();`); await wait(300); check(await p.js(`return !galaxy.classList.contains('on');`), '✕ goes back to the chat');
+  check(!errors.length, 'no console errors ' + errors.slice(0, 3).join(' | '));
+  console.log(fails ? fails + ' FAILED' : 'ALL PASS'); app.exit(fails ? 1 : 0);
+});
