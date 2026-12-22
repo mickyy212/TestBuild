@@ -1,6 +1,6 @@
 # Block 2
 
-## Added to Stage 1: Logistics menu on phones (built, not live)
+## Added to Stage 1: Logistics menu on phones (live 2026-12-22)
 - Phones get an eighth menu, Logistics: one card per resource instead of the PC's table. Screen test: `ui-mini-test`.
 
 ## Stage 2: phone Build and Research screens (live 2026-12-22)

@@ -1,12 +1,17 @@
 # What the live server runs (read this first)
 
+## Now (2026-12-22)
+- **Live** = branch `claude/block2-logistics`: everything up to Stage 43, plus Block 2 (`BLOCK-2.md`). Start new work from this branch.
+- Send with `node tools/sync.js` (dry run), then `node tools/sync.js server` after Joey's yes. The old send files don't know `store.js`.
+- Not confirmed: the Stage 39 follow-ups (the new backup script on the PC, desktop app 1.1.0). See `STAGE-39-PLAN.md`, "Going live".
+
 ## 2026-12-22T06:17:28.740Z: phone Logistics menu sent live
 Sent from claude/block2-logistics with Send Logistics Live.bat. Undo: node tools/sync.js rollback.
 
 ## 2026-12-22T05:15:35.399Z: Block 2 (stages 1 and 2) sent live
 Sent from claude/block2-stage1-max-buttons with Send Block 2 Live.bat. Undo: node tools/sync.js rollback.
 
-## 2026-12-22 01:40 UTC: Stage 38 "Phone notifications" is live (read this first)
+## 2026-12-22 01:40 UTC: Stage 38 "Phone notifications" is live (older note)
 - **Live** = branch `claude/stage-38-push` (worktree `C:\Users\Fekre\ClaudeFiles\aero-stage38`), code 1e68d5d, on top of Stage 37 (9b0db2d). `CFG.lightStage` still 36. Sent with the send file (dry run, stopped at YES) then `node tools/sync.js server`; Joey said yes. 6 files: server.js, whatsnew.js, public/index.html, phone.css, push.js, sw.js.
 - **In it:** web push (own VAPID key, RFC 8291/8292 in `server.js`, no packages) for TCs/groups, @mentions and friend requests/accepts while a phone isn't showing the chat. Body says who and what kind, never the text. Switch: Preferences > Sounds > Phone notifications (phone only) plus a one-time banner in the Home Screen app. iPhone: Home Screen app only, iOS 16.4+. Subscriptions in `acc.push` (accounts.json); key in `<data>/vapid.json` (made on first "Turn on"). What's new `push38-1`. Details: `STAGE-38-PLAN.md`.
 - Backups: server data `<server>/backups/2026-12-22-01-40`; PC deploy files `C:\Users\Fekre\aero-chat-backup-before-stage38-2026-12-22-01-39`.
