@@ -679,13 +679,13 @@ window.AeroCiv = function (A) {
         el('button', { class: 'btn cv-g2ask', text: 'Reset Star Colonies…', onclick: e => { e.target.style.display = 'none'; go.style.display = ''; } }), go));
     document.body.appendChild(win);
   }
-  // On a phone the game is only its menus: Home (the check-in), Hub and Defense. The planet and the star map need a wide screen.
+  // On a phone the game is only its menus: Home (the check-in), Hub, Hangar and Defense. The planet and the star map need a wide screen.
   const MINI = () => document.documentElement.classList.contains('phone');
   const ONLY_PC = 'That part of Star Colonies is on the computer version.';
   function nav(active) {
     const b = (k, label, fn) => { const i = label.indexOf(' '); return el('button', { class: 'btn small galaxy' + (k === active ? ' on' : ''), title: `${label.slice(i + 1)}: ${NAV_TIP[k] || ''}`, onclick: fn }, label.slice(0, i), el('span', { class: 'lbl', text: ' ' + label.slice(i + 1) })); };
     const bar = MINI() ? el('span', { class: 'cv-nav' },
-      b('home', '🏠 Home', () => { stopLive(); current = null; closeGalaxy(); A.openCheckin(); }), b('hub', '🌟 Hub', () => openHub()), b('colony', '🛡️ Defense', () => openColony()))
+      b('home', '🏠 Home', () => { stopLive(); current = null; closeGalaxy(); A.openCheckin(); }), b('hub', '🌟 Hub', () => openHub()), b('hangar', '🛸 Hangar', () => openHangar()), b('colony', '🛡️ Defense', () => openColony()))
       : el('span', { class: 'cv-nav' },
       ...(S.galaxyOff ? [] : [b('galaxy', '🪐 My Galaxy', () => { stopLive(); current = null; A.showGalaxy(S.me.name, S.me.eco.galaxy); })]), // hidden while My Galaxy is shelved
       b('map', '🗺 Star Map', () => openMap()),
@@ -902,9 +902,8 @@ window.AeroCiv = function (A) {
       const inv = kind === 'defend' ? (me.invasions || []).find(i => i.planet === p.id) : null;
       const picks = [];
       for (const s of ships) {
-        const from = mapPlanets.get(s.at), d = distP(from, p);
-        const spd = s.stats.spd * (kind === 'explore' ? 1 + ((me.mods || {}).exploreSpeed || 0) : 1);
-        const pace = ST.CFG.pace, eta = travelMs(d, spd) + (!pace ? 0 : kind === 'explore' ? Math.round((!(me.fares || {}).explore ? 0 : pace.base + Math.max(0, d - pace.from) * pace.per) / (1 + ((me.mods || {}).exploreSpeed || 0)) * 60000 / ST.CFG.speed) : kind === 'colonize' ? Math.round(pace.settle[Math.min(pace.settle.length - 1, me.colonies.length)] * 3600000 / ST.CFG.speed) : 0); // like surveyMs and settleMs in civ.js
+        const d = distP(mapPlanets.get(s.at), p);
+        const eta = missionMs(s, d, kind);
         const late = inv && now() + eta > inv.hitAt;
         const far = kind === 'explore' && !(me.mods || {}).deepSpace && d > ST.CFG.exploreRange;
         const cb = el('input', { type: kind === 'defend' ? 'checkbox' : 'radio', name: 'pick', value: s.id, disabled: late || far });
@@ -2174,10 +2173,15 @@ window.AeroCiv = function (A) {
   // Phase 3-4 screens: research, hangar, aliens
   // =====================================================================
   const mineReq = res => Math.max(1, ST.MINE[res].level + ((me.mods || {}).mineReq || 0));
-  let mapPlanets = new Map(); // id -> planet view, from the last map load
+  let mapSys = [], mapPlanets = new Map(); // id -> planet view, from the last map load
   const planetName = id => (colony && colony.planet.id === id ? colony.planet.name : (mapPlanets.get(id) || {}).name) || 'an unknown planet';
-  async function loadPlanets() { const r = await api('civ.map', {}, { quiet: true }); if (r.ok) { mapPlanets = new Map(r.body.planets.map(p => [p.id, p])); setMe(r.body.me); return r.body; } return null; }
+  async function loadPlanets() { const r = await api('civ.map', {}, { quiet: true }); if (r.ok) { mapPlanets = new Map(r.body.planets.map(p => [p.id, p])); mapSys = r.body.systems || []; setMe(r.body.me); return r.body; } return null; }
   const travelMs = (d, spd) => Math.round((ST.CFG.travelBaseMin + d / (Math.max(1, spd) * ST.CFG.travelUnit)) * 60000 / ST.CFG.speed);
+  // how long a trip takes, like travelMs, surveyMs and settleMs in civ.js
+  const missionMs = (s, d, kind) => {
+    const ex = 1 + ((me.mods || {}).exploreSpeed || 0), pace = ST.CFG.pace, H = 60000 / ST.CFG.speed;
+    return travelMs(d, s.stats.spd * (kind === 'explore' ? ex : 1)) + (!pace ? 0 : kind === 'explore' ? Math.round((!(me.fares || {}).explore ? 0 : pace.base + Math.max(0, d - pace.from) * pace.per) / ex * H) : kind === 'colonize' ? Math.round(pace.settle[Math.min(pace.settle.length - 1, me.colonies.length)] * 60 * H) : 0);
+  };
   const distP = (a, b) => (a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0);
 
   let svgN = 0;
@@ -2329,20 +2333,47 @@ window.AeroCiv = function (A) {
 
   // ---------- hangar ----------
   async function openHangar() {
-    if (MINI()) return toast(ONLY_PC);
     if (!(await ensure())) return;
     if (!me.home) return openFound();
     await loadPlanets();
     drawHangar();
   }
-  let yardAt = null;
+  let yardAt = null, hangTab = 'ships';
+  const sendTo = {}; // ship id -> the place picked in its list, so a redraw keeps it
+  // Stage 43: on a phone a list of places does the star map's job. Same trips, times and prices as on the map.
+  function sendBox(s) {
+    const c = ST.SHIPS[s.cls], from = mapPlanets.get(s.at), deep = (me.mods || {}).deepSpace, opts = new Map(), NEAR = 12;
+    const near = [...mapPlanets.values()].filter(p => p.id !== s.at).map(p => ({ p, d: distP(from, p) })).sort((a, b) => a.d - b.d);
+    const going = (p, type) => me.ships.some(x => x.mission && x.mission.type === type && x.mission.to === p.id);
+    const inv = p => (me.invasions || []).find(i => i.planet === p.id);
+    const kindOf = p => (ST.PTYPES[p.type] || {}).name, sys = p => (mapSys[p.sys] || {}).name || 'deep space';
+    const sel = el('select', { 'aria-label': `Send ${s.name} to` }, el('option', { value: '', text: 'Send to…' })), info = el('div', { class: 'cv-sendinfo' });
+    const group = (label, kind, list, name) => { if (!list.length) return; sel.appendChild(el('optgroup', { label }, list.map(({ p, d }) => { const v = `${kind}:${p.id}`, ms = missionMs(s, d, kind); opts.set(v, { p, kind, ms, name: name(p) }); return el('option', { value: v, text: `${name(p)} · ${fmtDur(ms)}` }); }))); };
+    if (c.combat) group('Help against a raid', 'defend', near.filter(({ p, d }) => inv(p) && now() + missionMs(s, d, 'defend') < inv(p).hitAt), p => p.mine ? p.name : `${p.name} (${p.owner})`);
+    group('My colonies', 'station', near.filter(({ p }) => p.mine), p => p.name);
+    if (c.tour) group('Take tourists to', 'tour', near.filter(({ p }) => p.owner && !p.mine), p => `${p.name} (${p.owner})`);
+    if (c.explore) group('Explore', 'explore', near.filter(({ p, d }) => !p.explored && !p.owner && !going(p, 'explore') && (deep || d <= ST.CFG.exploreRange)).slice(0, NEAR), p => `Unknown${p.type ? ` ${kindOf(p)}` : ''} planet near ${sys(p)}`);
+    if (c.colonize && me.colonies.length < me.maxColonies) group('Settle', 'colonize', near.filter(({ p }) => p.explored && !p.owner).slice(0, NEAR), p => `${p.name} (${kindOf(p)})`);
+    if (c.combat) { group('Guard a friend’s colony', 'station', near.filter(({ p }) => p.owner && !p.mine), p => `${p.name} (${p.owner})`); group('Other worlds', 'station', near.filter(({ p }) => p.explored && !p.owner).slice(0, NEAR), p => p.name); }
+    if (!opts.size) return el('small', { text: c.colonize && me.colonies.length >= me.maxColonies ? `You can run ${me.maxColonies} colonies for now, so there is nowhere to settle.` : c.colonize ? 'Nowhere to settle yet: explore a planet first.' : 'Nowhere to fly right now.' });
+    const show = () => {
+      const o = opts.get(sel.value); info.replaceChildren(); if (!o) return;
+      const fare = (me.fares || {})[o.kind], T = ST.PTYPES[o.p.type];
+      const what = { explore: 'It surveys the planet, then comes home.', colonize: `Starts a new colony. ${T ? T.bonus : ''}`, tour: 'The tourists have a holiday there, then come home.', defend: 'It fights in the raid, then comes home.', station: 'It stays there until you move it.' }[o.kind];
+      info.append(el('div', { text: `${o.name}: ${fmtDur(o.ms)}${fare ? ` · costs 🪙 ${fmtN(fare)}` : ''}. ${what}` }),
+        el('button', { class: 'btn green cv-sendgo', disabled: !!fare && !canPay({ money: fare }), text: { explore: '🔭 Explore', colonize: '🏳️ Settle here', tour: '🛳️ Bon voyage!', defend: '🛡️ Send help', station: '🚀 Send' }[o.kind], onclick: async e => { e.target.disabled = true; if (await (o.kind === 'defend' ? shipAct('defend', { invasion: inv(o.p).id, ships: [s.id] }) : shipAct('send', { ship: s.id, mission: o.kind, planet: o.p.id }))) delete sendTo[s.id]; else e.target.disabled = false; } }));
+    };
+    sel.onchange = () => { sendTo[s.id] = sel.value; show(); };
+    if (opts.has(sendTo[s.id])) { sel.value = sendTo[s.id]; show(); }
+    return el('div', { class: 'cv-sendbox' }, sel, info);
+  }
   function drawHangar() {
-    const keep = document.querySelector('.cv-hangar .body'), sy = keep ? keep.scrollTop : 0;
+    const keep = document.querySelector('.cv-hangar .body, .cv-hangar-mini .body'), sy = keep ? keep.scrollTop : 0, keepTab = keep && keep.dataset.tab;
     const root = frame('hangar', '🛸 Hangar');
     resBar(root);
     const grid = el('div', { class: 'cv-hangar' });
     const fleet = el('div', { class: 'body' });
-    if (!me.ships.length) fleet.appendChild(el('p', { style: { fontSize: '13px' }, text: 'No ships yet! Build a Spaceport in your colony, then build an Explorer to discover new planets, or a Defender to guard against aliens.' }));
+    if (!me.ships.length) fleet.appendChild(el('p', { style: { fontSize: '13px' }, text: MINI() ? 'No ships yet! Open Build to make your first one. Your colony needs a Spaceport, which you build on the computer version.' : 'No ships yet! Build a Spaceport in your colony, then build an Explorer to discover new planets, or a Defender to guard against aliens.' }));
     const myCols = me.colonies.map(id => mapPlanets.get(id)).filter(Boolean);
     for (const s of me.ships) {
       const c = ST.SHIPS[s.cls], st = s.stats, status = el('div', { class: 'sst' });
@@ -2354,11 +2385,14 @@ window.AeroCiv = function (A) {
         if (miss > 0) acts.append(el('button', { class: 'btn tiny', disabled: !canPay({ metal: miss * ST.CFG.repairCostPerHp }), text: `🔧 Repair now · 🔩 ${miss * ST.CFG.repairCostPerHp}`, onclick: () => shipAct('shiprepair', { ship: s.id }) }));
         if (miss > 0) { const mc = Math.max(1, Math.ceil(miss * (ST.CFG.repairMoneyPerHp || 0.5))); acts.append(el('button', { class: 'btn tiny', disabled: !canPay({ money: mc }), title: 'Pay with Money instead of Metal', text: `🔧 Repair · 🪙 ${mc}`, onclick: () => shipAct('shiprepair', { ship: s.id, pay: 'money' }) })); }
         if (lit(6) && miss > 0) { const bc = Math.max(1, Math.ceil(miss * LT().repairBubblesPerHp)); acts.append(el('button', { class: 'btn tiny', disabled: bubbles() < bc, title: 'Pay with Bubbles instead', text: `🔧 Repair · 🫧 ${bc}`, onclick: async () => setBubbles(await shipAct('shiprepair', { ship: s.id, pay: 'bubbles' })) })); }
-        const others = myCols.filter(p => p.id !== s.at);
+        const others = MINI() ? [] : myCols.filter(p => p.id !== s.at);
+        if (MINI()) { if (s.hp > 0) acts.prepend(sendBox(s)); }
+        else {
         if (others.length && s.hp > 0) acts.append(el('select', { onchange: e => { if (e.target.value) shipAct('send', { ship: s.id, mission: 'station', planet: e.target.value }); } }, el('option', { value: '', text: '⚓ Station at…' }), others.map(p => el('option', { value: p.id, text: `${p.name} (${fmtDur(travelMs(distP(mapPlanets.get(s.at), p), st.spd))})` }))));
         if (c.combat && s.hp > 0) acts.append(el('button', { class: 'btn tiny galaxy', text: '🛡️ Fly to any world', onclick: () => { toast('Click any discovered world on the Star Map, then 🛡️ Fly here.'); openMap(); } }));
         if (c.tour && s.hp > 0) acts.append(el('button', { class: 'btn tiny galaxy', text: '🛳️ Pick a friend’s colony', onclick: () => { toast('Click a friend’s colony on the Star Map.'); openMap(); } }));
         if ((c.explore || c.colonize) && s.hp > 0) acts.append(el('button', { class: 'btn tiny galaxy', text: c.colonize ? '🏳️ Pick a planet' : '🔭 Pick a planet', onclick: () => { toast(c.colonize ? 'Click an explored, empty planet on the Star Map.' : 'Click a “?” planet on the Star Map.'); openMap(); } }));
+        }
       }
       const sw = el('div', { class: 'cv-paints' }, Object.entries(ST.PAINTS).filter(([k]) => !ST.COSMETICS['paint:' + k] || owned('paint:' + k)).map(([k, v]) => el('span', { class: 'cv-dot' + (s.paint === k ? ' on' : ''), title: k, style: { background: k === 'rainbow' ? 'linear-gradient(90deg,#ff6b6b,#ffd34d,#5fe0a8,#4fc3f7,#b39bff)' : k === 'galaxy' ? 'linear-gradient(#ff9ed2,#6a4cff,#1d0f5a)' : v }, onclick: () => { if (s.paint !== k) shipAct('shippaint', { ship: s.id, paint: k }, false); } })));
       fleet.appendChild(el('div', { class: 'cv-shipcard' + (s.hp <= 0 ? ' broken' : '') },
@@ -2387,6 +2421,13 @@ window.AeroCiv = function (A) {
       yard.appendChild(el('div', { class: 'cv-row', style: lock.startsWith('🔒') ? { opacity: .6 } : {} }, el('div', { class: 'ic', style: { width: '62px' } }, shipSVG(k, 'aqua', 58)),
         el('div', { class: 'grow' }, el('b', { text: c.name }), el('div', { text: c.role }), el('div', { style: { color: '#3d6584' }, text: `ATK ${c.atk} · DEF ${c.def} · SPD ${c.spd} · SHD ${c.shd}${c.cargo ? ' · CARGO ' + c.cargo : ''} · ⏱ ${fmtDur(c.mins * 60000 / ST.CFG.speed)}` }), costEl(cutCost(c.cost, perkOff('ship')))),
         el('div', { class: 'acts' }, lock ? el('span', { style: { fontSize: '11px', fontWeight: 700, maxWidth: '90px', textAlign: 'right' }, text: lock }) : el('button', { class: 'btn tiny green', disabled: !canPay(cutCost(c.cost, perkOff('ship'))), text: '🔨 Build', onclick: () => shipAct('shipbuild', { cls: k, planet: yardAt }) }))));
+    }
+    if (MINI()) {
+      const tab = (k, text) => el('button', { class: 'tab' + (hangTab === k ? ' on' : ''), text, onclick: () => { hangTab = k; drawHangar(); } }), pane = hangTab === 'build' ? yard : fleet;
+      pane.dataset.tab = hangTab;
+      root.insertBefore(el('div', { class: 'win cv-mini cv-hangar-mini' }, el('div', { class: 'tabs' }, tab('ships', `🚀 My ships ${me.ships.length}/${me.fleetCap}`), tab('build', me.yard ? '🔨 Build (busy)' : '🔨 Build')), pane), root.querySelector('.gx-bar'));
+      if (keepTab === hangTab) pane.scrollTop = sy;
+      return;
     }
     const right = el('div', { class: 'win' }, el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: '🛠 Shipyard' })), yard);
     grid.append(left, right);

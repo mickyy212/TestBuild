@@ -1,6 +1,6 @@
 // Stage 39: Star Colonies on a phone: a quick check-in instead of the big game screens (those need a wide screen).
-// What needs you, every timer, one button that collects and harvests everything, and the Hub and Defense menus. Loaded on the first tap.
-window.AeroCheckin = function ({ el, api, toast, makeWindow, serverNow, openHub, openDefense }) {
+// What needs you, every timer, one button that collects and harvests everything, and the Hub, Hangar and Defense menus. Loaded on the first tap.
+window.AeroCheckin = function ({ el, api, toast, makeWindow, serverNow, openHub, openHangar, openDefense }) {
   let RES = null, BUILD = {};
   const amounts = o => Object.entries(o || {}).map(([k, n]) => [k, Math.floor(n)]).filter(([k, n]) => n > 0 && RES[k]).map(([k, n]) => `${RES[k].name} ${n.toLocaleString()}`).join(' · ');
   const left = t => { const s = Math.max(0, Math.ceil((t - serverNow()) / 1000)), m = Math.floor(s / 60); return m < 60 ? `${m}:${String(s % 60).padStart(2, '0')}` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d ${Math.floor(m % 1440 / 60)} h`; };
@@ -9,7 +9,7 @@ window.AeroCheckin = function ({ el, api, toast, makeWindow, serverNow, openHub,
     const body = existed ? w.querySelector('.body') : el('div', { class: 'body checkin' });
     if (!existed) w.append(body);
     const go = (id, text, fn) => el('button', { class: 'btn', id, text, onclick: () => { w.close(); fn(); } });
-    const menus = el('div', { class: 'ci-go' }, go('ciHub', 'Hub', openHub), go('ciDef', 'Defense', () => openDefense()));
+    const menus = el('div', { class: 'ci-go' }, go('ciHub', 'Hub', openHub), go('ciHangar', 'Hangar', openHangar), go('ciDef', 'Defense', () => openDefense()));
     let timers = [], again = 0;
     const tick = setInterval(() => {
       if (!w.isConnected) return clearInterval(tick);

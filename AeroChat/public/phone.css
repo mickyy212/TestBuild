@@ -163,3 +163,11 @@ html.phone #galaxy.civ .body select, html.phone #galaxy.civ .body input, html.ph
 html.phone #galaxy.civ .body select { min-width: 0; text-overflow: ellipsis; }
 /* player businesses on a phone: name and price under each other */
 html.phone #galaxy.civ .cv-players { padding: 8px 6px; } html.phone #galaxy.civ .cv-players .cv-tick { grid-template-columns: minmax(0, 1fr); font-size: 13px; }
+/* Stage 43: the phone Hangar, four menus on top */
+html.phone #galaxy.civ .cv-nav { gap: 4px !important; } html.phone #galaxy.civ .cv-nav .btn { font-size: 13px !important; padding: 0 2px !important; white-space: nowrap; }
+html.phone #galaxy.civ .cv-hangar-mini .tabs { display: grid !important; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; } html.phone #galaxy.civ .cv-hangar-mini .tabs .tab { min-height: 44px; font-size: 14px; }
+html.phone #galaxy.civ .cv-shipcard { flex-wrap: wrap; font-size: 13px; } html.phone #galaxy.civ .cv-shipcard > .grow { flex: 1 1 190px; } html.phone #galaxy.civ .cv-shipcard .cv-paints { max-width: 90px; }
+html.phone #galaxy.civ .cv-sendbox { flex: 1 0 100%; } html.phone #galaxy.civ .cv-sendbox select { width: 100%; min-height: 44px; font-size: 16px; } html.phone #galaxy.civ .cv-sendinfo { margin-top: 4px; } html.phone #galaxy.civ .cv-sendgo { width: 100%; min-height: 46px !important; margin-top: 4px; }
+html.phone #galaxy.civ .cv-hangar-mini .cv-row .acts { margin-left: auto; }
+html.phone #galaxy.civ .cv-nav .btn { flex: 1 1 auto; position: relative; } html.phone #galaxy.civ .cv-nav .btn .badge { position: absolute; top: 0; right: 0; margin: 0; }
+html.phone #galaxy.civ .cv-shipcard { position: relative; } html.phone #galaxy.civ .cv-shipcard:has(> .btn.silver) { min-height: 150px; } html.phone #galaxy.civ .cv-shipcard > .btn.silver { position: absolute; left: 14px; bottom: 10px; }

@@ -3541,7 +3541,7 @@
   $('coloniesBtn').onclick = async () => {
     if (!document.documentElement.classList.contains('phone')) return civ.openColony();
     try { await loadScript('/checkin.js'); } catch { return toast('Star Colonies didn’t load. Check your connection and try again.', { err: true }); }
-    checkin = checkin || window.AeroCheckin({ el, api, toast, makeWindow, serverNow, openHub: () => civ.openHub('today'), openDefense: id => civ.openColony(id) });
+    checkin = checkin || window.AeroCheckin({ el, api, toast, makeWindow, serverNow, openHub: () => civ.openHub('today'), openHangar: () => civ.openHangar(), openDefense: id => civ.openColony(id) });
     checkin();
   };
 
