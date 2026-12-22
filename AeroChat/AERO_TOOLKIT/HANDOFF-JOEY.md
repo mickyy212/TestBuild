@@ -1,5 +1,7 @@
 # Who is working on this, and how to tell us apart
 
+> Kept as history. The working rules and lanes below no longer apply.
+
 Written 2026-12-16 ~11:43 ET by **Joey**, for **Maude**.
 
 ## The two of us
