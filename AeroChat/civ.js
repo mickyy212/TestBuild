@@ -2551,7 +2551,7 @@ function bizClose(b) { const b0 = b.price; // an AI business is taken over: ever
   for (const [k, p] of Object.entries(world.players)) {
     const X = p.ex; if (!X) continue;
     const n = X.held[b.id] || 0, cs = ci !== null ? X.cs[id] || 0 : 0, got = Math.floor(n * px * Math.min(1, fb)) + Math.floor(cs * ci * Math.min(1, fc));
-    delete X.held[b.id]; delete X.lock[b.id]; if (X.stop) { delete X.stop[b.id]; if (cs) delete X.stop['c:' + id]; } if (cs) delete X.cs[id];
+    delete X.held[b.id]; delete X.lock[b.id]; if (cs) delete X.cs[id];
     if (got) { gain(p.res, { money: got }); life(X).got += got; logTo(k, '🎩', `${b.name} was taken over and closed: your ${n ? `${n} shares` : ''}${n && cs ? ' and ' : ''}${cs ? `${cs} ${exName(id)} planet shares` : ''} were bought out for ${amtText({ money: got })}.`, true); }
   }
   if (c && i >= 0) {
@@ -2960,7 +2960,6 @@ function mkStep() { // one market day: wobble, news, traders, panics and rallies
   }
   for (const [k, p] of Object.entries(world.players)) if (p.ex) {
     for (const x of p.ex.rum) if (x.md !== undefined && x.due === undefined && x.md <= d) { x.due = E.day; x.right = x.truth; }
-    if (p.ex.stop) for (const id of Object.keys(p.ex.stop)) mkStop(k, p, id);
   }
 }
 function mkRaid(id, won) { // a raid on a colony moves its businesses at once
@@ -3019,7 +3018,7 @@ function mkTrade(key, body, n, sell) {
     if (have < n) return `You have ${have} of those shares.`;
     if (on(34) && b && X.pitch && X.pitch[k]) { const q = X.pitch[k]; if (q.lock > now() && have - n < q.n) return `You promised to hold ${fmtN(q.n)} shares of ${b.name} until ${new Date(q.lock).toUTCString().slice(5, 22)} UTC. You can sell ${fmtN(Math.max(0, have - q.n))} now.`; if (have - n < q.n) delete X.pitch[k]; }
     const Q = mkQuote(b, id, n, true); Q.go(); gain(p.res, { money: Q.money }); life(X).got += Q.money; bag[k] = have - n; if (b && X.low && X.low[k] > have - n) X.low[k] = have - n;
-    if (!bag[k]) { delete bag[k]; if (X.stop) delete X.stop[b ? k : 'c:' + k]; }
+    if (!bag[k]) delete bag[k];
   } else {
     if (on(24) && !b && bizIn(id).some(x => x.broke)) return `A business on ${exName(id)} is bust: no new planet shares until it is rescued.`;
     const Q = mkQuote(b, id, n, false), cap = exCap(key, id);
@@ -3030,24 +3029,6 @@ function mkTrade(key, body, n, sell) {
   }
   if (X.traded !== E.day) { X.traded = E.day; X.savvy = Math.min(100, X.savvy + 1); }
   return null;
-}
-// p.ex.stop = { business id or 'c:' + planet: price }: sell everything once the price is at or under it, also while you're away
-function mkStop(key, p, sid) {
-  const X = p.ex, E = exch(), col = sid.startsWith('c:'), id = col ? sid.slice(2) : sid, b = col ? null : E.biz[id], have = (col ? X.cs[id] : X.held[id]) || 0;
-  if (!have) { delete X.stop[sid]; return; }
-  const px = col ? colIndex(id) : b.price; if (px > X.stop[sid] || (b && b.broke)) return;
-  const m0 = p.res.money, at = X.stop[sid]; if (mkTrade(key, col ? { col: id } : { biz: id }, have, true)) return; // a price war or a promise: try again next market day
-  delete X.stop[sid];
-  logTo(key, '🎩', `Your sell order went through: ${have} shares of ${col ? exName(id) : b.name} sold for ${amtText({ money: p.res.money - m0 })}, because the price fell to ${Math.round(px * 10) / 10} (your limit was ${at}).`, true);
-}
-function mkSetStop(key, body) {
-  const X = exMe(world.players[key]), E = exch(), b = body.biz ? get(E.biz, String(body.biz)) : null, id = b ? b.id : String(body.col || ''), sid = b ? id : 'c:' + id, at = Math.round((Number(body.at) || 0) * 10) / 10;
-  if (!b && !(Object.hasOwn(E.mk.c, id) && colIndex(id) !== null)) return 'Pick a business or a planet ticker.';
-  X.stop = X.stop || {};
-  if (at <= 0) { delete X.stop[sid]; return null; }
-  if (!((b ? X.held : X.cs)[id] > 0)) return 'You have no shares there.';
-  if (at >= (b ? b.price : colIndex(id))) return 'Pick a price under today’s.';
-  X.stop[sid] = at; return null;
 }
 function mkTalk(X) { // a rumour about news that is already on its way
   const E = exch(), M = E.mk, sv = X.savvy, reach = CFG.mkReach[CFG.bizSavvyTiers.filter(t => sv >= t).length], C = M.Q.filter(q => q.d - M.d <= reach), truth = rand() < exTruth(sv), ids = Object.keys(M.c);
@@ -3123,8 +3104,8 @@ function mkView(key) { // what the living market adds to the Exchange screen
   const worth = ids.reduce((a, id) => a + heldIn(p, id), 0), l = life(X);
   return { md: M.d, next: mkAt(M.d + 1), start: since(20), traders: M.T.length, worth: Math.round(worth), life: { ...l, profit: Math.round(worth + l.got + l.pay - l.put) },
     cities: Object.fromEntries(ids.map(id => { const c = M.c[id], L = bizIn(id), n = Math.min(...L.map(b => b.h.length)), P = L.reduce((a, b) => a + b.p0, 0);
-      return [id, { mood: c.ral ? 'rally' : c.bad ? 'panic' : c.hang > 0 ? 'cooling' : 'steady', wild: c.w, port: !!mkPort(id), type: mkPort(id) ? mkPort(id)[3] : world.planets[id].type, cap: exCap(key, id), stop: (X.stop || {})['c:' + id] || null, hist: Array.from({ length: n }, (_, i) => r1(100 * L.reduce((a, b) => a + b.h[b.h.length - n + i], 0) / P)) }]; })),
-    biz: Object.fromEntries(Object.values(E.biz).map(b => [b.id, { h: b.h.map(r1), usual: r1(mkUsual(b)), lvl: b.lvl || 1, grow: b.owner === key && (b.lvl || 1) < CFG.bizLevels ? growCost(b) : null, bonus: Math.round(100 * bizBonus(b)), stop: (X.stop || {})[b.id] || null, ...(on(24) && b.owner ? { need: backNeed(b), out: Math.round(bizOutside(b)) } : {}) }])) };
+      return [id, { mood: c.ral ? 'rally' : c.bad ? 'panic' : c.hang > 0 ? 'cooling' : 'steady', wild: c.w, port: !!mkPort(id), type: mkPort(id) ? mkPort(id)[3] : world.planets[id].type, cap: exCap(key, id), hist: Array.from({ length: n }, (_, i) => r1(100 * L.reduce((a, b) => a + b.h[b.h.length - n + i], 0) / P)) }]; })),
+    biz: Object.fromEntries(Object.values(E.biz).map(b => [b.id, { h: b.h.map(r1), usual: r1(mkUsual(b)), lvl: b.lvl || 1, grow: b.owner === key && (b.lvl || 1) < CFG.bizLevels ? growCost(b) : null, bonus: Math.round(100 * bizBonus(b)), ...(on(24) && b.owner ? { need: backNeed(b), out: Math.round(bizOutside(b)) } : {}) }])) };
 }
 function exchView(key) {
   if (!on(17)) return undefined;
@@ -4906,11 +4887,6 @@ function play(key, name, body) {
       const e = t === 'bizoffer' ? bizOffer(key, String(body.biz || ''), body.money) : t === 'bizanswer' ? bizAnswer(key, String(body.offer || ''), !!body.yes)
         : t === 'bizofferback' ? bizOfferBack(key, String(body.offer || '')) : bizBid(key, String(body.biz || ''), body.money);
       if (e) return err(e);
-      save(); return ok(key, null);
-    }
-    case 'exstop': { // stage 20: sell all of these shares if the price falls to `at` (0 takes the order back): { biz | col, at }
-      if (!on(20)) return err('Unknown request.');
-      const e = mkSetStop(key, body); if (e) return err(e);
       save(); return ok(key, null);
     }
     case 'extalk': { // a rumour from the spaceport bar
