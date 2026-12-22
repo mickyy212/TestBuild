@@ -1,5 +1,8 @@
 # What the live server runs (read this first)
 
+## 2026-12-22T06:17:28.740Z: phone Logistics menu sent live
+Sent from claude/block2-logistics with Send Logistics Live.bat. Undo: node tools/sync.js rollback.
+
 ## 2026-12-22T05:15:35.399Z: Block 2 (stages 1 and 2) sent live
 Sent from claude/block2-stage1-max-buttons with Send Block 2 Live.bat. Undo: node tools/sync.js rollback.
 
