@@ -102,6 +102,17 @@ app.whenReady().then(async () => {
   check(await js(`const c = document.querySelector('.composer').getBoundingClientRect(); return document.documentElement.classList.contains('kb') && !${vis('#phoneTabs')} && c.bottom <= innerHeight;`), 'keyboard up: tab bar hides, message box stays on screen');
   w.setContentSize(390, 780); await wait(500);
   check(await js(`return !document.documentElement.classList.contains('kb') && ${vis('#phoneTabs')};`), 'keyboard down: tab bar back');
+  // a narrow window on a PC (desktop browser, not Electron) keeps the desktop layout; an Android tablet gets the phone one
+  const PC = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+  const TABLET = 'Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+  for (const [ua, size, want, what] of [[PC, [390, 844], false, 'a narrow PC browser window'], [PC, [700, 700], false, 'a small PC browser window'], [TABLET, [700, 1000], true, 'an Android tablet (700 wide)']]) {
+    const x = new BrowserWindow({ width: size[0], height: size[1], show: false, webPreferences: { offscreen: true, backgroundThrottling: false } });
+    x.webContents.setUserAgent(ua);
+    await x.loadURL(`${BASE}/?quiet`); await wait(700);
+    const got = await x.webContents.executeJavaScript(`[document.documentElement.classList.contains('phone'), !!document.getElementById('phoneTabs')]`);
+    check(got[0] === want && got[1] === want, `${what}: ${want ? 'phone' : 'desktop'} layout (${got})`);
+    x.destroy();
+  }
   check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');
   fs.rmSync(DATA, { recursive: true, force: true });

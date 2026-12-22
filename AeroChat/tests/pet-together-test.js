@@ -71,7 +71,7 @@ check('it says something nice to its favorite', [...Array(40)].map(() => P.roomL
 // ----- eggs -----
 const adult = (n, h = 24 * 12) => born(h, n);
 let A = adult('Mochi'), B = adult('Comet');
-check('only grown-ups', !!P.canEgg(born(30)) && P.canEgg(A, T0) === '');
+check('only grown-ups', !!P.canEgg(born(30), T0) && P.canEgg(A, T0) === '');
 const babyA = P.makeEgg(A, B, T0, rnd), babyB = P.makeEgg(B, A, T0, rnd);
 check('each owner gets one, and the first pet stays', A.name === 'Mochi' && A.life.memorial.length === 1 && B.life.memorial.length === 1 && babyA.from.join() === 'Mochi,Comet' && babyB.from.join() === 'Comet,Mochi');
 check('looks from both parents', [A.species, B.species].includes(babyA.species) && [A.color, B.color].includes(babyA.color));

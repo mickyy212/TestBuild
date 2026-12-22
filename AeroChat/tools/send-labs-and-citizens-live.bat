@@ -1,27 +1,25 @@
 @echo off
-rem Sends Star Colonies stage 36 live without Claude Code: backing other
-rem players pays more, the Backer's bonus, CEO investment pitches, Tourist
-rem Liners pay more, tourists and CEOs shown on the colony they visit, and a
-rem fix for a crash when every grown-up of a colony is away on holiday.
-rem Stages 26 to 32, Stage 33 (the chat layout) and page-speed are already live (9bf19e4).
+rem Sends Stage 37 live without Claude Code: pictures in chat rooms, DMs and groups,
+rem and AeroChat as a phone app (Android and iPhone install it from the browser).
+rem Star Colonies stage 36 and everything before it is already live (c83f52b).
 rem Double-click it. It changes nothing on the server until you type YES.
 rem Steps: check tools, download the branch, back up and update the deploy folder,
 rem run the node tests, show what differs, ask, send, check the page.
-rem It copies every file that changed since the live commit 9bf19e4 (page-speed on d53f01c).
+rem It copies every file that changed since the live notes commit a1324da.
 setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
-title Send Star Colonies stage 36 live
+title Send Stage 37 (pictures and phone app) live
 
 set "REPO_URL=https://github.com/mickyy212/TestBuild.git"
-set "BRANCH=claude/stage-36-shareholders"
-set "BASE=5185697"
+set "BRANCH=claude/stage-37-pictures-phone"
+set "BASE=a1324da"
 set "DEPLOY=C:\Users\Fekre\aero-chat"
 set "SITE=https://laptop-4cpp5lrv.tail93f07d.ts.net"
 set "FAILED="
 
 echo.
 echo ============================================================
-echo   Send Star Colonies stage 36 live
+echo   Send Stage 37 (pictures and phone app) live
 echo ============================================================
 echo.
 
@@ -52,8 +50,8 @@ if not defined STAMP (
   echo   STOPPED: could not make a date stamp with node.
   goto :end
 )
-set "WORK=%TEMP%\stage36-%STAMP%"
-set "BACKUP=C:\Users\Fekre\aero-chat-backup-before-stage36-%STAMP%"
+set "WORK=%TEMP%\stage37-%STAMP%"
+set "BACKUP=C:\Users\Fekre\aero-chat-backup-before-stage37-%STAMP%"
 
 echo [2/7] Downloading %BRANCH% from GitHub...
 if exist "%WORK%" rd /s /q "%WORK%"
@@ -110,7 +108,7 @@ echo.
 
 rem ---- 5. Dry run ----------------------------------------------------------------
 echo [5/7] Comparing with the live server. Nothing is sent yet...
-echo   Expect: civ.js, public/civ-ui.js, public/index.html and whatsnew.js (tests and notes too).
+echo   Expect: server.js, whatsnew.js, public/index.html, phone.css, phone.js, sw.js and 4 app icons in public/art.
 echo.
 pushd "%DEPLOY%"
 node tools\sync.js
@@ -126,7 +124,7 @@ echo.
 
 rem ---- 6. Ask --------------------------------------------------------------------
 echo [6/7] Before you send:
-echo   - Players get stage 36 at once: the What's new note holders36-1 explains it.
+echo   - Players get pictures and the phone app at once: the What's new note picphone-1 explains it.
 echo   - Sending restarts the chat for everyone for a few seconds.
 echo     The server's data is backed up first.
 echo.
@@ -162,8 +160,8 @@ if "%CODE%"=="200" (
 
 if not defined FAILED (
   echo.
-  echo   DONE. Stage 36 is live. Sign in, open Star Colonies, and check the
-  echo   What's new window and the CEOs box on the Exchange.
+  echo   DONE. Stage 37 is live. Send a picture in a room and in a DM, and open
+  echo   /manifest.webmanifest on the site. Then try it on a phone.
   goto :cleanup
 )
 
