@@ -3,7 +3,7 @@
 Updated 2026-12-19 04:15 ET by Claude Code on Joey's PC.
 
 **Live = `claude/stage-32-late-game` 3846bdf: Star Colonies stages 26 to 32, `CFG.lightStage` 32.** Sent 2026-12-19 04:03 ET (09:03 UTC) at d1ccc0d (stages 31 and 32 on top of the live stages 26 to 30), then 04:11 ET (09:11 UTC) 3846bdf: colonists go **12 hours** without Food before starving (was 24, Joey's call; What's new `hunger12-1`). Joey said to send without waiting for a Y.
-- Server data backups: `/opt/aerochat/backups/2026-12-19-09-03` (before stages 31 and 32), `/opt/aerochat/backups/2026-12-19-09-11` (before 12 hours). PC deploy-file backups: `C:\Users\Fekre\aero-chat-backup-before-stages-31-32-2026-12-19-09-02`, `C:\Users\Fekre\aero-chat-backup-before-hunger12-2026-12-19-09-10`.
+- Server data backups: `<server>/backups/2026-12-19-09-03` (before stages 31 and 32), `<server>/backups/2026-12-19-09-11` (before 12 hours). PC deploy-file backups: `C:\Users\Fekre\aero-chat-backup-before-stages-31-32-2026-12-19-09-02`, `C:\Users\Fekre\aero-chat-backup-before-hunger12-2026-12-19-09-10`.
 - Tests on 3846bdf: `run.js node` 49/49; screen tests ui-civ, ui-civ34, ui-civ56, ui-civtut, ui-market, ui-stage, ui-light all pass (some on the second try, the usual parallel flakiness).
 - Checked on the server: lightStage 32, notes `stakes31-1`, `late32-1`, `hunger12-1` in whatsnew.js, page 200. Not yet checked in a browser (Chrome extension was off).
 - Know: with 12 hours, a player away a day or more with no Food starves for up to 12 hours (about 45%, never kids or the last few); colonists eat only during the first day after they were last on (`offlineHours`).
@@ -31,7 +31,7 @@ Tests on the live build: `run.js all` 75/75 (stage 24), `run.js ui` 37/37 (tutor
 
 ## How it was sent live
 From `C:\Users\Fekre\aero-chat` (the folder `tools/sync.js` deploys from): copy the changed game files in from the branch, `node tools/sync.js` (dry run, lists what differs), then with Joey's yes `node tools/sync.js server` (backs up the server data, sends, restarts for a few seconds). Undo: `node tools/sync.js rollback`.
-Server data backups made today: `/opt/aerochat/backups/pre-stage24-2026-12-18-13-36`, `2026-12-18-18-49`, `-19-12`, `-20-13`, `-20-20`, `-20-47`, `2026-12-18-20-57` (before 25A), `2026-12-18-21-01` (before 25B).
+Server data backups made today: `<server>/backups/pre-stage24-2026-12-18-13-36`, `2026-12-18-18-49`, `-19-12`, `-20-13`, `-20-20`, `-20-47`, `2026-12-18-20-57` (before 25A), `2026-12-18-21-01` (before 25B).
 Old copies of the PC's deploy files: `C:\Users\Fekre\aero-chat-backup-before-stage24-2026-12-18`, `...-before-tutorial-...`, `...-before-petsleep-...`, `C:\Users\Fekre\aero-chat-backup-before-25a-2026-12-18` (civ.js, public/civ-ui.js), `...-before-25b-2026-12-18`.
 
 ## Know before you change anything
