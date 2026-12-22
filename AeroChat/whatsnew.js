@@ -8,6 +8,7 @@ module.exports = [
     points: [
       'Buy max buys as many shares as your Money and your cap allow.',
       'Sell max sells all your shares there, except any you promised to hold.',
+      'Sell orders are gone. Any order you had set will no longer sell for you.',
     ],
   },
   { // Stage 40, sent live 2026-12-22T03:29:56Z.

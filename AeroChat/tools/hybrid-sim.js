@@ -19,7 +19,7 @@
 //   Standing orders come from the counter chart: the order made for the largest share of likely raiders.
 //   From stage 19 every bot that leaves standing orders also turns on Hired guards while away; a bot that answers a raid card hires guards
 //   when the chance to hold is under 90% (smart: under 100%). From stage 20 (the living market) unskilled bots don't invest, plain ones spread
-//   spare Money over random businesses with a sell order 25% under the price, smart ones (SMART_PREP) act on rumours and bargains; plain and
+//   spare Money over random businesses, smart ones (SMART_PREP) act on rumours and bargains; plain and
 //   smart ones start and grow businesses first. A colony that lost a raid outright can't be raided until its time to recover ends.
 // Also: --seed N, --threads N, --stage N (default: the stage in civ.js), --civ path, --json out.json, --noorders (nobody leaves standing orders)
 //
@@ -421,7 +421,7 @@ function makeBots(G, opt, seed, bubbles, S) {
       if (cash() > 20000) call(b, 'exround');
       for (const z of all) if (held()[z.id] > 0 && !(s24 && !process.env.OLDBOTS && z.owner && z.owner !== b.key) && !T.some(x => x.biz === z.id) && z.price > 0.98 * X.mkUsual(z)) sell(z);
       const c = all.filter(z => !z.broke && !M.c[z.planet].bad && z.price < 0.88 * X.mkUsual(z)).sort((x, y) => x.price / X.mkUsual(x) - y.price / X.mkUsual(y))[0]; if (c && cash() > (s24 && !process.env.OLDBOTS ? 80000 : 20000)) buy(c, cash() * (s24 ? 0.2 : 0.4));
-    } else if (cash() > 25000 && b.r() < b.k.prep + 0.2) { const pool0 = s24 && b.r() < 0.75 ? all.filter(z => z.owner && z.owner !== b.key) : all, few = late && pool0.length && b.r() < 0.5 ? Math.min(...pool0.map(short)) : null, pool = few === null ? pool0 : pool0.filter(z => short(z) === few), z = (pool.length ? pool : all)[Math.floor(b.r() * (pool.length || all.length))]; if (!z.broke && buy(z, 0.3 * cash())) call(b, 'exstop', { biz: z.id, at: z.price * 0.75 }); }
+    } else if (cash() > 25000 && b.r() < b.k.prep + 0.2) { const pool0 = s24 && b.r() < 0.75 ? all.filter(z => z.owner && z.owner !== b.key) : all, few = late && pool0.length && b.r() < 0.5 ? Math.min(...pool0.map(short)) : null, pool = few === null ? pool0 : pool0.filter(z => short(z) === few), z = (pool.length ? pool : all)[Math.floor(b.r() * (pool.length || all.length))]; if (!z.broke) buy(z, 0.3 * cash()); }
     if (cash() < 5000) for (const id in held()) { sell(E.biz[id]); break; }
     const w = E.war; if (w && !w.back[b.key]) { const own = [w.a, w.b].find(x => p.colonies.includes(x)); if (own || b.r() < 0.3) call(b, 'exside', { side: own || (b.r() < 0.5 ? w.a : w.b) }); }
   }

@@ -1,4 +1,4 @@
-// Stage 20: the living market (traders, news, rallies and panics, price impact, sell orders, rumours about real news, business levels,
+// Stage 20: the living market (traders, news, rallies and panics, price impact, rumours about real news, business levels,
 // backers and cuts), goods prices that move, Money in upgrades and expeditions. Rules only. Screens: ui-live-test.js.
 process.env.AEROCHAT_LIGHT_STAGE = '20';
 const path = require('path'), fs = require('fs');
@@ -56,11 +56,12 @@ check('a cap on each planet', /cap on Haven Port/.test(A('extrade', { biz: b.id,
 const all = [0, 1, 2, 3, 4].map(i => biz('port1' + i).price); m0 = pa.res.money; r = A('extrade', { col: 'port1', n: 100 });
 check('a whole planet: every business there goes up', !r.error && pa.ex.cs.port1 === 100 && all.every((v, i) => biz('port1' + i).price > v), r.error);
 A('extrade', { col: 'port1', n: 100, sell: true }); check('and out again', !pa.ex.cs.port1);
-// sell orders, also while away
+// sell orders are gone: an order saved before does nothing
 A('extrade', { biz: b.id, n: 50 });
-check('a sell order must be under the price', /under today/.test(A('exstop', { biz: b.id, at: 400 }).error || '') && !A('exstop', { biz: b.id, at: Math.round(b.price * 0.8) }).error);
-m0 = pa.res.money; b.price = b.base = 40; hours(CFG.mkHours);
-check('it sells everything once the price is there', !pa.ex.held[b.id] && pa.res.money > m0 && !pa.ex.stop[b.id]);
+check('sell orders are gone', !!A('exstop', { biz: b.id, at: 30 }).error);
+pa.ex.stop = { [b.id]: 500 }; hours(CFG.mkHours);
+check('a saved order sells nothing', pa.ex.held[b.id] >= 50);
+delete pa.ex.stop; A('extrade', { biz: b.id, max: true, sell: true });
 // takings, levels, backers, cuts
 const take = () => X().biz.find(z => z.id === rc.id).take, t1 = take();
 check('takings follow the price', near(t1, CFG.bizTake * rc.price / 100, 2));

@@ -1,4 +1,4 @@
-// Stage 20 on screen: the living market (planet cards, buying a business or a whole planet, sell orders, business levels, news with times),
+// Stage 20 on screen: the living market (planet cards, buying a business or a whole planet, business levels, news with times),
 // goods prices that move, expedition prices, Money in upgrades, a small window. Rules: civ-live-test.js.   Shots: live-*.png
 process.env.PORT = '8833';
 process.env.AEROCHAT_TEST_SIGNUP = '1';
@@ -73,11 +73,9 @@ app.whenReady().then(async () => {
   check(pn.ex.held.port10 === 10 && pn.res.money < m0, 'buying 10 shares of one business');
   await clicks('Buy the planet', '.cv-tick[data-col="port1"] .buy', 'Buy', 1300);
   check(pn.ex.cs.port1 === 10, 'buying the whole planet');
-  await clicks('Set a sell order', '.cv-tick[data-biz="port10"] .stop', 'Set', 1300);
-  check(pn.ex.stop && pn.ex.stop.port10 > 0 && /Sells all at/.test(await text('.cv-tick[data-biz="port10"]')), 'a sell order');
   await show('.cv-tick[data-col="port1"]'); await shot('2-holding'); await clean('with shares');
   await clicks('Sell max', '.cv-tick[data-biz="port10"] .sellall', 'Sell max', 1300);
-  check(!pn.ex.held.port10 && !pn.ex.stop.port10, 'selling all of it');
+  check(!pn.ex.held.port10, 'selling all of it');
   await clicks('the next planet', '.cv-city[data-city="port3"] .hd', '', 900);
   check(await has('.cv-city[data-city="port3"].open') && !(await has('.cv-city[data-city="port1"].open')), 'one planet open at a time');
   await show('.cv-city[data-city="port3"]'); await shot('3-frontier');
