@@ -5,7 +5,7 @@ const path = require('path');
 // The chat server: the host's PC, reachable from anywhere through Tailscale Funnel.
 // HOST_IP is the host's Tailscale address, used only to tell whether this PC is the host.
 // Can be overridden with AEROCHAT_SERVER.
-const HOST_IP = '100.85.105.15';
+const HOST_IP = process.env.AEROCHAT_HOST_IP || ''; // set only on a PC that should host
 const REMOTE = process.env.AEROCHAT_SERVER || 'https://laptop-4cpp5lrv.tail93f07d.ts.net';
 const LOCAL = 'http://127.0.0.1:8790';
 let SERVER = REMOTE;
@@ -26,7 +26,7 @@ async function maybeHost() {
   if (hosting || process.env.AEROCHAT_SERVER) return;
   let chat;
   try { chat = require(SERVER_JS); } catch { return; }
-  if (!chat.tailscaleIPs().includes(HOST_IP)) return;
+  if (!HOST_IP || !chat.tailscaleIPs().includes(HOST_IP)) return;
   const result = await chat.start({ dataDir: app.getPath('userData'), log: () => {} });
   hosting = result;
   SERVER = LOCAL; // talk to our own server directly
