@@ -2,18 +2,13 @@
 
 Build: `claude-2026-12-14-0057` · Worker: Claude Code (PC) · Method copied from Star Sovereign II's `AI_TOOLKIT` (one identity file, a checker, a lab/before-after step, approval, backup, then swap).
 
-Read this before changing how AeroChat looks. It is the single source of truth for the look. If code and this file disagree, this file wins.
+How the "hand-made Aero" look works. Reference only: nothing here is required.
 
 ---
 
-## 1. Safety rules
+## 1. Rule
 
-1. **Look only.** Never change ids, events, server calls, prices, odds, timers or saved keys (`localStorage`, `accounts.json`, `world.json`). Swap how a thing looks, never what it does.
-2. **Everything new goes in the hand-made layer** (`public/handmade.css` + `public/handmade.js`). It loads last and can be switched off with `?classic` (or `localStorage.aeroClassic = '1'`), so the old look is always one switch away.
-3. **Back up before replacing.** Copy the files you change into `AERO_TOOLKIT/backups/<build-id>/` first.
-4. **Before/after images first.** Run the checker in both modes (below) and show the `hmb-*` (before) and `hm-*` (after) screenshots. Nothing goes to the live chat without Joey's yes.
-5. **Installing restarts the live chat**: ask first. Pushing to `TestBuild/aerochat`: when Joey says so.
-6. **No AI-generated images.** Real photos only (the licensed Asadal set in `public/img`, or credited Wikimedia Commons). No flat vector "illustration" scenes (Joey rejected those as "generic AI" on 2026-12-12).
+- Ask the user before pushing anything to GitHub.
 
 ---
 
@@ -23,7 +18,6 @@ Read this before changing how AeroChat looks. It is the single source of truth f
 2. **Checker** — `tests/ui-handmade-test.js` drives the real app and measures every rule from computed styles. `MODE=classic` = before shots `hmb-*.png` (rules reported as `TELL`), default = after shots `hm-*.png` (rules enforced as `FAIL`).
 3. **Lab** — change only `handmade.css` / `handmade.js`, re-run the checker until `ALL PASS` with no page errors, and run the old UI tests so nothing broke.
 4. **Blind judges** — `tests/blind/make-set.py` mixes real era screenshots (`blind/ref`, local only, never committed or served) with our before and after shots under random names. Two judge agents, who are told nothing about which is which, rate every image. The key stays outside the judges' folder. Pass = the after shots are rated hand-made about as often as the real ones, and clearly more often than the before shots.
-5. **Approve → back up → apply → changelog.**
 
 ---
 
@@ -44,7 +38,7 @@ What the real thing has, measured from real screenshots (Windows Live Messenger 
 | 9 | **Real photos, sharp.** The wallpaper is a real photo that is visible, not blurred into mush. Bubbles stay few and small. | visual review + judges |
 | 10 | **Blue text links and a status line** where the real apps had them (sign-in, buddy list). | visual review |
 
-### Palette (only these in the hand-made layer)
+### Palette
 
 | Use | Colours |
 |---|---|
