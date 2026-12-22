@@ -10,7 +10,7 @@ img { width: 72px; height: 72px; } h1 { font-size: 20px; margin: 10px 0 6px; } p
 button { font: inherit; font-weight: 600; color: #fff; border: 1px solid #2d8a1e; border-radius: 8px; padding: 10px 22px;
   background: linear-gradient(#8fe07a, #3fae2a); }
 </style></head><body><div class="box"><img src="/art/app-192.png" alt="">
-<h1>Can't reach the chat</h1><p>The chat server may be off for a moment, or this phone is offline. If your chat uses a private Tailscale link, check that Tailscale is on.</p>
+<h1>Can't reach the chat</h1><p>The chat server may be off for a moment, or this phone is offline.</p>
 <button onclick="location.reload()">Try again</button></div></body></html>`;
 const CACHE = 'app-shell-1';
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.add('/art/app-192.png')).catch(() => {})); self.skipWaiting(); });

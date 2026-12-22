@@ -3,11 +3,11 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
-  { // Pictures and the phone app (from ChrisChat). Set `at` to the time it goes live.
+  { // Stage 37: pictures and the phone app (from ChrisChat). Set `at` to the time it goes live.
     id: 'picphone-1', at: Date.parse('2026-12-21T12:00:00Z'), icon: '📱', title: 'Send pictures, and chat from your phone',
     points: [
       'You can send pictures in chat rooms, DMs and groups, and they show right in the chat. Use the 🖼 button, paste a screenshot with Ctrl+V, or drop a picture on the chat. Click a picture to see it full size.',
-      'AeroChat works on your phone now: open the same link you use for the chat in your phone’s browser and sign in. On Android, tap Install. On iPhone, tap Share, then Add to Home Screen. It gets its own icon and opens full screen like an app.',
+      'AeroChat works on your phone now: open https://laptop-4cpp5lrv.tail93f07d.ts.net in your phone’s browser and sign in. On Android, tap Install. On iPhone, tap Share, then Add to Home Screen. It gets its own icon and opens full screen like an app.',
       'On a phone, the tabs at the bottom switch between Rooms & Pet, Chat and Friends. A red dot shows when something new is waiting.',
     ],
   },

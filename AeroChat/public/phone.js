@@ -1,4 +1,4 @@
-// ChrisChat: the phone app. Puts .phone on <html> on a phone (narrow screen, or a touch screen up to tablet width),
+// The phone app. Puts .phone on <html> on a phone or tablet (never a PC browser window, however narrow),
 // adds the tab bar (Chat, Rooms, Friends), keeps the classic layout there (the admin's new desktop layout needs a wide screen),
 // registers the service worker so the browser offers to install the chat as an app, and shows how to install it.
 (function () {
@@ -7,7 +7,9 @@
   const electron = !!window.aero || /Electron\//.test(navigator.userAgent);
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const phoneQ = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1100px)');
-  const isPhone = () => !electron && phoneQ.matches;
+  // a phone or tablet only: a narrow window on a PC keeps the desktop layout
+  const handheld = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod|Mobi/.test(navigator.userAgent);
+  const isPhone = () => !electron && handheld && phoneQ.matches;
 
   // the service worker: lets Android, iPhone and desktop browsers install the chat (not inside the desktop app)
   if (!electron && 'serviceWorker' in navigator && window.isSecureContext) {
