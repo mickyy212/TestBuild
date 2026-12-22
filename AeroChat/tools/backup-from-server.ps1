@@ -1,15 +1,21 @@
-# Copies the live AeroChat data from the server (DigitalOcean, over Tailscale) to this PC.
+# Copies the live AeroChat data from the server to this PC.
 #   latest\        always the newest copy (refreshed every run)
 #   YYYY-MM-DD\    one snapshot per day, kept 30 days
 # Run by the "AeroChat Backup" scheduled task: at log on and every 15 minutes.
 $ErrorActionPreference = 'Stop'
 $root   = "$env:USERPROFILE\AeroChat-Backups"
-$key    = "$env:USERPROFILE\.ssh\aerochat_hetzner"
-$server = 'root@100.77.8.53'   # the server's Tailscale address (private, not the public internet)
 $log    = "$root\backup.log"
 New-Item -ItemType Directory -Force $root | Out-Null
 
 function Write-Log($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $m" | Add-Content $log }
+
+# Server details are private: they live in .aerochat-server.json in your user folder, never in this repo.
+try {
+  $cfg = Get-Content "$env:USERPROFILE\.aerochat-server.json" -Raw | ConvertFrom-Json
+  if (-not ($cfg.host -and $cfg.key -and $cfg.root)) { throw 'host, key or root is missing' }
+} catch { Write-Log "FAILED: .aerochat-server.json: $_"; exit 1 }
+$key    = "$env:USERPROFILE\.ssh\$($cfg.key)"
+$server = $cfg.host
 
 $tmp = Join-Path $root '.incoming'
 try {
@@ -17,7 +23,7 @@ try {
   New-Item -ItemType Directory $tmp | Out-Null
   $tgz = Join-Path $tmp 'data.tgz'
   # tar on the server, streamed to a file here
-  $p = Start-Process ssh -ArgumentList @('-i', $key, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', $server, 'tar -czf - -C /opt/aerochat/data .') `
+  $p = Start-Process ssh -ArgumentList @('-i', $key, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', $server, "tar -czf - -C $($cfg.root)/data .") `
        -RedirectStandardOutput $tgz -NoNewWindow -Wait -PassThru
   if ($p.ExitCode -ne 0 -or (Get-Item $tgz).Length -lt 100) { throw "ssh/tar failed (exit $($p.ExitCode))" }
   $out = Join-Path $tmp 'data'; New-Item -ItemType Directory $out | Out-Null
@@ -27,7 +33,7 @@ try {
   # Out There Shared Wrecks lives on the same server: keep its wrecks in the same backup (sharedwrecks\wrecks.json).
   # Optional: a failure here is logged but doesn't stop the AeroChat backup.
   $sw = Join-Path $out 'sharedwrecks'; New-Item -ItemType Directory $sw | Out-Null
-  $p2 = Start-Process ssh -ArgumentList @('-i', $key, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', $server, 'cat /opt/sharedwrecks/data/wrecks.json') `
+  $p2 = Start-Process ssh -ArgumentList @('-i', $key, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', $server, "cat $($cfg.wrecks)") `
         -RedirectStandardOutput "$sw\wrecks.json" -NoNewWindow -Wait -PassThru
   if ($p2.ExitCode -ne 0) { Write-Log "sharedwrecks copy failed (exit $($p2.ExitCode))"; Remove-Item $sw -Recurse -Force }
 
