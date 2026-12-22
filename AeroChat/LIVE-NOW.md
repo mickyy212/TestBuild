@@ -5,14 +5,14 @@
 - **In it:** on the Exchange, a business you own shows "👥 Your shareholders": one row per other player with shares (name, shares, worth at today's price, tier or "Under Backer", part of the perk), biggest stake first, a total line; empty text when nobody holds any. Server: `holdersOf(b)` in civ.js, added to the owner's own `exchView` biz entries only (`on(36) && b.owner === key`). Page: `holdersBox` in civ-ui.js. Display only, no economy change.
 - **Also (Joey, same send):** game sounds stay quiet while the window is minimized or hidden (`document.hidden`): Star Colonies `ding`, pet game, Bubble catch and pattern game tones. Chat sounds (TC, mentions, joins) still play so new messages are heard. Page only, no installer.
 - What's new `holders36-1` (dated 2026-12-21T03:59Z) covers both.
-- Backups: server data `/opt/aerochat/backups/2026-12-21-04-02`; PC deploy files `C:\Users\Fekre\aero-chat-backup-before-stage36-2026-12-21-04-00` (its `tests-old` holds the deploy folder's old tests).
+- Backups: server data `<server>/backups/2026-12-21-04-02`; PC deploy files `C:\Users\Fekre\aero-chat-backup-before-stage36-2026-12-21-04-00` (its `tests-old` holds the deploy folder's old tests).
 - **Undo:** `node tools/sync.js rollback` (back to Stage 35 as it was live), or `CFG.lightStage` 35 to hide the list (needs a server send + restart; the mute stays).
 - Tests: `run.js node` 56/56 in the worktree and in the deploy folder; screen tests ui-holders (new, port 8851), ui-exchange, ui-live, ui-choices 4/4. Stage 35 sim hash identical before/after (6 galaxies x 14 days, b71640cc...).
 - Checked after: service active, page 200, live civ.js `|| 36` with no env override, whatsnew has holders36-1, "in sync", no errors in the log. Not checked in a browser (needs a live sign-in).
 - Still open from Stage 35: Joey approves Edible's 4 requests; desktop notification still says "IM from" (installer); PC backup task failing since 2026-12-20 04:00.
 
 ## HANDOFF 2026-12-20 ~20:00 UTC: Stage 35 is live (read this first)
-- **Live** = branch `claude/stage-35-edible-requests` (worktree `C:\Users\Fekre\ClaudeFiles\aero-stage34-live`), sent 19:44 UTC with `node tools/sync.js server` from `C:\Users\Fekre\aero-chat`. Backup `/opt/aerochat/backups/2026-12-20-19-44`; PC copies of the old files in `C:\Users\Fekre\aero-chat-backup-before-stage35-2026-12-20`. Undo: `node tools/sync.js rollback`.
+- **Live** = branch `claude/stage-35-edible-requests` (worktree `C:\Users\Fekre\ClaudeFiles\aero-stage34-live`), sent 19:44 UTC with `node tools/sync.js server` from `C:\Users\Fekre\aero-chat`. Backup `<server>/backups/2026-12-20-19-44`; PC copies of the old files in `C:\Users\Fekre\aero-chat-backup-before-stage35-2026-12-20`. Undo: `node tools/sync.js rollback`.
 - In it: IM renamed **TC** (DM unchanged, `/tc` + `/im`), pet Look card + clickable pet note, **Requests opens as its own window** (`reqlist` API, `say` with `room: Requests`), **20** open requests per person (`REQ_MAX`), **My Galaxy shelved** (`admin.json` `shelf.galaxy`, Admin > "Bring back My Galaxy"; galaxies kept), more reaction emoji + who-reacted list, Edible's one-time Galaxy Bubbles refund, What's new `chat35-1`, `galaxy-shelf-1`, `gxrefund35-1`.
 - 19:57 UTC: **quick reacts removed** (hot page sync). The matching What's new text fix in `whatsnew.js` is in `aero-chat` but NOT on the server: it goes with the next `sync.js server` restart (don't restart just for it).
 - **To do (Joey):** approve Edible's 4 requests in the Requests window (TC rename, pet show, Requests window, who reacted). Needs Joey's admin login.
@@ -25,11 +25,11 @@ Updated 2026-12-20 01:25 ET by Claude Code on Joey's PC.
 
 **Live = `claude/stage-34-live` 218fc86: Star Colonies stage 34 (`CFG.lightStage` 34) + page-speed + the admin "Show all feature notices" button, on top of stages 26 to 33 (d53f01c).** Sent 2026-12-20 01:22 ET (06:22 UTC) with `tools/send-labs-and-citizens-live.bat` (BRANCH=claude/stage-34-live, BASE=9bf19e4; stopped at its YES prompt after the dry run, list checked, then `node tools/sync.js server`). Joey's prompt was the yes.
 - **Stage 34:** backing other players' businesses pays more + the Backer's bonus, CEO pitches, Tourist Liners pay more, visitors show on colonies, fix for the stage 27 tick crash, rewards grow with the player (daily crate, co-op events, expeditions, explorer finds, visitor tip, up to 20x), finish builds with Science, tourist button text. What's new: `backers34-1`, `grow34-1` (dated 06:21 UTC). See `STAGE-34-PLAN.md`.
-- **Page-speed** (`claude/page-speed` 9bf19e4) was already live since 2026-12-20 01:04 ET (06:04 UTC, backup `/opt/aerochat/backups/2026-12-20-06-04`): page files with version tags (304 when unchanged) and brotli/gzip. First load ~1.13 MB -> ~0.27 MB, repeat load ~0. What's new `speed-1`. `tests/static-cache-test.js` (port 8840).
+- **Page-speed** (`claude/page-speed` 9bf19e4) was already live since 2026-12-20 01:04 ET (06:04 UTC, backup `<server>/backups/2026-12-20-06-04`): page files with version tags (304 when unchanged) and brotli/gzip. First load ~1.13 MB -> ~0.27 MB, repeat load ~0. What's new `speed-1`. `tests/static-cache-test.js` (port 8840).
 - **New: admin "✨ Show all feature notices"** button at the top of the Admin window (admin action `whatsnew`; reuses the What's new window and doesn't mark notes read). Checked in admin-test and ui-layout-test.
 - **The chat layout switch is still OFF** (`admin.json` "on": false). Joey turns it on himself.
 - Sent 5 files: civ.js, public/civ-ui.js, whatsnew.js, server.js, public/index.html. Before: live = deploy folder = 9bf19e4 (line endings aside), server "in sync".
-- Server data backup: `/opt/aerochat/backups/2026-12-20-06-22`. PC deploy-file backup: `C:\Users\Fekre\aero-chat-backup-before-stage34-2026-12-20-06-21`.
+- Server data backup: `<server>/backups/2026-12-20-06-22`. PC deploy-file backup: `C:\Users\Fekre\aero-chat-backup-before-stage34-2026-12-20-06-21`.
 - Tests on the merged branch (worktree `C:\Users\Fekre\ClaudeFiles\aero-stage34-live`): `run.js node` 54/54 (and 54/54 again in the deploy folder by the send file); screen tests ui-tour, ui-civ, ui-market, ui-light, ui-layout, ui-dm 6/6, all first try. Stage 32 sim (`AEROCHAT_LIGHT_STAGE=32 --runs 6 --days 28 --seed 1 --json`) hash-identical to d53f01c (9b1cb227...).
 - Checked after: service active, page 200, live civ.js `lightStage: ... || 34` with no env override, grow34 present, whatsnew.js has backers34-1, grow34-1, speed-1, server "in sync", no errors in the log. Not checked in a browser (needs a live sign-in).
 - Undo: `node tools/sync.js rollback` (back to 9bf19e4: page-speed without stage 34 or the button), or `CFG.lightStage` 32 to turn stage 34 off (needs a server send + restart).
@@ -42,7 +42,7 @@ Updated 2026-12-19 13:38 ET by Claude Code on Joey's PC.
 **Live = `claude/stage-33-chat-layout` d53f01c: Star Colonies stages 26 to 32 (`CFG.lightStage` 32) + Stage 33, the new chat layout behind the admin switch.** Sent 2026-12-19 13:37 ET (18:37 UTC) with `tools/send-labs-and-citizens-live.bat` (stopped at its YES prompt after the dry run, then `node tools/sync.js server`; Joey said to send it as soon as it was ready). See `STAGE-33-PLAN.md`.
 - **The layout switch is still OFF**: everyone sees the Aero Classic Layout. The server has no `admin.json` yet, so `layout.on` is false. Joey turns it on himself (Admin > Chat layout > "Turn on the new layout", twice). Don't turn it on without his yes.
 - Sent 5 files: server.js, whatsnew.js (note `layout33-1`), public/index.html, public/dc.css, public/dc.js. Checked before sending: live branch still at 1b90f19, deploy folder = 1b90f19 (line endings aside), server "in sync".
-- Server data backup: `/opt/aerochat/backups/2026-12-19-18-37`. PC deploy-file backup: `C:\Users\Fekre\aero-chat-backup-before-stage33-2026-12-19-18-37`.
+- Server data backup: `<server>/backups/2026-12-19-18-37`. PC deploy-file backup: `C:\Users\Fekre\aero-chat-backup-before-stage33-2026-12-19-18-37`.
 - Tests on d53f01c: `run.js node` 50/50 (in the worktree, and again in the deploy folder by the send file); chat screen tests (ui-layout-test + UI_OTHER) 14/14, with ui-handmade, ui-pet-together and ui-pixel3 passing on the second try (parallel flakiness).
 - Checked after: service active, page 200, live index.html has the "Chat layout" card, dc.css served. Not checked in a browser (Chrome extension was off).
 - Undo: `node tools/sync.js rollback` (back to stages 26 to 32 without Stage 33).
@@ -51,7 +51,7 @@ Updated 2026-12-19 13:38 ET by Claude Code on Joey's PC.
 ## Before Stage 33 (as of 2026-12-19 04:15 ET)
 
 **Live = `claude/stage-32-late-game` 3846bdf: Star Colonies stages 26 to 32, `CFG.lightStage` 32.** Sent 2026-12-19 04:03 ET (09:03 UTC) at d1ccc0d (stages 31 and 32 on top of the live stages 26 to 30), then 04:11 ET (09:11 UTC) 3846bdf: colonists go **12 hours** without Food before starving (was 24, Joey's call; What's new `hunger12-1`). Joey said to send without waiting for a Y.
-- Server data backups: `/opt/aerochat/backups/2026-12-19-09-03` (before stages 31 and 32), `/opt/aerochat/backups/2026-12-19-09-11` (before 12 hours). PC deploy-file backups: `C:\Users\Fekre\aero-chat-backup-before-stages-31-32-2026-12-19-09-02`, `C:\Users\Fekre\aero-chat-backup-before-hunger12-2026-12-19-09-10`.
+- Server data backups: `<server>/backups/2026-12-19-09-03` (before stages 31 and 32), `<server>/backups/2026-12-19-09-11` (before 12 hours). PC deploy-file backups: `C:\Users\Fekre\aero-chat-backup-before-stages-31-32-2026-12-19-09-02`, `C:\Users\Fekre\aero-chat-backup-before-hunger12-2026-12-19-09-10`.
 - Tests on 3846bdf: `run.js node` 49/49; screen tests ui-civ, ui-civ34, ui-civ56, ui-civtut, ui-market, ui-stage, ui-light all pass (some on the second try, the usual parallel flakiness).
 - Checked on the server: lightStage 32, notes `stakes31-1`, `late32-1`, `hunger12-1` in whatsnew.js, page 200. Not yet checked in a browser (Chrome extension was off).
 - Know: with 12 hours, a player away a day or more with no Food starves for up to 12 hours (about 45%, never kids or the last few); colonists eat only during the first day after they were last on (`offlineHours`).
@@ -79,7 +79,7 @@ Tests on the live build: `run.js all` 75/75 (stage 24), `run.js ui` 37/37 (tutor
 
 ## How it was sent live
 From `C:\Users\Fekre\aero-chat` (the folder `tools/sync.js` deploys from): copy the changed game files in from the branch, `node tools/sync.js` (dry run, lists what differs), then with Joey's yes `node tools/sync.js server` (backs up the server data, sends, restarts for a few seconds). Undo: `node tools/sync.js rollback`.
-Server data backups made today: `/opt/aerochat/backups/pre-stage24-2026-12-18-13-36`, `2026-12-18-18-49`, `-19-12`, `-20-13`, `-20-20`, `-20-47`, `2026-12-18-20-57` (before 25A), `2026-12-18-21-01` (before 25B).
+Server data backups made today: `<server>/backups/pre-stage24-2026-12-18-13-36`, `2026-12-18-18-49`, `-19-12`, `-20-13`, `-20-20`, `-20-47`, `2026-12-18-20-57` (before 25A), `2026-12-18-21-01` (before 25B).
 Old copies of the PC's deploy files: `C:\Users\Fekre\aero-chat-backup-before-stage24-2026-12-18`, `...-before-tutorial-...`, `...-before-petsleep-...`, `C:\Users\Fekre\aero-chat-backup-before-25a-2026-12-18` (civ.js, public/civ-ui.js), `...-before-25b-2026-12-18`.
 
 ## Know before you change anything

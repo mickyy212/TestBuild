@@ -5,7 +5,7 @@
 Branch `claude/stage-35-edible-requests`, made from the live branch `claude/stage-34-live` (d58b33c; live code is 218fc86: stage 34 + page-speed). Build on this branch, and read `DEVELOPING.md` first.
 
 ## Where the requests come from
-The **Requests** room on the live server (`/opt/aerochat/data/rooms.json`, room `Requests`), posted by the member **Edible** on 2026-12-20 between 19:07 and 19:09 UTC. All three are still `req: "open"`. Joey approves or declines them in the Requests room himself, and the author gets a DM; this plan doesn't touch them.
+The **Requests** room on the live server (`<server>/data/rooms.json`, room `Requests`), posted by the member **Edible** on 2026-12-20 between 19:07 and 19:09 UTC. All three are still `req: "open"`. Joey approves or declines them in the Requests room himself, and the author gets a DM; this plan doesn't touch them.
 Other open requests there (from SleepyKnight and Auroa) are **not** part of this stage.
 
 Read 2026-12-20 at about 19:15 UTC. The chat layout switch was **OFF** (`admin.json` `layout.on: false`), so Edible was using the Aero Classic layout.
