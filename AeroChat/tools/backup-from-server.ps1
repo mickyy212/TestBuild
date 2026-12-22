@@ -34,7 +34,7 @@ try {
        -RedirectStandardOutput $tgz -NoNewWindow -Wait -PassThru
   if ($p.ExitCode -ne 0 -or (Get-Item $tgz).Length -lt 100) { throw "ssh/tar failed (exit $($p.ExitCode))" }
   $out = Join-Path $tmp 'data'; New-Item -ItemType Directory $out | Out-Null
-  & tar.exe -xzf $tgz -C $out
+  & "$env:SystemRoot\System32\tar.exe" -xzf $tgz -C $out
   if ($LASTEXITCODE -ne 0) { throw 'could not unpack' }
   if (-not (Test-Path "$out\accounts.json")) { throw 'accounts.json missing from server copy' }
   # Out There Shared Wrecks lives on the same server: keep its wrecks in the same backup (sharedwrecks\wrecks.json).
@@ -62,7 +62,7 @@ try {
     $pt = Join-Path $tmp 'pics.tar'
     $p3 = Start-Process ssh -ArgumentList ($sshArgs + "tar -cf - -C $($cfg.root)/data/pics $($some -join ' ')") -RedirectStandardOutput $pt -NoNewWindow -Wait -PassThru
     if ($p3.ExitCode -ne 0) { Write-Log "pictures: copy failed (exit $($p3.ExitCode)), next run tries again"; break }
-    & tar.exe -xf $pt -C $picDir
+    & "$env:SystemRoot\System32\tar.exe" -xf $pt -C $picDir
   }
   Write-Log "ok ($((Get-ChildItem $latest -Recurse -File | Measure-Object Length -Sum).Sum) bytes)"
 } catch {
