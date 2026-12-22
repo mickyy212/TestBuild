@@ -4,7 +4,7 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   { // Block 2, logistics on phones. Not live: set `at` to the send time.
-    id: 'phonelogi-b2', at: Date.parse('2026-12-22T06:00:00Z'), icon: '📦', title: 'Logistics on your phone',
+    id: 'phonelogi-b2', at: Date.parse('2026-12-22T06:15:29.202Z'), icon: '📦', title: 'Logistics on your phone',
     points: [
       'Star Colonies on phones has a new Logistics menu: what each resource makes per hour, what is stored, and your running contracts.',
     ],
