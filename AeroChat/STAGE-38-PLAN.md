@@ -18,4 +18,4 @@
 ## Not done / next
 - Not tried on a real iPhone yet: that is the real test (Apple can be stricter than the standard).
 - Per-room "notify me", message text on/off, quiet hours: later.
-- Failures of a push to Apple/Google are logged in the journal as `push to <host> failed: <status>`: `journalctl -u aerochat | grep push`.
+- Failures of a push to Apple/Google are logged in the journal as `push to <host> failed: <status>`: `<service log> | grep push`.
