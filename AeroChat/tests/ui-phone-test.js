@@ -94,6 +94,14 @@ app.whenReady().then(async () => {
   const d = await js(`return document.querySelector('#phoneTabs [data-tab=chat] .dot.on')?.textContent || 'none';`);
   check(d === '1', 'dot on Chat for a message while away (' + d + ')');
 
+  // Stage 38: Preferences > Sounds has the phone notifications section; on an iPhone in Safari (not on the Home Screen) it says to add it first
+  await js(`delete window.PushManager;`); // iPhone Safari tabs have no PushManager (only Home Screen apps do); Electron has one
+  await js(`meIcon.click();`); await wait(600);
+  await js(`[...document.querySelectorAll('button')].find(b => /Sounds/.test(b.textContent)).click();`); await wait(300);
+  check(await js(`return /Phone notifications/.test(document.body.innerText) && /add AeroChat to your Home Screen first/i.test(document.body.innerText);`), 'notifications section: iPhone in Safari is told to add it to the Home Screen');
+  const st = await js(`return typeof AeroPush === 'object' ? await AeroPush.status() : 'no AeroPush';`); check(st === 'install', 'AeroPush.status() says install (' + st + ')');
+  await shot('5-notifs');
+  await js(`document.querySelectorAll('.win.float .xbtn').forEach(b => b.click());`); await wait(300);
   // the visible area shrinks (Android's bars): everything fits it; much smaller (the keyboard): no tab bar
   await js(`document.querySelector('#phoneTabs [data-tab=chat]').click();`);
   w.setContentSize(390, 780); await wait(500);

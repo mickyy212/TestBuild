@@ -69,4 +69,4 @@ address**, from Funnel on the droplet (`tailscale funnel --bg 8790`, name `lapto
 - **Pages opened before the update** have no picture buttons (a picture dropped in a DM goes as a normal file) and show
   other people's pictures as blank lines until reloaded.
 - **Not on phones yet**: Star Colonies, the galaxy and voice aren't laid out for phones. A DM that arrives on a phone opens
-  over the screen (✕ goes back). No push notifications while the app is closed.
+  over the screen (✕ goes back). Push notifications: see `STAGE-38-PLAN.md` (Stage 38).

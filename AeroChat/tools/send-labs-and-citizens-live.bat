@@ -1,25 +1,24 @@
 @echo off
-rem Sends Stage 37 live without Claude Code: pictures in chat rooms, DMs and groups,
-rem and AeroChat as a phone app (Android and iPhone install it from the browser).
-rem Star Colonies stage 36 and everything before it is already live (c83f52b).
+rem Sends Stage 38 live without Claude Code: push notifications on the phone app
+rem (TCs, @mentions and friend requests while the app is closed; iPhone first).em Stage 37 (pictures, phone app) is already live (449821f).
 rem Double-click it. It changes nothing on the server until you type YES.
 rem Steps: check tools, download the branch, back up and update the deploy folder,
 rem run the node tests, show what differs, ask, send, check the page.
-rem It copies every file that changed since the live notes commit a1324da.
+rem It copies every file that changed since the live notes commit 9b0db2d.
 setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
-title Send Stage 37 (pictures and phone app) live
+title Send Stage 38 (phone notifications) live
 
 set "REPO_URL=https://github.com/mickyy212/TestBuild.git"
-set "BRANCH=claude/stage-37-pictures-phone"
-set "BASE=a1324da"
+set "BRANCH=claude/stage-38-push"
+set "BASE=9b0db2d"
 set "DEPLOY=C:\Users\Fekre\aero-chat"
 set "SITE=https://laptop-4cpp5lrv.tail93f07d.ts.net"
 set "FAILED="
 
 echo.
 echo ============================================================
-echo   Send Stage 37 (pictures and phone app) live
+echo   Send Stage 38 (phone notifications) live
 echo ============================================================
 echo.
 
@@ -50,8 +49,8 @@ if not defined STAMP (
   echo   STOPPED: could not make a date stamp with node.
   goto :end
 )
-set "WORK=%TEMP%\stage37-%STAMP%"
-set "BACKUP=C:\Users\Fekre\aero-chat-backup-before-stage37-%STAMP%"
+set "WORK=%TEMP%\stage38-%STAMP%"
+set "BACKUP=C:\Users\Fekre\aero-chat-backup-before-stage38-%STAMP%"
 
 echo [2/7] Downloading %BRANCH% from GitHub...
 if exist "%WORK%" rd /s /q "%WORK%"
@@ -108,7 +107,7 @@ echo.
 
 rem ---- 5. Dry run ----------------------------------------------------------------
 echo [5/7] Comparing with the live server. Nothing is sent yet...
-echo   Expect: server.js, whatsnew.js, public/index.html, phone.css, phone.js, sw.js and 4 app icons in public/art.
+echo   Expect: server.js, whatsnew.js, public/index.html, phone.css, push.js, sw.js.
 echo.
 pushd "%DEPLOY%"
 node tools\sync.js
@@ -124,7 +123,7 @@ echo.
 
 rem ---- 6. Ask --------------------------------------------------------------------
 echo [6/7] Before you send:
-echo   - Players get pictures and the phone app at once: the What's new note picphone-1 explains it.
+echo   - Players get the notifications switch at once: the What's new note push38-1 explains it.
 echo   - Sending restarts the chat for everyone for a few seconds.
 echo     The server's data is backed up first.
 echo.
@@ -160,8 +159,8 @@ if "%CODE%"=="200" (
 
 if not defined FAILED (
   echo.
-  echo   DONE. Stage 37 is live. Send a picture in a room and in a DM, and open
-  echo   /manifest.webmanifest on the site. Then try it on a phone.
+  echo   DONE. Stage 38 is live. On an iPhone: open the Home Screen app, turn on
+  echo   notifications, close the app and send yourself a TC.
   goto :cleanup
 )
 

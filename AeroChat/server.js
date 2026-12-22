@@ -350,6 +350,7 @@ function convPush(c, fromAcc, m) {
     const u = c.group ? c.key : fk;
     a.dmUnread = a.dmUnread || {};
     a.dmUnread[u] = (a.dmUnread[u] || 0) + 1;
+    pushTo(k, { title: c.group ? `${fromAcc.name} in ${(groups.get(c.key) || {}).name || 'a group'}` : fromAcc.name, body: m.pic ? 'sent a picture' : m.file ? 'sent a file' : 'sent you a message', tag: 'dm:' + u, dm: convWith(c, k) });
   }
   save('accounts');
   convTell(c, 'dm', m);
@@ -411,6 +412,7 @@ function notifyMentions(room, msg) {
     a.mentions = a.mentions || {};
     a.mentions[room] = Math.min(99, (a.mentions[room] || 0) + 1);
     changed = true;
+    pushTo(k, { title: msg.from, body: `mentioned you in ${room}`, tag: 'at:' + room });
     for (const x of ss) { send(x, 'mention', { room, from: msg.from, text: msg.text, id: msg.id, ts: msg.ts }); send(x, 'rooms', { list: roomsFor(x) }); }
   }
   if (changed) save('accounts');
@@ -583,6 +585,66 @@ function picGet(req, res, url, id) {
     });
     fs.createReadStream(fp).pipe(res);
   });
+}
+
+// ---------- Stage 38: push notifications (iPhone and Android, web push with our own VAPID key, no packages) ----------
+// A phone that turned them on gets a push for a DM, an @mention or a friend request when it isn't looking at the chat.
+const b64u = b => Buffer.from(b).toString('base64url');
+let VAPID = null;
+function vapid() {
+  if (VAPID) return VAPID;
+  let v = null;
+  try { v = JSON.parse(fs.readFileSync(file('vapid.json'), 'utf8')); } catch { /* first use */ }
+  if (!v || !v.jwk) {
+    v = { jwk: crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey.export({ format: 'jwk' }) };
+    fs.writeFileSync(file('vapid.json'), JSON.stringify(v), { mode: 0o600 });
+  }
+  const pub = b64u(Buffer.concat([Buffer.from([4]), Buffer.from(v.jwk.x, 'base64url'), Buffer.from(v.jwk.y, 'base64url')]));
+  return (VAPID = { key: crypto.createPrivateKey({ key: v.jwk, format: 'jwk' }), pub });
+}
+// only the real push services (never an address a member made up: the server would call it)
+const PUSH_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)\//;
+const pushEndpointOk = u => typeof u === 'string' && u.length < 700 && (PUSH_HOSTS.test(u) || (!!process.env.AEROCHAT_TEST_SIGNUP && /^http:\/\/127\.0\.0\.1:\d+\//.test(u)));
+const hkdf = (ikm, salt, info, len) => Buffer.from(crypto.hkdfSync('sha256', ikm, salt, info, len));
+// RFC 8291 (aes128gcm) message encryption: only the phone can read it, not Apple or Google
+function pushEncrypt(sub, payload, fixed = {}) { // `fixed` (a key pair and salt) only for the RFC's test vector
+  const ua = Buffer.from(sub.p256dh, 'base64url'), auth = Buffer.from(sub.auth, 'base64url');
+  if (ua.length !== 65 || auth.length !== 16) throw new Error('bad keys');
+  const ecdh = fixed.ecdh || crypto.createECDH('prime256v1'); if (!fixed.ecdh) ecdh.generateKeys();
+  const asPub = ecdh.getPublicKey();
+  const ikm = hkdf(ecdh.computeSecret(ua), auth, Buffer.concat([Buffer.from('WebPush: info\0'), ua, asPub]), 32);
+  const salt = fixed.salt || crypto.randomBytes(16);
+  const c = crypto.createCipheriv('aes-128-gcm', hkdf(ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16), hkdf(ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12));
+  const body = Buffer.concat([c.update(Buffer.concat([Buffer.from(payload), Buffer.from([2])])), c.final(), c.getAuthTag()]);
+  const head = Buffer.alloc(21); salt.copy(head); head.writeUInt32BE(4096, 16); head[20] = 65;
+  return Buffer.concat([head, asPub, body]);
+}
+function vapidAuth(endpoint) { // RFC 8292
+  const v = vapid();
+  const h = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
+  const p = b64u(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(now() / 1000) + 12 * 3600, sub: 'https://' + (process.env.AEROCHAT_PUBLIC_HOST || 'laptop-4cpp5lrv.tail93f07d.ts.net') }));
+  return `vapid t=${h}.${p}.${b64u(crypto.sign('sha256', Buffer.from(h + '.' + p), { key: v.key, dsaEncoding: 'ieee-p1363' }))}, k=${v.pub}`;
+}
+function pushSend(acc, sub, data) {
+  try {
+    const body = pushEncrypt(sub, JSON.stringify(data)), u = new URL(sub.endpoint);
+    const req = (u.protocol === 'https:' ? https : http).request(u, { method: 'POST', timeout: 10000, headers: {
+      Authorization: vapidAuth(sub.endpoint), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', 'Content-Length': body.length, TTL: '86400', Urgency: 'high' } }, r => {
+      r.resume();
+      if (r.statusCode === 404 || r.statusCode === 410) { acc.push = (acc.push || []).filter(x => x.endpoint !== sub.endpoint); save('accounts'); } // the phone turned it off or removed the app
+      else if (r.statusCode >= 300) console.log(`push to ${u.host} failed: ${r.statusCode}`);
+    });
+    req.on('error', e => console.log(`push to ${u.host} failed: ${e.message}`));
+    req.on('timeout', () => req.destroy());
+    req.end(body);
+  } catch (e) { console.log('push failed: ' + e.message); }
+}
+// a session that never reports (the desktop app, a PC browser) counts as looking while connected; a phone reports every 30 s while visible
+const looking = x => x.res && (x.lookAt === undefined || now() - x.lookAt < 70000);
+function pushTo(key, data) {
+  const a = accounts.get(key);
+  if (!a || !(a.push || []).length || online().some(x => x.key === key && looking(x))) return;
+  for (const sub of a.push.slice()) pushSend(a, sub, data);
 }
 
 const online = () => [...sessions.values()].filter(s => s.res);
@@ -1400,6 +1462,20 @@ function api(req, res) {
         refresh();
         return json(res, 200, { icon: iconDesc(acc) });
       }
+      case 'push': { // Stage 38: key (the server's public key), on / off (this phone), vis (the page is showing)
+        const act = String(body.act || '');
+        if (act === 'key') return json(res, 200, { key: vapid().pub, on: (acc.push || []).length });
+        if (act === 'vis') { s.lookAt = body.visible ? now() : 0; return ok(); }
+        const sub = body.sub || {};
+        if (act === 'off') { acc.push = (acc.push || []).filter(x => x.endpoint !== String(sub.endpoint || body.endpoint || '')); save('accounts'); return ok(); }
+        if (act !== 'on') return fail(res, 400, 'Unknown push action.');
+        const k = sub.keys || {}, one = { endpoint: sub.endpoint, p256dh: k.p256dh, auth: k.auth, ts: now() };
+        if (!pushEndpointOk(one.endpoint)) return fail(res, 400, 'That phone’s push address isn’t one AeroChat can use.');
+        try { pushEncrypt(one, '{}'); } catch { return fail(res, 400, 'Those push keys don’t look right.'); }
+        acc.push = [...(acc.push || []).filter(x => x.endpoint !== one.endpoint), one].slice(-5);
+        save('accounts');
+        return ok();
+      }
       case 'settings': {
         const st = body.settings;
         if (!st || typeof st !== 'object' || Array.isArray(st)) return fail(res, 400, 'Bad settings.');
@@ -1658,6 +1734,7 @@ function api(req, res) {
         }
         save('accounts');
         pushFriends(tk, noteThem);
+        if (noteThem) pushTo(tk, { title: acc.name, body: noteThem.kind === 'request' ? 'sent you a friend request' : 'accepted your friend request', tag: 'fr:' + s.key });
         return json(res, 200, friendsView(acc));
       }
       case 'dm': {
@@ -2105,7 +2182,7 @@ function handler(req, res) {
   if (req.method === 'GET' && url.pathname === '/sw.js') return serveFile(req, res, path.join(__dirname, 'public', 'sw.js'), 'text/javascript; charset=utf-8', 'no-cache');
   if (req.method === 'GET' && url.pathname === '/civ-ui.js') return serveFile(req, res, path.join(__dirname, 'public', 'civ-ui.js'), 'text/javascript; charset=utf-8', 'no-cache');
   // static design files: a fixed list plus art/<name>.<svg|webp|png>, nothing else
-  const STATIC = { '/aero.css': 'text/css; charset=utf-8', '/chat.css': 'text/css; charset=utf-8', '/art.js': 'text/javascript; charset=utf-8', '/design.html': 'text/html; charset=utf-8', '/scene.css': 'text/css; charset=utf-8', '/scene.js': 'text/javascript; charset=utf-8', '/menu.js': 'text/javascript; charset=utf-8', '/handmade.css': 'text/css; charset=utf-8', '/handmade.js': 'text/javascript; charset=utf-8', '/pixel.css': 'text/css; charset=utf-8', '/pixel.js': 'text/javascript; charset=utf-8', '/dc.css': 'text/css; charset=utf-8', '/phone.css': 'text/css; charset=utf-8', '/phone.js': 'text/javascript; charset=utf-8', '/dc.js': 'text/javascript; charset=utf-8', '/avatar.js': 'text/javascript; charset=utf-8', '/pres.js': 'text/javascript; charset=utf-8', '/pxpet.js': 'text/javascript; charset=utf-8', '/voice.js': 'text/javascript; charset=utf-8' };
+  const STATIC = { '/aero.css': 'text/css; charset=utf-8', '/chat.css': 'text/css; charset=utf-8', '/art.js': 'text/javascript; charset=utf-8', '/design.html': 'text/html; charset=utf-8', '/scene.css': 'text/css; charset=utf-8', '/scene.js': 'text/javascript; charset=utf-8', '/menu.js': 'text/javascript; charset=utf-8', '/handmade.css': 'text/css; charset=utf-8', '/handmade.js': 'text/javascript; charset=utf-8', '/pixel.css': 'text/css; charset=utf-8', '/pixel.js': 'text/javascript; charset=utf-8', '/dc.css': 'text/css; charset=utf-8', '/phone.css': 'text/css; charset=utf-8', '/phone.js': 'text/javascript; charset=utf-8', '/push.js': 'text/javascript; charset=utf-8', '/dc.js': 'text/javascript; charset=utf-8', '/avatar.js': 'text/javascript; charset=utf-8', '/pres.js': 'text/javascript; charset=utf-8', '/pxpet.js': 'text/javascript; charset=utf-8', '/voice.js': 'text/javascript; charset=utf-8' };
   // also img/aNN.jpg: the Stage 4 backdrop and planet photos
   const artM = /^\/art\/([a-z0-9-]{1,60})\.(svg|webp|png)$/.exec(url.pathname) || /^\/img\/(a[0-9]{1,3}|insta|wall-[a-z]{1,20})\.(jpg)$/.exec(url.pathname);
   if (req.method === 'GET' && (STATIC[url.pathname] || artM)) {
@@ -2200,7 +2277,7 @@ function start({ dataDir, log = console.log } = {}) {
   }));
 }
 
-module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles, _pics: pics, _groups: groups, _test: { privateIp }, _petMinute: petMinute, _rooms: rooms, _roomPet: () => roomPetGet() }; // _accounts, _sessions: for tests
+module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles, _pics: pics, _groups: groups, _test: { privateIp, pushEncrypt }, _petMinute: petMinute, _rooms: rooms, _roomPet: () => roomPetGet() }; // _accounts, _sessions: for tests
 
 if (require.main === module) {
   start().then(r => {
