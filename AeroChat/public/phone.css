@@ -137,3 +137,27 @@ html.phone #galaxy.civ .cv-inv > .art { float: left; margin: 0 10px 4px 0; }
 html.phone #galaxy.civ .cv-inv > .grow { display: block; }
 html.phone #galaxy.civ .cv-inv .cv-preps { clear: both; }
 html.phone #galaxy.civ .cv-found .btn { min-height: 46px; font-size: 16px; }
+
+/* Stage 42: resources and Hub tabs all on screen: rows of five instead of one long row that runs off the edge */
+html.phone #galaxy.civ .cv-res { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px !important; overflow: visible; width: 100%; box-sizing: border-box; padding: 0 !important; margin: 0 !important; }
+html.phone #galaxy.civ .cv-res .cv-chip { display: flex !important; flex-flow: row wrap; align-items: center; align-content: center; justify-content: center; column-gap: 3px; min-width: 0; height: 36px !important; margin: 0 !important; padding: 1px 2px !important; box-sizing: border-box; border-radius: 6px !important; font-size: 13px !important; line-height: 1.15; overflow: hidden; }
+html.phone #galaxy.civ .cv-res .cv-chip::before, html.phone #galaxy.civ .cv-res .cv-chip .hm-label { flex: 0 0 100%; margin: 0 !important; font-size: 10px !important; line-height: 1.1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.phone #galaxy.civ .cv-hub > .tabs { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 4px !important; overflow: visible; }
+html.phone #galaxy.civ .cv-hub > .tabs .tab { min-width: 0; min-height: 44px; margin: 0 !important; padding: 2px 1px !important; font-size: 12px !important; line-height: 1.2; white-space: normal; text-align: center; border-radius: 6px !important; }
+html.phone #galaxy.civ .cv-hub > .titlebar { min-height: 0 !important; padding: 3px 10px !important; }
+html.phone #galaxy.civ .cv-hub .body, html.phone #galaxy.civ .cv-mini .body { padding: 8px; }
+html.phone #galaxy.civ .cv-hub .body > * { max-width: 100%; box-sizing: border-box; }
+html.phone #galaxy.civ .cv-crate { flex-wrap: wrap; } html.phone #galaxy.civ .cv-crate > .grow { flex: 1 1 200px; min-width: 0; } html.phone #galaxy.civ .cv-crate > .btn { flex: 1 0 100%; min-height: 46px !important; }
+/* supply orders: each thing they ask for is a full-width line */
+html.phone #galaxy.civ .cv-order .cv-wants { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; flex-direction: column; align-items: stretch; }
+html.phone #galaxy.civ .cv-order .cv-wants .n { justify-content: space-between; font-size: 14px; } html.phone #galaxy.civ .cv-order .cv-wants .btn { min-width: 110px; }
+/* market: the name on its own line, buying and selling side by side under it */
+html.phone #galaxy.civ .cv-mkt > .h { display: none; }
+html.phone #galaxy.civ .cv-mkt > .cv-mrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 10px; padding: 8px 0; }
+html.phone #galaxy.civ .cv-mkt .lot { grid-column: 1 / -1; font-size: 14px; font-weight: 700; } html.phone #galaxy.civ .cv-mkt .lot small { display: inline; margin-left: 6px; font-weight: 400; }
+html.phone #galaxy.civ .cv-mkt .cv-mrow > * { min-width: 0; } html.phone #galaxy.civ .cv-mkt input { min-width: 0; width: 100%; flex: 1 1 0; box-sizing: border-box; min-height: 40px; }
+html.phone #galaxy.civ .cv-mkt .cv-mrow .btn.buy, html.phone #galaxy.civ .cv-mkt .cv-mrow .btn.sell { width: 100%; }
+@media (max-width: 400px) { html.phone #galaxy.civ .cv-hub > .tabs .tab { font-size: 11px !important; letter-spacing: -.2px; } }
+html.phone #galaxy.civ .gx-bar { flex-wrap: nowrap !important; } html.phone #galaxy.civ .cv-nav, html.phone #galaxy.civ .cv-nav .btn { min-width: 0; } html.phone #galaxy.civ .cv-nav .btn { padding: 0 4px !important; } html.phone #galaxy.civ .cv-back { flex: none; }
+html.phone #galaxy.civ .body select, html.phone #galaxy.civ .body input, html.phone #galaxy.civ .body .btn { max-width: 100%; box-sizing: border-box; }
+html.phone #galaxy.civ .body select { min-width: 0; text-overflow: ellipsis; }

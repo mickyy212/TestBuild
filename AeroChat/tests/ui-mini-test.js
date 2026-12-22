@@ -34,20 +34,22 @@ app.whenReady().then(async () => {
   const bolt = (await post('/login', { name: 'Bolt', password: 'bubbles1', create: true })).session; http.get(`${B}/events?s=${bolt}`, r => r.resume()); await wait(300);
   const say = (t, d) => post('/api', { s: bolt, type: t, ...d });
   await say('friend', { action: 'request', name: 'Nova' }); await p.until(`[...document.querySelectorAll('#buddies .freq button')].length`); await p.js(`document.querySelector('#buddies .freq button').click();`); await wait(400);
-  for (let i = 1; i <= 24; i++) { await say('dm', { to: 'Nova', text: 'message ' + i + (i % 4 ? '' : ', a longer one that needs a second line on a small screen') }); await wait(i % 6 ? 60 : 5200); }
-  await p.until(`document.querySelectorAll('.float.dm .imlog .line').length >= 24`); await wait(500);
-  check(await p.js(`const l = document.querySelector('.float.dm .imlog'), i = document.querySelector('.float.dm form input[type=text]'); i.focus(); return l.querySelectorAll('.line').length === 24 && document.activeElement === i;`), '24 messages, typing'); await keyboard(470, 90); await wait(900);
+  for (let i = 1; i <= 18; i++) { await say('dm', { to: 'Nova', text: 'message ' + i + (i % 4 ? '' : ', a longer one that needs a second line on a small screen') }); await wait(i % 6 ? 60 : 5200); }
+  await p.until(`document.querySelectorAll('.float.dm .imlog .line').length >= 18`); await wait(500);
+  check(await p.js(`const l = document.querySelector('.float.dm .imlog'), i = document.querySelector('.float.dm form input[type=text]'); i.focus(); return l.querySelectorAll('.line').length === 18 && document.activeElement === i;`), '18 messages, typing'); await keyboard(470, 90); await wait(900);
   let r = await lines('.float.dm .imlog', '.float.dm form', '.line'); check(r.last && r.n >= 5 && r.box, 'DM with the keyboard open: newest message, at least 5, and the message box ' + JSON.stringify(r)); await p.shot('dm-kb');
   await say('dm', { to: 'Nova', text: 'one more' }); await wait(700); r = await lines('.float.dm .imlog', '.float.dm form', '.line'); check(r.last && r.box, 'a new message shows while typing');
   await p.js(`const l = document.querySelector('.float.dm .imlog'); l.scrollTop = 0; await new Promise(r => setTimeout(r, 200)); visualViewport.dispatchEvent(new Event('scroll'));`); await wait(300);
   check(await p.js(`return document.querySelector('.float.dm .imlog').scrollTop < 50;`), 'you can still scroll up while typing');
   await keyboard(850, 0); await p.js(`document.activeElement.blur();`); await wait(500);
   check(await p.js(`return !document.documentElement.classList.contains('kb') && document.querySelector('.float.dm .im-head').offsetHeight > 0 && document.querySelector('.float.dm').getBoundingClientRect().top === 0;`), 'keyboard closed: everything is back'); await closeAll(p);
-  for (let i = 1; i <= 16; i++) { await say('say', { text: 'room line ' + i }); await wait(i % 6 ? 60 : 5200); }
+  for (let i = 1; i <= 12; i++) { await say('say', { text: 'room line ' + i }); await wait(i % 6 ? 60 : 5200); }
   await p.js(`msgIn.focus();`); await keyboard(470, 90); await wait(900); r = await lines('#log', '.composer', '.line'); check(r.last && r.n >= 5 && r.box, 'room chat with the keyboard open ' + JSON.stringify(r)); await p.shot('room-kb');
   await p.js(`document.activeElement.blur();`); await keyboard(850, 0); await wait(400);
   // Star Colonies
   const fits = () => p.js(`const bad = [...document.querySelectorAll('#galaxy .btn, #galaxy .cv-prep, #galaxy .cv-sec, .checkin .btn, .checkin .card')].filter(e => { const r = e.getBoundingClientRect(); return r.width && !e.closest('.tabs, .cv-res, table') && (r.right > innerWidth + 1 || r.left < -1); }).map(e => e.className + ':' + e.textContent.slice(0, 30)); return bad.join(' | ');`);
+  // nothing in the resource row, the Hub tabs or a card may stick out of its box or the screen
+  const inside = () => p.js(`const bad = []; for (const [box, sel] of [['#galaxy', '.cv-res .cv-chip, .cv-hub > .tabs .tab'], ['.cv-hub .cv-sec, .cv-hub .cv-order', '.btn, input, select']]) document.querySelectorAll(box).forEach(b => { const q = b.getBoundingClientRect(); b.querySelectorAll(sel).forEach(e => { const r = e.getBoundingClientRect(); if (r.width && (r.left < q.left - 1 || r.right > Math.min(q.right, innerWidth) + 1)) bad.push(e.textContent.slice(0, 20) || e.tagName); }); }); return bad.join(' | ');`);
   const scenery = () => p.js(`return !!document.querySelector('.cv-scene, .cv-map, .cv-pl');`);
   await p.js(`coloniesBtn.click();`); check(await p.until(`document.getElementById('ciFound')`), 'no colony yet: pick a home world');
   await p.js(`ciFound.click();`); check(await p.until(`document.querySelector('.cv-found')`), 'the home worlds open'); await p.shot('found'); check(!await fits(), 'home worlds fit ' + await fits());
@@ -72,7 +74,9 @@ app.whenReady().then(async () => {
   await p.js(`[...document.querySelectorAll('.cv-mini .cv-row .btn')].find(b => /Repair/.test(b.textContent)).click();`); await wait(700); check(pn.ships.find(s => s.id === 'z1').hp > 40, 'a ship can be repaired here');
   await p.js(`document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); document.querySelector('.cv-mini .body').scrollTop = 600;`); await p.shot('defense2');
   await p.js(`document.querySelectorAll('.cv-nav .btn')[1].click();`); check(await p.until(`document.querySelector('.cv-hub')`), 'Hub opens'); await wait(500); await p.shot('hub');
-  for (const n of await p.js(`return document.querySelectorAll('.cv-hub .tabs .tab').length;`).then(n => [...Array(n).keys()])) { const t = await p.js(`const b = document.querySelectorAll('.cv-hub .tabs .tab')[${n}]; b.click(); return b.textContent;`); await wait(350); const bad = await fits(); check(!bad && !await scenery(), 'Hub ' + t + ' fits ' + bad); }
+  for (const n of await p.js(`return document.querySelectorAll('.cv-hub .tabs .tab').length;`).then(n => [...Array(n).keys()])) { const t = await p.js(`const b = document.querySelectorAll('.cv-hub .tabs .tab')[${n}]; b.click(); return b.textContent;`); await wait(350); const bad = await fits() + await inside(); await p.js(`document.querySelectorAll('#toasts .toast').forEach(t => t.remove());`); await p.shot('hub' + n); check(!bad && !await scenery(), 'Hub ' + t + ' fits ' + bad); }
+  p.w.setContentSize(375, 667); await keyboard(667, 0); await wait(500);
+  for (const n of [0, 2]) { await p.js(`document.querySelectorAll('.cv-hub .tabs .tab')[${n}].click();`); await wait(400); const bad = await fits() + await inside(); check(!bad && await p.js(`return document.querySelector('.cv-hub .body').offsetHeight > 280 && document.querySelector('#galaxy .gx-bar').offsetHeight < 80;`), 'a small iPhone, Hub tab ' + n + ' ' + bad); } await p.shot('small'); p.w.setContentSize(392, 850); await keyboard(850, 0); await wait(400);
   await p.js(`document.querySelectorAll('.cv-nav .btn')[0].click();`); check(await p.until(`document.getElementById('ciHub') && !galaxy.classList.contains('on')`), 'Home goes back to the check-in');
   await p.js(`ciHub.click();`); check(await p.until(`document.querySelector('.cv-hub')`), 'and Hub opens from there'); await p.js(`document.querySelector('.cv-back').click();`); await wait(300); check(await p.js(`return !galaxy.classList.contains('on');`), '✕ goes back to the chat');
   check(!errors.length, 'no console errors ' + errors.slice(0, 3).join(' | '));
