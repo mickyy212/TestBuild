@@ -3,8 +3,8 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
-  { // Stage 38: push notifications. Set `at` to the send time.
-    id: 'push38-1', at: Date.parse('2026-12-22T12:00:00Z'), icon: '🔔', title: 'Notifications on your phone',
+  { // Stage 38: push notifications, sent live 2026-12-22T01:42:47Z.
+    id: 'push38-1', at: Date.parse('2026-12-22T01:42:47Z'), icon: '🔔', title: 'Notifications on your phone',
     points: [
       'The AeroChat phone app can now notify you of new TCs, @mentions and friend requests, even when the app is closed. Open ⚙ Preferences > Sounds, find Phone notifications and tap Turn on notifications.',
       'On iPhone this works from the Home Screen app only (Share, then Add to Home Screen, then open AeroChat from the new icon). It needs iOS 16.4 or newer. Notifications say who wrote, not what.',
