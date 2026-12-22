@@ -9,7 +9,7 @@ How each stage ships:
 3. Joey says yes -> `node tools/sync.js server` (backs up the server's data, sends the files, restarts the chat for a few seconds).
 4. `node tools/sync.js repo` + commit/push the `aerochat` branch. Tick the stage off below.
 
-Most stages change server.js, so going live means that few-second restart (ask Joey first).
+Most stages change server.js, so going live means that few-second restart.
 
 ---
 

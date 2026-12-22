@@ -51,7 +51,7 @@ Read 2026-12-20 at about 19:15 UTC. The chat layout switch was **OFF** (`admin.j
 - Add a What's new note (`whatsnew.js`) dated to the send time.
 
 ## Going live (later, Joey's yes for each step)
-Page files only (items 1 and 3, and the client part of 2): `node tools/sync.js hot`. If `pet.js` changes for item 2: `node tools/sync.js server` (restart, backup first, ask Joey). Then update `LIVE-NOW.md`. After that Joey can approve Edible's three requests in the Requests room, which sends Edible a DM.
+Page files only (items 1 and 3, and the client part of 2): `node tools/sync.js hot`. If `pet.js` changes for item 2: `node tools/sync.js server` (restart, backup first). Then update `LIVE-NOW.md`. After that Joey can approve Edible's three requests in the Requests room, which sends Edible a DM.
 
 ## 4. More reaction emoji + who reacted (BUILT on this branch, not live)
 Asked by Joey 2026-12-20. Page file only (`public/index.html`), no server change (`REACT_RE` already accepts these).
