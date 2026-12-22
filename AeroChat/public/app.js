@@ -1825,7 +1825,7 @@
   async function saveDmFile(f) {
     const url = `/dmfile/${f.id}?s=${encodeURIComponent(S.session)}`;
     const r = await fetch(url + '&check=1').catch(() => null);
-    if (!r || !r.ok) return toast('That file is no longer on the server.', { err: true });
+    if (!r || !r.ok) return toast('That file was removed. The server keeps files for 24 hours.', { err: true });
     const a = el('a', { href: url, download: f.name });
     document.body.appendChild(a); a.click(); a.remove();
   }
@@ -1877,7 +1877,7 @@
     }
     try {
       const r = await fetch(`/dmfile/${f.id}?s=${encodeURIComponent(S.session)}`);
-      if (!r.ok) throw new Error('That file is no longer on the server.');
+      if (!r.ok) throw new Error('That file was removed. The server keeps files for 24 hours.');
       const lib = await loadPdfLib();
       doc = await lib.getDocument({ data: new Uint8Array(await r.arrayBuffer()), isEvalSupported: false }).promise;
       info.textContent = `${doc.numPages} page${doc.numPages === 1 ? '' : 's'}`;
@@ -1898,8 +1898,9 @@
     who.style.color = (m.style && m.style.color) || (mine ? '#1565c0' : '#c2185b');
     div.append(pic, who);
     if (m.file) div.appendChild(el('span', { class: 'dm-file' }, '📎', el('b', { text: m.file.name }), el('span', { class: 'sz', text: fmtSize(m.file.size) }),
-      /\.pdf$/i.test(m.file.name) ? el('button', { class: 'btn tiny silver', text: 'View', title: 'Open this PDF here', onclick: () => viewPdf(m.file) }) : '',
-      el('button', { class: 'btn tiny silver', text: 'Save', title: 'Download this file', onclick: () => saveDmFile(m.file) })));
+      ...(Date.now() - m.ts > 86400000 ? [el('span', { class: 'sz file-gone', text: 'removed after 24 hours' })] : [
+        /\.pdf$/i.test(m.file.name) ? el('button', { class: 'btn tiny silver', text: 'View', title: 'Open this PDF here', onclick: () => viewPdf(m.file) }) : '',
+        el('button', { class: 'btn tiny silver', text: 'Save', title: 'Download this file. The server keeps it for 24 hours', onclick: () => saveDmFile(m.file) })])));
     else if (m.pic) div.appendChild(picEl(m.pic));
     else if (m.poll) div.appendChild(pollBox(m, withName));
     else { const body = el('span', { class: 'msg-body' }); applyStyle(body, m.style); richText(body, m.text); div.appendChild(body); linkCards(div, m.text); }
@@ -1917,7 +1918,7 @@
     const k = p.w && p.h ? Math.min(1, 280 / p.w, 220 / p.h) : 0;
     const img = el('img', { class: 'chat-pic', alt: 'Picture', title: 'Click to see it full size', loading: 'lazy', src: picUrl(p) });
     if (k) { img.width = Math.round(p.w * k); img.height = Math.round(p.h * k); }
-    img.onerror = () => box.replaceChildren(el('span', { class: 'pic-gone', text: '🖼 This picture is no longer on the server.' }));
+    img.onerror = () => box.replaceChildren(el('span', { class: 'pic-gone', text: '🖼 This picture was removed (pictures are kept for 24 hours).' }));
     img.onclick = () => openPicView(p);
     box.appendChild(img);
     return box;

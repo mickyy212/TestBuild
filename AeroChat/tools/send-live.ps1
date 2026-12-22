@@ -4,7 +4,7 @@
 #   1. downloads the branch from GitHub (no git or login needed: the repo is public)
 #   2. finds the game files that differ from C:\Users\Fekre\aero-chat, backs those up, then copies the new ones in
 #   3. runs "node tools/sync.js" to show what would change on the live server
-#   4. asks "Send to live? Y/N". Only a Y runs "node tools/sync.js server" (backs up the server's data, sends, restarts for a few seconds)
+#   4. asks "Send to live? Y/N". Only a Y runs "node tools/sync.js server" (no data backup: sends, restarts for a few seconds)
 # Undo after a send: node tools\sync.js rollback (in the game folder). Undo of step 2: copy the backup folder back.
 param(
   [string]$Branch = 'claude/hybrid-port',          # the branch to send. Change it for later updates
@@ -100,7 +100,7 @@ if ($answer -notmatch '^\s*[Yy]') {
   exit 0
 }
 Say ''
-Say '4. Sending (backs up the server''s data first)...'
+Say '4. Sending (no data backup is made)...'
 Push-Location $Game
 node tools/sync.js server
 $code = $LASTEXITCODE

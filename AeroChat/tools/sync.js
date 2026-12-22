@@ -1,6 +1,6 @@
 // Sends a COMMIT to the live server. The files come out of git, never from loose files in a folder, so what is live always has a commit.
 //   node tools/sync.js            -> only shows what the live server runs and what would change
-//   node tools/sync.js server     -> backs up the server's data, sends this commit, restarts the chat (a few seconds). Ask Joey first.
+//   node tools/sync.js server     -> sends this commit (no data backup), restarts the chat (a few seconds). Ask Joey first.
 //   node tools/sync.js hot        -> the same without a restart; refused when a server file changed
 //   node tools/sync.js rollback   -> puts back the code from before the last send and restarts
 //   node tools/sync.js app        -> puts desktop/dist/AeroChat-Setup.exe up as the newest desktop app (apps then tell people about it)
@@ -105,10 +105,10 @@ try {
   const t = spawnSync('tar', ['-czf', '-', '-C', tmp, '.'], { maxBuffer: 1 << 28 });
   if (t.status !== 0) stop('tar failed: ' + t.stderr);
   if (mode === 'server') {
-    const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16), B = `${BASE}/backups/${stamp}`;
-    // the data files are copied; pictures and DM files never change, so the backup links to them (no extra space)
-    ssh(`set -e; mkdir -p ${B}; cd ${BASE}/data; find . -maxdepth 1 -type f -exec cp -a -t ${B} {} +; for d in */; do [ -d "$d" ] && cp -al "$d" ${B}/; done; ls -1d ${BASE}/backups/* | head -n -20 | xargs -r rm -rf`);
-    console.log(`backed up the server's data to ${B}`);
+    // No data backups on the server any more (the owner's choice, 2026-12-22). Old backups stay, without the files and pictures people sent: those are kept for 24 hours only
+    if (!/^\/[\w-]+\/[\w./-]*[\w-]$/.test(BASE) || BASE.includes('..')) stop('the root in the server settings looks wrong: ' + BASE);
+    ssh(`rm -rf ${BASE}/backups/*/dmfiles ${BASE}/backups/*/pics`);
+    console.log('no data backup was made; sent files and pictures were removed from the old backups');
   }
   ssh(`set -e; rm -rf ${APP}.prev; cp -a ${APP} ${APP}.prev; tar -xzf - -C ${APP}; chown -R ${SERVICE}:${SERVICE} ${APP}`, t.stdout);
   console.log(`sent ${diff.length} file(s) of ${head.slice(0, 7)}`);

@@ -1,7 +1,7 @@
 # Copies the live AeroChat data from the server to this PC.
 #   latest\        always the newest copy (refreshed every run)
 #   YYYY-MM-DD\    one snapshot per day, kept 30 days
-#   pics\          chat pictures, only new ones are copied (they never change); not inside the daily snapshots
+#   Files and pictures people sent are not copied: the server keeps them for 24 hours only.
 # Run by the "AeroChat Backup" scheduled task: once a day at 4 AM (or at the next start if the PC was off), no window (conhost --headless).
 $ErrorActionPreference = 'Stop'
 $root   = "$env:USERPROFILE\AeroChat-Backups"
@@ -30,7 +30,7 @@ try {
   New-Item -ItemType Directory $tmp | Out-Null
   $tgz = Join-Path $tmp 'data.tgz'
   # tar on the server, streamed to a file here
-  $p = Start-Process ssh -ArgumentList @('-i', $key, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=4', $server, "tar -czf - --exclude=./pics -C $($cfg.root)/data .") `
+  $p = Start-Process ssh -ArgumentList @('-i', $key, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=4', $server, "tar -czf - --exclude=./pics --exclude=./dmfiles -C $($cfg.root)/data .") `
        -RedirectStandardOutput $tgz -NoNewWindow -Wait -PassThru
   if ($p.ExitCode -ne 0 -or (Get-Item $tgz).Length -lt 100) { throw "ssh/tar failed (exit $($p.ExitCode))" }
   $out = Join-Path $tmp 'data'; New-Item -ItemType Directory $out | Out-Null
@@ -52,18 +52,6 @@ try {
   # keep 30 days of daily snapshots
   Get-ChildItem $root -Directory | Where-Object { $_.Name -match '^\d{4}-\d{2}-\d{2}$' -and $_.LastWriteTime -lt (Get-Date).AddDays(-30) } |
     Remove-Item -Recurse -Force
-  # pictures: ask the server for its list, fetch the ones that aren't here yet
-  $picDir = Join-Path $root 'pics'; New-Item -ItemType Directory -Force $picDir | Out-Null
-  $sshArgs = @('-i', $key, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', $server)
-  $names = & ssh @sshArgs "ls -1 $($cfg.root)/data/pics 2>/dev/null; true"
-  $new = @($names | Where-Object { $_ -match '^[0-9a-zA-Z]+$' -and -not (Test-Path (Join-Path $picDir $_)) })
-  for ($i = 0; $i -lt $new.Count; $i += 100) {
-    $some = $new[$i..([Math]::Min($i + 99, $new.Count - 1))]
-    $pt = Join-Path $tmp 'pics.tar'
-    $p3 = Start-Process ssh -ArgumentList ($sshArgs + "tar -cf - -C $($cfg.root)/data/pics $($some -join ' ')") -RedirectStandardOutput $pt -NoNewWindow -Wait -PassThru
-    if ($p3.ExitCode -ne 0) { Write-Log "pictures: copy failed (exit $($p3.ExitCode)), next run tries again"; break }
-    & "$env:SystemRoot\System32\tar.exe" -xf $pt -C $picDir
-  }
   Write-Log "ok ($((Get-ChildItem $latest -Recurse -File | Measure-Object Length -Sum).Sum) bytes)"
 } catch {
   Write-Log "FAILED: $_"

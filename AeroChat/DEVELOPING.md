@@ -45,7 +45,7 @@ How AeroChat is built and what went wrong before. These are notes, not rules. Th
 6. `node tools/sync.js` shows what differs; `node tools/sync.js repo` copies into the repo folder; then commit, ask the user, and push the `aerochat` branch from `ClaudeFiles\OutThereSharedWrecks`.
 7. Going live (since 2026-12-17 the live chat runs on the server, not this PC; see "Live server" below):
    - **Page-only change** (public/*, incl. new art PNGs): `node tools/sync.js hot` -> copied to the server, live, no restart (Joey dislikes the left/entered spam).
-   - **civ.js / server.js / pet.js changed**: `node tools/sync.js server`: backs up the server's data, sends the files, restarts (a few seconds). No installer rebuild.
+   - **civ.js / server.js / pet.js changed**: `node tools/sync.js server`: sends the files, restarts; no data backup any more (a few seconds). No installer rebuild.
    - Something broke: `node tools/sync.js rollback` puts back the code from before the last push and restarts.
    - Check https://laptop-4cpp5lrv.tail93f07d.ts.net after.
 
@@ -73,7 +73,7 @@ How AeroChat is built and what went wrong before. These are notes, not rules. Th
 - Voice rooms: an AudioContext made after an `await` can stay suspended (autoplay rules); make it during the click.
 - DMs and group DMs share one path: convOf(s, nameOrGroupId) -> { key, members, member, canRead }; use convPush/convTell, never write dms directly.
 - Test ports: 8791 is the Legacy test copy's port, so never use it in tests (ui-tour-test clashed with it). Friends/DMs: dm-test, ui-dm-test (port 8801-8802); admin: admin-test (8803). The admin is AEROCHAT_ADMIN (default 'auroa').
-- DM files live in <data>/dmfiles/<id> (meta in dmfiles.json, 500 MB each, 5 GB per sender: oldest go first); DM text in dms.json; removed default rooms in admin.json.
+- DM files live in <data>/dmfiles/<id> (meta in dmfiles.json, 500 MB each; with pictures 1 GB a person a day, 3 GB for everybody, removed after 24 hours: `FILES` in server.js); DM text in dms.json; removed default rooms in admin.json.
 - tools/sync.js repo copies code files only: new PNGs in public/art must be copied into the repo by hand.
 
 ## Lessons from each stage

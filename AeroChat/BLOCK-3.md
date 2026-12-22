@@ -32,4 +32,9 @@ Settings: `co37` in `civ.js`. Lowering `CFG.lightStage` to 36 switches it off. T
 | Owners buy 20 | 4,399 | 519 | 35,521 | 5.5% |
 | Owners buy 40 | 4,389 | 518 | 44,113 | 5.6% |
 
-- Before sending: set `at` of `shares37-1` and `phonemap-b3` in `whatsnew.js`.
+
+## Files and pictures
+- `FILES` in `server.js`: 1 GB a person in 24 hours, 3 GB for everybody, each removed 24 hours after it was sent (`sweepFiles`, every 10 minutes).
+- The first start with this code removes everything sent before (`clearFilesOnce`, marker `files-cleared.json` in the data folder).
+- `tools/sync.js server` makes no data backup any more and removes sent files from the old backups.
+- Sent without running the tests on this last part, at the owner's request.

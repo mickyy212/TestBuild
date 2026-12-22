@@ -166,10 +166,10 @@ const GROUP_MAX = 10;
 const dmFiles = new Map();  // file id -> { from, to, name, size, ts } (lower names); bytes in <data>/dmfiles/<id>
 const DM_KEEP = 2000;                       // messages kept per pair of friends
 const DM_FILE_MAX = 500 * 1024 * 1024;      // one file
-const DM_FILE_QUOTA = 5 * 1024 * 1024 * 1024; // per sender; their oldest files go first
+// Sent files and pictures together: how much one person can send in 24 hours, how much the server holds for everybody, and how long it keeps each one
+const FILES = { day: 1024 ** 3, all: 3 * 1024 ** 3, keep: 24 * 3600000 };
 const pics = new Map();     // ChrisChat: picture id -> { from, room | conv, type, size, w, h, ts }; bytes in <data>/pics/<id>
 const PIC_MAX = 10 * 1024 * 1024;            // one picture
-const PIC_QUOTA = 300 * 1024 * 1024;         // per sender; their oldest pictures go first
 const FRIEND_MAX = 200;
 // Admin: only this screen name (the host's). AEROCHAT_ADMIN overrides it for tests.
 const ADMIN = (process.env.AEROCHAT_ADMIN || 'auroa').toLowerCase();
@@ -482,6 +482,40 @@ function notifyMentions(room, msg) {
 const replyTo = (list, id) => { const m = id && list.find(x => x.id === String(id)); return m && !m.sys ? quoteOf(m) : undefined; };
 const REACT_RE = /^(:[a-z0-9_-]{1,24}:|[^\s\w<>&"'`]{1,16})$/u;
 const dmFileDir = () => path.join(DATA_DIR, 'dmfiles');
+// ---------- the daily limit and the clean-up of sent files and pictures ----------
+let arriving = 0; // bytes of uploads on their way
+const stored = () => [...dmFiles.values(), ...pics.values()].reduce((n, f) => n + (f.size || 0), 0);
+// acc.sent: { hour: bytes }, so deleting a message doesn't give the room back, nor does signing on somewhere else
+function sentToday(acc) {
+  const h = Math.floor(now() / 3600000), L = acc.sent || {}; let n = 0;
+  for (const k of Object.keys(L)) if (h - k >= 24) delete L[k]; else n += L[k];
+  return n;
+}
+const sizeText = b => (b >= 1024 ** 3 ? `${Math.round(b / 1024 ** 3 * 10) / 10} GB` : `${Math.floor(b / 1024 ** 2)} MB`);
+// room for an upload: { code, error }, or { ok(), back() } to call when it is saved or failed. The room is taken before the first byte comes in
+function takeRoom(acc, size) {
+  const left = FILES.day - sentToday(acc);
+  if (size > left) return { code: 413, error: `You can send ${sizeText(FILES.day)} of files and pictures in 24 hours. You have ${sizeText(Math.max(0, left))} left right now.` };
+  if (stored() + arriving + size > FILES.all) return { code: 507, error: 'The server’s space for files is full right now. Files are removed after 24 hours, so try again later.' };
+  const h = Math.floor(now() / 3600000); acc.sent = acc.sent || {}; acc.sent[h] = (acc.sent[h] || 0) + size; arriving += size; save('accounts');
+  let over = false; const end = failed => { if (over) return; over = true; arriving -= size; if (failed && acc.sent[h]) { acc.sent[h] = Math.max(0, acc.sent[h] - size); save('accounts'); } };
+  return { ok: () => end(false), back: () => end(true) };
+}
+function sweepFiles() { // every file and picture goes 24 hours after it was sent; so do leftovers nothing points to
+  const old = now() - FILES.keep;
+  for (const [id, f] of [...dmFiles]) if (!(f.ts > old)) dropDmFile(id);
+  for (const [id, p] of [...pics]) if (!(p.ts > old)) dropPic(id);
+  for (const [dir, map] of [[dmFileDir(), dmFiles], [picDir(), pics]]) {
+    let L = []; try { L = fs.readdirSync(dir); } catch { continue; /* nothing was ever sent */ }
+    for (const n of L) if (!map.has(n)) { const p = path.join(dir, n); fs.stat(p, (e, st) => { if (!e && st.isFile() && st.mtimeMs < old) fs.unlink(p, () => {}); }); } // an upload on its way keeps its time fresh
+  }
+}
+function clearFilesOnce(log) { // 2026-12-22, asked by the owner: everything sent before the 24-hour rule goes, one time
+  const mark = file('files-cleared.json'); if (fs.existsSync(mark)) return;
+  try { for (const d of [dmFileDir(), picDir()]) fs.rmSync(d, { recursive: true, force: true }); } catch (e) { return log('could not remove the old files: ' + e.message); } // the next start tries again
+  dmFiles.clear(); pics.clear(); save('dmfiles'); save('pics');
+  fs.writeFileSync(mark, JSON.stringify({ at: now() }));
+}
 function dropDmFile(id) {
   dmFiles.delete(id);
   save('dmfiles');
@@ -500,6 +534,7 @@ function dmUpload(req, res, url) {
   if (!Number.isInteger(size) || size <= 0) return fail(res, 411, 'Empty file.');
   if (size > DM_FILE_MAX) return fail(res, 413, 'Files can be up to 500 MB.');
   if ((s.uploads || 0) >= 3) return fail(res, 429, 'Wait for your other files to finish sending.');
+  const room = takeRoom(s.acc, size); if (room.error) return fail(res, room.code, room.error);
   s.uploads = (s.uploads || 0) + 1;
   fs.mkdirSync(dmFileDir(), { recursive: true });
   const id = rand(12), part = path.join(dmFileDir(), id + '.part');
@@ -508,15 +543,12 @@ function dmUpload(req, res, url) {
   const finish = err => {
     if (done) return; done = true;
     s.uploads--;
-    if (err) { out.destroy(); fs.unlink(part, () => {}); if (!res.headersSent) fail(res, 400, err); return; }
+    if (err) { room.back(); out.destroy(); fs.unlink(part, () => {}); if (!res.headersSent) fail(res, 400, err); return; }
     fs.rename(part, path.join(dmFileDir(), id), e => {
-      if (e) return fail(res, 500, 'Could not save the file.');
+      if (e) { room.back(); return fail(res, 500, 'Could not save the file.'); }
       const meta = { from: s.key, to: c.group ? c.key : c.tk, name: safeFileName(url.searchParams.get('name')), size: got, ts: now() };
       dmFiles.set(id, meta);
-      // keep each sender under the quota: their oldest files are removed first
-      const mine = [...dmFiles.entries()].filter(([, f]) => f.from === s.key).sort((a, b) => a[1].ts - b[1].ts);
-      let total = mine.reduce((n, [, f]) => n + f.size, 0);
-      for (const [fid, f] of mine) { if (total <= DM_FILE_QUOTA || fid === id) break; total -= f.size; dropDmFile(fid); }
+      room.ok();
       save('dmfiles');
       convPush(c, s.acc, { id: rand(8), from: s.acc.name, text: '', ts: now(), file: { id, name: meta.name, size: got } });
       json(res, 200, { id });
@@ -537,8 +569,8 @@ function dmDownload(req, res, url, id) {
   const fp = allowed && path.join(dmFileDir(), id);
   fs.stat(fp || '', (err, st) => {
     const there = allowed && !err && st.isFile();
-    if (url.searchParams.get('check')) return json(res, there ? 200 : 404, there ? { ok: true } : { error: 'That file is no longer on the server.' });
-    if (!there) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('That file is no longer on the server.'); }
+    if (url.searchParams.get('check')) return json(res, there ? 200 : 404, there ? { ok: true } : { error: 'That file was removed. The server keeps files for 24 hours.' });
+    if (!there) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('That file was removed. The server keeps files for 24 hours.'); }
     res.writeHead(200, {
       'Content-Type': 'application/octet-stream', 'Content-Length': st.size, 'X-Content-Type-Options': 'nosniff',
       'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`, 'Cache-Control': 'private, no-store',
@@ -588,27 +620,26 @@ function picUpload(req, res, url) {
   s.picTimes = (s.picTimes || []).filter(t => now() - t < 60000);
   if (s.picTimes.length >= 10) return fail(res, 429, 'That’s a lot of pictures. Wait a minute.');
   if ((s.uploads || 0) >= 3) return fail(res, 429, 'Wait for your other pictures to finish sending.');
+  const space = takeRoom(s.acc, size); if (space.error) return fail(res, space.code, space.error);
+  const no = (code, text) => { space.back(); if (!res.headersSent) fail(res, code, text); };
   s.uploads = (s.uploads || 0) + 1;
   const parts = [];
   let got = 0, done = false;
   const finish = err => {
     if (done) return; done = true;
     s.uploads--;
-    if (err) { if (!res.headersSent) fail(res, 400, err); return; }
+    if (err) return no(400, err);
     const buf = Buffer.concat(parts), type = picType(buf);
-    if (!type) return fail(res, 415, 'That isn’t a picture AeroChat can show (PNG, JPEG, GIF or WebP).');
-    if (r && !rooms.has(r.name)) return fail(res, 404, 'That room is gone.');
-    if (r && s.room !== r.name) return fail(res, 403, 'You left the room before the picture was sent.');
+    if (!type) return no(415, 'That isn’t a picture AeroChat can show (PNG, JPEG, GIF or WebP).');
+    if (r && !rooms.has(r.name)) return no(404, 'That room is gone.');
+    if (r && s.room !== r.name) return no(403, 'You left the room before the picture was sent.');
     fs.mkdirSync(picDir(), { recursive: true });
     const id = rand(12);
     fs.writeFile(path.join(picDir(), id), buf, e => {
-      if (e) return fail(res, 500, 'Could not save the picture.');
+      if (e) return no(500, 'Could not save the picture.');
       const w = picSide(q.get('w')), h = picSide(q.get('h'));
       pics.set(id, { from: s.key, ...(r ? { room: r.name } : { conv: c.key }), type, size: got, w, h, ts: now() });
-      // keep each sender under the quota: their oldest pictures are removed first
-      const mine = [...pics.entries()].filter(([, p]) => p.from === s.key).sort((a, b) => a[1].ts - b[1].ts);
-      let total = mine.reduce((n, [, p]) => n + p.size, 0);
-      for (const [pid, p] of mine) { if (total <= PIC_QUOTA || pid === id) break; total -= p.size; dropPic(pid); }
+      space.ok();
       save('pics');
       s.picTimes.push(now());
       const pic = { id, w, h };
@@ -639,11 +670,11 @@ function picGet(req, res, url, id) {
   }
   const fp = allowed && path.join(picDir(), id);
   fs.stat(fp || '', (err, st) => {
-    if (!allowed || err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('That picture is no longer on the server.'); }
+    if (!allowed || err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('That picture was removed. The server keeps pictures for 24 hours.'); }
     res.writeHead(200, {
       'Content-Type': p.type, 'Content-Length': st.size, 'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Disposition': 'inline',
-      'Cache-Control': 'private, max-age=604800, immutable', // ids are random and a picture never changes
+      'Cache-Control': `private, max-age=${Math.max(0, Math.floor((p.ts + FILES.keep - now()) / 1000))}, immutable`, // a picture never changes, and is gone after a day
     });
     fs.createReadStream(fp).pipe(res);
   });
@@ -2451,6 +2482,7 @@ function tailscaleIPs() {
 function start({ dataDir, log = console.log } = {}) {
   if (dataDir) { fs.mkdirSync(dataDir, { recursive: true }); DATA_DIR = dataDir; }
   load();
+  clearFilesOnce(log); sweepFiles();
   findPublicHost();
   civ.init({
     dataDir: DATA_DIR, store,
@@ -2490,6 +2522,7 @@ function start({ dataDir, log = console.log } = {}) {
   });
   setInterval(petMinute, 60000).unref();
   setInterval(nightTick, 60000).unref();
+  setInterval(sweepFiles, 600000).unref();
   // Forget sessions that have been disconnected for an hour.
   setInterval(() => { for (const [t, s] of sessions) if (!s.res && now() - s.made > 3600000) sessions.delete(t); }, 600000).unref();
   const hosts = ['127.0.0.1', ...tailscaleIPs()];
@@ -2507,7 +2540,7 @@ function start({ dataDir, log = console.log } = {}) {
   }));
 }
 
-module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles, _pics: pics, _groups: groups, _test: { privateIp, pushEncrypt }, _petMinute: petMinute, _nights: () => nights, _nightTick: nightTick, _rooms: rooms, _roomPet: () => roomPetGet() }; // _accounts, _sessions: for tests
+module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles, _FILES: FILES, _sweepFiles: sweepFiles, _pics: pics, _groups: groups, _test: { privateIp, pushEncrypt }, _petMinute: petMinute, _nights: () => nights, _nightTick: nightTick, _rooms: rooms, _roomPet: () => roomPetGet() }; // _accounts, _sessions: for tests
 
 if (require.main === module) {
   start().then(r => {
