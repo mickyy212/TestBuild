@@ -1,6 +1,6 @@
 # Stage 37: pictures in chat and the phone app
 
-**Status: prepared, not live.** Needs Joey's YES before anything is sent.
+**Status: LIVE since 2026-12-22 01:11 UTC** (see LIVE-NOW.md).
 
 From `parity/pictures-phone` (cldmaude-design/OwnVersion, b24e2cd) on top of live Stage 36 (a1324da).
 No game rules change, so `CFG.lightStage` stays 36. How it works: `PHONE-APP-LIVE.md`.

@@ -1,6 +1,17 @@
 # What the live server runs (read this first)
 
-## 2026-12-21 04:02 UTC: Stage 36 "Your shareholders" is live (read this first)
+## 2026-12-22 01:11 UTC: Stage 37 "Pictures and the phone app" is live (read this first)
+- **Live** = branch `claude/stage-37-pictures-phone` (worktree `C:\Users\Fekre\ClaudeFiles\aero-stage37`), code 449821f, on top of Stage 36 (a1324da). `CFG.lightStage` stays 36 (no game rules changed). Sent with the send file (deploy folder 57/57, dry run, stopped at YES) then `node tools/sync.js server` from `C:\Users\Fekre\aero-chat`; Joey said "Go live". Sent 10 files: server.js, whatsnew.js, public/index.html, phone.css, phone.js, sw.js, 4 app icons in public/art.
+- **In it:** pictures in rooms, DMs and groups (`POST /pic`, `GET /pic/<id>`, files in `<data>/pics`, index `pics.json`, 10 MB each, 300 MB per person, deleted with their message/room/group); phone app (manifest, service worker, tab bar) for phones and tablets only: `phone.js` needs a touch or mobile device and not Electron, so PC windows, even narrow, keep the desktop layout. What's new `picphone-1` (at 2026-12-22T01:13:58Z).
+- Backups: server data `/opt/aerochat/backups/2026-12-22-01-11`; PC deploy files `C:\Users\Fekre\aero-chat-backup-before-stage37-2026-12-22-01-10`.
+- **Undo:** `node tools/sync.js rollback`. Pictures already sent then show as blank messages until Stage 37 is sent again.
+- Checked after: service active, page 200, manifest `"name":"AeroChat"`, `/sw.js` 200 javascript, phone.js/css and icons 200, index links the manifest, whatsnew has picphone-1, server "in sync", clean log. NOT checked live: a picture in a room and a DM (needs a sign-in; covered by pic-test and ui-pic-test), and real phones.
+- **To do (Joey):** try it on an Android phone (Chrome, Install) and an iPhone (Safari, Share, Add to Home Screen).
+- **Open, decide before pictures pile up:** (1) `sync.js server` backs up with `cp -a data`, 20 kept, so pictures would be copied 20 times: hard-link `pics/` instead (`cp -al`). (2) `tools/backup-from-server.ps1` tars all of data every run: add `--exclude=./pics`. Droplet has 5.1 GB free of 8.7 GB. Neither is changed yet.
+- Tests: `run.js node` 57/57 (worktree and deploy folder); ui-pic, ui-phone (now also checks PC windows stay desktop), ui-chat, ui-dm, ui-layout pass. Not covered by tests: a touch tablet 760 to 1100 px wide.
+- `pet-together-test` "only grown-ups" was a date bug in the test (`canEgg` used the real clock): fixed.
+
+## 2026-12-21 04:02 UTC: Stage 36 "Your shareholders" is live
 - **Live** = branch `claude/stage-36-shareholders` (worktree `C:\Users\Fekre\ClaudeFiles\aero-stage34-live`), commit c83f52b (code 52831a2), on top of Stage 35 (5185697). `CFG.lightStage` 36. Sent with the send file (dry run, stopped at YES) then `node tools/sync.js server` from `C:\Users\Fekre\aero-chat`; Joey said yes in his prompt. Sent 4 files: civ.js, public/civ-ui.js, public/index.html, whatsnew.js (that also carried Stage 35's waiting What's new text fix).
 - **In it:** on the Exchange, a business you own shows "👥 Your shareholders": one row per other player with shares (name, shares, worth at today's price, tier or "Under Backer", part of the perk), biggest stake first, a total line; empty text when nobody holds any. Server: `holdersOf(b)` in civ.js, added to the owner's own `exchView` biz entries only (`on(36) && b.owner === key`). Page: `holdersBox` in civ-ui.js. Display only, no economy change.
 - **Also (Joey, same send):** game sounds stay quiet while the window is minimized or hidden (`document.hidden`): Star Colonies `ding`, pet game, Bubble catch and pattern game tones. Chat sounds (TC, mentions, joins) still play so new messages are heard. Page only, no installer.

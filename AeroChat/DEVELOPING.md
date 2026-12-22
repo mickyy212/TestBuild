@@ -277,3 +277,8 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - "Phone" must mean a touch or mobile device, not just a narrow window: a width-only query put the phone layout on small PC browser windows.
 - `ui-phone-test` only fakes a phone's size and user agent in Electron. It doesn't replace a try on a real Android phone and iPhone.
 - On Linux, run the tests in a throwaway copy with the `C:/Users/Fekre/aero-chat` paths rewritten. `pet-together-test` "only grown-ups" failed with and without Stage 37.
+- Sent live 2026-12-22 01:11 UTC. A test that calls game code without a time argument uses the real clock and goes stale: `pet-together-test` failed on its own after 5 days. Pass the test's own `T0`.
+- Test the exact rule you are asked for: `ui-phone-test` only had a phone, so "a narrow PC window keeps the desktop layout" was untested until a PC user agent was added. Touch emulation (`Emulation.setEmitTouchEventsForMouse`) crashes Electron's network service: don't use it.
+- The send file with empty input is a safe dry run: it updates the deploy folder, runs the node tests, prints the file list and stops at its YES prompt. Then run `node tools/sync.js server`.
+- Anything that stores growing user data (pictures) must be checked against the backups: `sync.js server` copies the whole data folder 20 times and the PC backup task tars it all.
+- `git rev-parse --short A B` fails ("Needed a single revision"): one ref per call.
