@@ -9,9 +9,9 @@ const fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, '..');
 const DATA = path.join(OUT, 'uidata-orders');
 fs.rmSync(DATA, { recursive: true, force: true });
-const civ = require('C:/Users/Fekre/aero-chat/civ.js');
+const civ = require('../civ.js');
 let purse = null; const init = civ.init; civ.init = o => { purse = o; return init(o); }; // the server's own Bubbles purse, to fill it
-const chat = require('C:/Users/Fekre/aero-chat/server.js');
+const chat = require('../server.js');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];
 let fails = 0;
@@ -107,7 +107,7 @@ app.whenReady().then(async () => {
   pn.res.food = 3000; home.colony.feast = 0; await colonyTab('Overview'); check(/\+15% production.*They eat \d+/.test(await text('.cv-meals')), 'meals: ' + (await text('.cv-meals')));
   await clicks('Throw a feast', '.cv-feast .btn', 'Throw a feast', 1000); check(home.colony.feast > Date.now() && /Feast! \+15% production for another (8h 0m|7h)/.test(await text('.cv-feast')), 'a feast: ' + (await text('.cv-feast'))); await clean('feast');
   pn.res.food = 0; home.colony.hungry = 0.5; await click('.cv-nav .btn', 'Map', 900); await colonyTab('Overview'); check(/No Food! Colonists can go 2 hours without it, and they start to starve in 1h \d+m/.test(await text('.cv-meals')), 'hungry: ' + (await text('.cv-meals')));
-  home.colony.hungry = 3; await click('.cv-nav .btn', 'Map', 900); await colonyTab('Overview'); check(/Starving! You lose about 5%/.test(await text('.cv-meals')), 'starving: ' + (await text('.cv-meals'))); await js(`document.querySelector('.cv-meals').scrollIntoView({ block: 'center' });`); await shot('7-starving'); await clean('starving'); pn.res.food = 3000; home.colony.hungry = 0;
+  home.colony.hungry = 3; await click('.cv-nav .btn', 'Map', 900); await colonyTab('Overview'); check(/Starving!.*about 5%/.test(await text('.cv-meals')), 'starving: ' + (await text('.cv-meals'))); await js(`document.querySelector('.cv-meals').scrollIntoView({ block: 'center' });`); await shot('7-starving'); await clean('starving'); pn.res.food = 3000; home.colony.hungry = 0;
   await colonyTab('Farm'); const fm = await text('.cv-side'); check(/Quick and free/.test(fm) && /Galaxy Corn/.test(fm) && /A little Science/.test(fm), 'every seed with its job (Moonberries stay: they make Science)'); await js(`const n = [...document.querySelectorAll('.cv-side .pane-title')].find(x => x.textContent === 'Seeds'); if (n) n.scrollIntoView();`); await shot('4-seeds');
   pn.cosmetics.push('sky:museum', 'flag:museum'); home.colony.theme = 'museum'; home.colony.flag = 'museum'; await click('.cv-nav .btn', 'Map', 1200); await colonyTab('Overview'); check(await js(`const i = document.querySelector('.px-sky'); return !!i && /px-sky-museum/.test(i.src) && i.naturalWidth > 0;`), 'the Museum Night sky'); await shot('5-sky');
 

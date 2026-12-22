@@ -9,9 +9,9 @@ const fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, '..');
 const DATA = path.join(OUT, 'uidata-light');
 fs.rmSync(DATA, { recursive: true, force: true });
-const civ = require('C:/Users/Fekre/aero-chat/civ.js');
+const civ = require('../civ.js');
 let purse = null; const init = civ.init; civ.init = o => { purse = o; return init(o); }; // the server's own Bubbles purse, to fill it
-const chat = require('C:/Users/Fekre/aero-chat/server.js');
+const chat = require('../server.js');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];
 let fails = 0;

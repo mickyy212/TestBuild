@@ -55,6 +55,17 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
   // ---------- helpers ----------
   const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   const fmt = ms => { const t = Math.floor(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  const canShare = !!window.aero || !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia); // phones can't share their screen
+  // a phone that goes to sleep drops out of the talk: keep the screen on while in voice
+  let awake = null;
+  async function stayAwake() {
+    if (!document.documentElement.classList.contains('phone') || !navigator.wakeLock) return;
+    const want = !!(call || vr) && !document.hidden;
+    if (want && !awake) { const l = awake = await navigator.wakeLock.request('screen').catch(() => null); if (l) l.addEventListener('release', () => { if (awake === l) awake = null; }); }
+    else if (!want && awake) { const l = awake; awake = null; l.release().catch(() => {}); }
+  }
+  setInterval(stayAwake, 3000);
+  document.addEventListener('visibilitychange', stayAwake);
   const step = (kind, data) => call && api('call', { to: call.name, kind, id: call.id, data }, { quiet: true });
   function note(name, text) {
     const w = ims.get(lower(name));
@@ -114,6 +125,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     } else {
       if (c.state !== 'out') btns.append(el('button', { class: 'btn small silver' + (c.muted ? ' on' : ''), text: c.muted ? '🎤 Unmute' : '🔇 Mute', onclick: toggleMute }));
       if (c.state === 'live') btns.append(el('button', { class: 'btn small silver vc-share' + (c.screen ? ' on' : ''), text: c.screen ? '🖥 Stop' : '🖥 Share', title: 'Share your screen', onclick: toggleScreen }));
+      if (!canShare) btns.querySelector('.vc-share')?.remove();
       btns.append(el('button', { class: 'btn small red', text: c.state === 'out' ? 'Cancel' : 'Hang Up', onclick: hangUp }));
     }
   }
@@ -498,6 +510,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       el('button', { class: 'btn small silver vr-mute' + (v.muted ? ' on' : ''), text: v.muted ? '🎤 Unmute' : '🔇 Mute', onclick: vMute }),
       el('button', { class: 'btn small silver vr-share' + (v.screen ? ' on' : ''), text: v.screen ? '🖥 Stop' : '🖥 Share', title: 'Share your screen', onclick: vScreen }),
       el('button', { class: 'btn small red vr-leave', text: 'Leave', onclick: leaveRoom }));
+    if (!canShare) btns.querySelector('.vr-share').remove();
   }
   function vTalk() {
     const v = vr; if (!v || !v.ui) return;

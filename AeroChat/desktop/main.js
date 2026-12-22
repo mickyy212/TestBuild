@@ -1,6 +1,7 @@
 // AeroChat desktop app: a window onto the AeroChat server, with a tray icon and notifications.
 const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImage, dialog, powerMonitor, desktopCapturer } = require('electron');
 const path = require('path');
+const { isChat, isWeb, newer } = require('./links');
 
 // The chat server: the host's PC, reachable from anywhere through Tailscale Funnel.
 // HOST_IP is the host's Tailscale address, used only to tell whether this PC is the host.
@@ -19,6 +20,8 @@ const SERVER_JS = app.isPackaged
   : path.join(__dirname, '..', 'server.js');
 
 let win = null, tray = null, quitting = false, toldAboutTray = false;
+let hostError = false;
+let update = null; // { version }: a newer app is waiting on the server
 let hosting = null; // the running chat server, when this PC is the host
 
 // If this PC owns the host's Tailscale address, run the chat server inside the app.
@@ -27,7 +30,12 @@ async function maybeHost() {
   let chat;
   try { chat = require(SERVER_JS); } catch { return; }
   if (!HOST_IP || !chat.tailscaleIPs().includes(HOST_IP)) return;
-  const result = await chat.start({ dataDir: app.getPath('userData'), log: () => {} });
+  let result;
+  try { result = await chat.start({ dataDir: app.getPath('userData'), log: () => {} }); }
+  catch (e) { // a damaged data file without a good copy: say so instead of starting an empty chat
+    if (!hostError) { hostError = true; dialog.showErrorBox('AeroChat can’t host the chat', e.message); }
+    return;
+  }
   hosting = result;
   SERVER = LOCAL; // talk to our own server directly
   if (result.failed.length) console.log('Chat server already running elsewhere on this PC; using it.');
@@ -69,6 +77,7 @@ function createWindow() {
 
   // Voice calls need the microphone; allow it (audio only) for the chat page, nothing else changes.
   win.webContents.session.setPermissionRequestHandler((_wc, perm, cb, details) => {
+    if (!isChat(details.requestingUrl || _wc.getURL(), SERVER) && !(perm === 'fullscreen')) return cb(false); // embedded pages (YouTube) may only go full screen
     if (perm === 'media') return cb(!(details.mediaTypes || []).includes('video'));
     cb(true);
   });
@@ -91,12 +100,12 @@ function createWindow() {
 
   // Links open in the real browser; the window itself never leaves the chat.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url)) shell.openExternal(url);
+    if (isWeb(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith(SERVER) && !url.startsWith('file:')) { e.preventDefault(); if (/^https?:\/\//.test(url)) shell.openExternal(url); }
-  });
+  const stay = (e, url) => { if (!isChat(url, SERVER)) { e.preventDefault(); if (isWeb(url)) shell.openExternal(url); } }; // offline.html reaches the chat through aero:retry
+  win.webContents.on('will-navigate', stay);
+  win.webContents.on('will-redirect', (e, url, _inPlace, isMain) => { if (isMain) stay(e, url); });
 
   win.on('focus', () => win.flashFrame(false));
 
@@ -121,10 +130,30 @@ function updateTray() {
     { label: 'Reconnect', click: () => { showWindow(); loadChat(); } },
     { type: 'separator' },
   ];
+  if (update) items.push({ label: `Get the new version (${update.version})`, click: getUpdate }, { type: 'separator' });
   if (hosting) items.push({ label: 'Hosting the chat for your friends', enabled: false }, { type: 'separator' });
   items.push({ label: hosting ? 'Quit (closes the chat for everyone)' : 'Quit', click: quitApp });
   tray.setContextMenu(Menu.buildFromTemplate(items));
 }
+
+// A newer app on the server? Tell the person once per version and put it in the tray menu. They download and run it themselves:
+// the installer isn't signed, so nothing installs without them.
+async function checkUpdate() {
+  try {
+    const r = await fetch(SERVER + '/app/latest.json', { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!newer(d.version, app.getVersion()) || (update && update.version === d.version)) return;
+    update = { version: d.version };
+    updateTray();
+    if (Notification.isSupported()) {
+      const n = new Notification({ title: `AeroChat ${d.version} is out`, body: 'Click to download it, then run it. You stay signed on.', icon: ICON, silent: true });
+      n.on('click', getUpdate);
+      n.show();
+    }
+  } catch { /* offline: next time */ }
+}
+function getUpdate() { shell.openExternal(SERVER + '/app/AeroChat-Setup.exe'); }
 
 function quitApp() {
   if (hosting && hosting.online() > 1) {
@@ -174,6 +203,7 @@ app.whenReady().then(async () => {
   createTray();
   // Tailscale may connect after the app starts: keep checking whether we are the host.
   setInterval(maybeHost, 30000);
+  if (process.platform === 'win32') { setTimeout(checkUpdate, 20000); setInterval(checkUpdate, 6 * 3600000); }
 });
 app.on('before-quit', () => { quitting = true; if (hosting) hosting.stop(); });
 app.on('window-all-closed', () => {}); // stay in the tray

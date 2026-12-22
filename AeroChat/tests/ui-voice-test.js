@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path');
 const OUT = process.env.SHOTS, DATA = process.env.DATA;
 fs.rmSync(DATA, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
-const chat = require('C:/Users/Fekre/aero-chat/server.js');
+const chat = require('../server.js');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];
 let pass = 0, failN = 0;

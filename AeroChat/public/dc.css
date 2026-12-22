@@ -31,15 +31,15 @@ html.dc :is(#log, .dc-dmpart) .line > .msg-body { grid-column: 2 / 4; grid-row: 
 html.dc :is(#log, .dc-dmpart) .line.dc-cont { grid-template-columns: 40px 1fr; padding-top: 1px !important; margin-top: -3px !important; }
 html.dc :is(#log, .dc-dmpart) .line.dc-cont > .bicon, html.dc :is(#log, .dc-dmpart) .line.dc-cont > .who, html.dc :is(#log, .dc-dmpart) .line.dc-cont > .ts { display: none !important; }
 html.dc :is(#log, .dc-dmpart) .line.dc-cont > .msg-body { grid-column: 2; grid-row: 1; }
-html.dc .dc-rx { grid-column: 2 / 4; display: flex; gap: 4px; margin-top: 3px; }
+
 html.dc .dc-rx span, html.dc .dc-th { border: 2px solid #3c6a9e; background: #eef6fd; padding: 0 6px; font-size: 12px; font-weight: 600; color: #0b2a5c; }
-html.dc .dc-rx span.mine { background: #c9ecff; border-color: #1f72b8; }
+
 html.dc .dc-th { grid-column: 2 / 4; justify-self: start; margin-top: 4px; padding: 2px 8px; }
 html.dc .dc-th b { color: #1f72b8; }
 /* member list: People Here fills the right column, grouped by role; the buddy list moves to Home */
 html.dc #app > .stack > .win:first-child { flex: 1 1 auto !important; }
 html.dc #app > .stack > .win:last-child { display: none !important; }
-html.dc #people li .dc-sub { display: block; font-size: 11px; opacity: .75; font-weight: 400; }
+
 html.dc.dc-home #rooms, html.dc.dc-home #newRoom { display: none !important; }
 
 /* ---------- Aero Dark: the same frames, plates and buttons at night ---------- */
@@ -64,7 +64,7 @@ html.dc.dcdark.dcdark.dcdark .dc-sep { background: #8fd0ff; }
 html.dc.dcdark.dcdark.dcdark input, html.dc.dcdark.dcdark.dcdark textarea, html.dc.dcdark.dcdark.dcdark select { background: #0a1f3b !important; color: #e6f3ff !important; border-color: #3c6a9e !important; }
 html.dc.dcdark.dcdark.dcdark input::placeholder, html.dc.dcdark.dcdark.dcdark textarea::placeholder { color: #8fb3d6 !important; }
 html.dc.dcdark.dcdark.dcdark #log .dc-rx span, html.dc.dcdark.dcdark.dcdark #log .dc-th, html.dc.dcdark.dcdark.dcdark #log .dc-th * { background: #12315a; color: #e6f3ff; border-color: #6fa6e0; }
-html.dc.dcdark.dcdark.dcdark #log .dc-rx span.mine { background: #1f5a94; }
+
 html.dc.dcdark.dcdark.dcdark #log .dc-th b { color: #8fd6fa; }
 html.dc.dcdark.dcdark.dcdark .pet-info, html.dc.dcdark.dcdark.dcdark .pet-info .nm, html.dc.dcdark.dcdark.dcdark .me-panel .nm { color: #e3f1ff !important; }
 html.dc.dcdark.dcdark.dcdark .fmt button { color: #e6f3ff !important; }

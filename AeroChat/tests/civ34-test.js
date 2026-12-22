@@ -3,8 +3,8 @@ process.env.PORT = '8799';
 const path = require('path'), fs = require('fs'), http = require('http');
 const DATA = path.join(__dirname, 'testdata-civ34');
 fs.rmSync(DATA, { recursive: true, force: true });
-const chat = require('C:/Users/Fekre/aero-chat/server.js');
-const civ = require('C:/Users/Fekre/aero-chat/civ.js');
+const chat = require('../server.js');
+const civ = require('../civ.js');
 const results = [];
 const check = (n, c, x = '') => results.push(`${c ? 'PASS' : 'FAIL'} ${n}${x ? ' — ' + x : ''}`);
 const post = (p, body) => new Promise(resolve => {
@@ -205,7 +205,7 @@ const RICH = { metal: 9000, minerals: 9000, food: 9000, energy: 9000, crystal: 5
     out.explored = true;
     const pc = W.players.bolt;
     // a defended outpost loses: the defender dies, buildings lose levels, colony stands
-    require('C:/Users/Fekre/aero-chat/civ.js');
+    require('../civ.js');
     out.colony = null;
     const bk = pc.colonies.slice();
     W.planets[out.id].colony = { owner: 'bolt', ownerName: 'Bolt', founded: Date.now() - 9e6, t: Date.now(), pop: 10, nextB: 3, theme: 'day', plots: [], buf: { metal: 50 }, farmUp: [],

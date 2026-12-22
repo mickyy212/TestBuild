@@ -3,8 +3,8 @@ process.env.PORT = '8799';
 const path = require('path'), fs = require('fs'), http = require('http');
 const DATA = path.join(__dirname, 'testdata-civ56');
 fs.rmSync(DATA, { recursive: true, force: true });
-const chat = require('C:/Users/Fekre/aero-chat/server.js');
-const civ = require('C:/Users/Fekre/aero-chat/civ.js');
+const chat = require('../server.js');
+const civ = require('../civ.js');
 const results = [];
 const check = (n, c, x = '') => results.push(`${c ? 'PASS' : 'FAIL'} ${n}${x ? ' — ' + x : ''}`);
 const post = (p, body) => new Promise(resolve => {

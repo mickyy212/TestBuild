@@ -1,5 +1,5 @@
 // Pet rules (fast-forwards days). Usage: node tests/pet-sim-test.js [path to pet.js]
-const P = require(process.argv[2] || 'C:/Users/Fekre/aero-chat/pet.js');
+const P = require(process.argv[2] || '../pet.js');
 const H = P.HOUR, MIN = 60000;
 let seed = 42; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const out = []; const check = (n, c, x = '') => out.push(`${c ? 'PASS' : 'FAIL'} ${n}${c || x === '' ? '' : '  ' + x}`);

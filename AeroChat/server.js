@@ -14,6 +14,7 @@ const net = require('net');
 const dns = require('dns');
 const civ = require('./civ');
 const petLife = require('./pet');
+const store = require('./store'); // safe saving: damaged files, failed saves
 const WHATS_NEW = require('./whatsnew'); // What's new notes, newest first: each player sees the ones since they last read it, once
 const layoutNews = acc => layout.on && !acc.layoutSeen && (acc.created || 0) < layout.onAt ? [{ ...WHATS_NEW.layout, at: layout.onAt }] : []; // the new layout's note, once, for people who knew the old one
 // Stage 35: a note with `for: [lower names]` is only for those players; {gxRefund} in its text becomes the Bubbles they got back.
@@ -178,6 +179,24 @@ let layout = { on: false, onAt: 0 }; // Stage 33: the admin's switch between the
 const DEFAULT_CATS = () => [{ id: 'c1', name: 'Text rooms', rooms: ['Lobby', 'Sky Lounge', 'Gaming', 'Music'] }, { id: 'c2', name: 'Star Colonies', rooms: [GALAXY_ROOM] }, { id: 'c3', name: 'Help', rooms: [REQ_ROOM] }];
 let cats = DEFAULT_CATS();
 const catsView = () => cats.map(c => ({ id: c.id, name: c.name, rooms: c.rooms.filter(n => rooms.has(n)) }));
+// Stage 39: event nights the admin plans: { id, title, room, at, by, going: [lower names], told: 0 | 1 (reminded) | 2 (started) } (admin.json)
+let nights = [];
+const NIGHT_MAX = 10, NIGHT_SOON = 15 * 60000, NIGHT_LEN = 3 * 3600000;
+const nightsFor = key => nights.map(n => ({ id: n.id, title: n.title, room: n.room, at: n.at, going: n.going.map(nameOf), mine: n.going.includes(key) }));
+const tellNights = () => { for (const x of online()) send(x, 'nights', { list: nightsFor(x.key) }); };
+function nightTick() { // every minute: a reminder 15 minutes before, a note at the start, gone after 3 hours
+  const t = now(); let changed = false;
+  for (const n of [...nights]) {
+    if (t > n.at + NIGHT_LEN) { nights.splice(nights.indexOf(n), 1); changed = true; continue; }
+    const step = t >= n.at ? 2 : t >= n.at - NIGHT_SOON ? 1 : 0;
+    if (step <= n.told) continue;
+    n.told = step; changed = true;
+    const text = step === 2 ? `${n.title} is starting in ${n.room}!` : `${n.title} starts in ${Math.max(1, Math.round((n.at - t) / 60000))} minutes in ${n.room}.`;
+    for (const x of online()) if (step === 2 || n.going.includes(x.key)) send(x, 'nightsoon', { id: n.id, room: n.room, text, started: step === 2 });
+    for (const k of n.going) pushTo(k, { title: '📅 ' + n.title, body: text, tag: 'night:' + n.id });
+  }
+  if (changed) { save('admin'); tellNights(); }
+}
 let removedRooms = []; // default rooms the admin deleted (so they don't come back on restart)
 
 // ---------- invite codes ----------
@@ -224,30 +243,43 @@ function findPublicHost() {
 // ---------- persistence ----------
 const file = n => path.join(DATA_DIR, n);
 function load() {
-  try { for (const a of JSON.parse(fs.readFileSync(file('accounts.json'), 'utf8'))) accounts.set(a.name.toLowerCase(), a); } catch { /* first run */ }
-  try {
-    for (const r of JSON.parse(fs.readFileSync(file('rooms.json'), 'utf8'))) {
+  // store.read: null on a first run; a damaged file comes back from its last good copy, or the server refuses to start
+  const read = n => store.read(file(n));
+  for (const a of read('accounts.json') || []) accounts.set(a.name.toLowerCase(), a);
+  {
+    for (const r of read('rooms.json') || []) {
       rooms.set(r.name, { name: r.name, topic: r.topic || '', private: !!r.private, perm: !!r.perm, messages: (r.messages || []).slice(-ROOM_KEEP).map(m => m.id ? m : { ...m, id: rand(6) }), pins: Array.isArray(r.pins) ? r.pins : [], pending: Array.isArray(r.pending) ? r.pending : [] });
     }
-  } catch { /* first run */ }
-  try { const a = JSON.parse(fs.readFileSync(file('admin.json'), 'utf8')); removedRooms = a.removedRooms || []; if (a.shelf && typeof a.shelf === 'object') shelf = { galaxy: a.shelf.galaxy !== false }; if (a.layout && typeof a.layout === 'object') layout = { on: !!a.layout.on, onAt: Number(a.layout.onAt) || 0 }; if (Array.isArray(a.cats)) cats = a.cats.filter(c => c && c.id && c.name).map(c => ({ id: String(c.id), name: String(c.name), rooms: (c.rooms || []).map(String) })); } catch { /* first run */ }
+  }
+  { const a = read('admin.json') || {}; nights = Array.isArray(a.nights) ? a.nights : []; removedRooms = a.removedRooms || []; if (a.shelf && typeof a.shelf === 'object') shelf = { galaxy: a.shelf.galaxy !== false }; if (a.layout && typeof a.layout === 'object') layout = { on: !!a.layout.on, onAt: Number(a.layout.onAt) || 0 }; if (Array.isArray(a.cats)) cats = a.cats.filter(c => c && c.id && c.name).map(c => ({ id: String(c.id), name: String(c.name), rooms: (c.rooms || []).map(String) })); }
   removedRooms = removedRooms.filter(n => n !== REQ_ROOM); // built in: always there
   { const rq = rooms.get(REQ_ROOM); if (rq && rq.topic === REQ_TOPIC_OLD) rq.topic = REQ_TOPIC; // old held-back requests become open posts in the room
     if (rq && rq.pending && rq.pending.length) { for (const m of rq.pending) { const { pending, ...x } = m; x.req = 'open'; rq.messages.push(x); } rq.messages.sort((a, b) => (a.ts || 0) - (b.ts || 0)); rq.pending = []; } }
   for (const n of DEFAULT_ROOMS) if (!rooms.has(n) && !removedRooms.includes(n)) rooms.set(n, { name: n, topic: n === REQ_ROOM ? REQ_TOPIC : '', private: false, messages: [] });
-  try { for (const [c, v] of Object.entries(JSON.parse(fs.readFileSync(file('invites.json'), 'utf8')))) invites.set(c, v); } catch { /* first run */ }
-  try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('dms.json'), 'utf8')))) dms.set(k, v.map(m => m.id ? m : { ...m, id: rand(8) })); } catch { /* first run */ }
-  try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('dmfiles.json'), 'utf8')))) dmFiles.set(k, v); } catch { /* first run */ }
-  try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('pics.json'), 'utf8')))) pics.set(k, v); } catch { /* first run */ }
-  try { roomPet = JSON.parse(fs.readFileSync(file('roompet.json'), 'utf8')); } catch { /* first run */ }
-  try { for (const g of JSON.parse(fs.readFileSync(file('groups.json'), 'utf8'))) groups.set(g.id, g); } catch { /* first run */ }
-  try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('threads.json'), 'utf8')))) threads.set(k, v); } catch { /* first run */ }
+  for (const [c, v] of Object.entries(read('invites.json') || {})) invites.set(c, v);
+  for (const [k, v] of Object.entries(read('dms.json') || {})) dms.set(k, v.map(m => m.id ? m : { ...m, id: rand(8) }));
+  for (const [k, v] of Object.entries(read('dmfiles.json') || {})) dmFiles.set(k, v);
+  for (const [k, v] of Object.entries(read('pics.json') || {})) pics.set(k, v);
+  roomPet = read('roompet.json');
+  for (const g of read('groups.json') || []) groups.set(g.id, g);
+  for (const [k, v] of Object.entries(read('threads.json') || {})) threads.set(k, v);
 }
 const dirty = { accounts: false, rooms: false, invites: false, dms: false, dmfiles: false, pics: false, admin: false, roompet: false, groups: false, threads: false };
+// what a save that kept failing should contain, worked out again at shutdown
+const LATE = {
+  'accounts.json': () => [...accounts.values()], 'rooms.json': () => [...rooms.values()], 'invites.json': () => Object.fromEntries(invites), 'dms.json': () => Object.fromEntries(dms),
+  'dmfiles.json': () => Object.fromEntries(dmFiles), 'pics.json': () => Object.fromEntries(pics), 'groups.json': () => [...groups.values()], 'threads.json': () => Object.fromEntries(threads),
+  'admin.json': () => ({ removedRooms, layout, cats, shelf, nights }), 'roompet.json': () => roomPet,
+};
+store.hooks.problem = (f, err) => { // the admin hears about it in the chat: nobody reads the server's log
+  for (const x of online()) if (x.key === ADMIN) send(x, 'toast', { text: err ? `⚠️ The server can’t save ${path.basename(f)} (${err.code || err.message}). It keeps trying. Check the server’s disk space.` : `✅ The server can save ${path.basename(f)} again.` });
+};
 let roomPet = null; // the Lobby's own pet (stage 23), in roompet.json
 let saveTimer = null;
-function save(kind) { dirty[kind] = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 1000); }
+// one second after the first change (not the last: a busy chat would keep pushing the save back)
+function save(kind) { dirty[kind] = true; if (!saveTimer) saveTimer = setTimeout(() => flush(), 1000); }
 function flush(sync) {
+  clearTimeout(saveTimer); saveTimer = null;
   const jobs = [];
   if (dirty.accounts) jobs.push(['accounts.json', [...accounts.values()]]);
   if (dirty.rooms) jobs.push(['rooms.json', [...rooms.values()]]);
@@ -255,23 +287,53 @@ function flush(sync) {
   if (dirty.dms) jobs.push(['dms.json', Object.fromEntries(dms)]);
   if (dirty.dmfiles) jobs.push(['dmfiles.json', Object.fromEntries(dmFiles)]);
   if (dirty.pics) jobs.push(['pics.json', Object.fromEntries(pics)]);
-  if (dirty.admin) jobs.push(['admin.json', { removedRooms, layout, cats, shelf }]);
+  if (dirty.admin) jobs.push(['admin.json', { removedRooms, layout, cats, shelf, nights }]);
   if (dirty.roompet && roomPet) jobs.push(['roompet.json', roomPet]);
   if (dirty.groups) jobs.push(['groups.json', [...groups.values()]]);
   if (dirty.threads) jobs.push(['threads.json', Object.fromEntries(threads)]);
   dirty.accounts = dirty.rooms = dirty.invites = dirty.dms = dirty.dmfiles = dirty.pics = dirty.admin = dirty.roompet = dirty.groups = dirty.threads = false;
-  for (const [name, data] of jobs) {
-    const f = file(name), json = JSON.stringify(data);
-    if (sync) { fs.writeFileSync(f + '.tmp', json); fs.renameSync(f + '.tmp', f); }
-    else fs.writeFile(f + '.tmp', json, err => { if (!err) fs.rename(f + '.tmp', f, () => {}); });
-  }
+  for (const [name, data] of jobs) (sync ? store.writeSync : store.write)(file(name), data);
+  if (sync) for (const f of store.failing()) if (LATE[path.basename(f)]) store.writeSync(f, LATE[path.basename(f)]()); // an earlier save that never worked: one last try
 }
 
 // ---------- helpers ----------
 const now = () => Date.now();
 const rand = (n = 24) => crypto.randomBytes(n).toString('hex');
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
-const hashPw = (pw, salt) => crypto.scryptSync(String(pw), salt, 32).toString('hex');
+const scrypt = require('util').promisify(crypto.scrypt);
+const hashPw = async (pw, salt) => (await scrypt(String(pw), salt, 32)).toString('hex'); // off the main thread: 80 ms of chat standing still per sign-on otherwise
+async function pwOk(acc, pw) { const a = Buffer.from(await hashPw(pw, acc.salt), 'hex'), b = Buffer.from(acc.hash, 'hex'); return a.length === b.length && crypto.timingSafeEqual(a, b); }
+const pwLenOk = pw => pw.length >= (TEST_SIGNUP ? 4 : 8) && pw.length <= 64;
+const PW_RULE = `Passwords need ${TEST_SIGNUP ? 4 : 8}–64 characters.`;
+async function setPw(acc, pw) { const salt = rand(16), hash = await hashPw(pw, salt); acc.salt = salt; acc.hash = hash; delete acc.reset; }
+// Saved sign-ons (acc.remember: hashes) end after 90 days without use. acc.rememberAt: hash -> last used. (Two fields, so older server code still reads the list.)
+const REMEMBER_MS = 90 * 86400000;
+function rememberOk(acc, token) {
+  const h = sha(token), at = acc.rememberAt = acc.rememberAt || {};
+  if (!(acc.remember || []).includes(h)) return false;
+  if (at[h] && now() - at[h] > REMEMBER_MS) { forgetToken(acc, h); return false; }
+  if (!at[h] || now() - at[h] > 3600000) { at[h] = now(); save('accounts'); }
+  return true;
+}
+function forgetToken(acc, h) { acc.remember = (acc.remember || []).filter(x => x !== h); if (acc.rememberAt) delete acc.rememberAt[h]; save('accounts'); }
+// Signs an account off everywhere (except session `but`): saved sign-ons, open pages and phone notifications.
+function signOutAll(acc, reason, but = null, keepPush = '') {
+  acc.remember = []; acc.rememberAt = {};
+  acc.push = (acc.push || []).filter(x => keepPush && x.endpoint === keepPush);
+  save('accounts');
+  boot(lower(acc.name), reason, but);
+}
+function boot(k, reason, but = null) {
+  for (const x of [...sessions.values()]) {
+    if (x.key !== k || x === but) continue;
+    if (x.res) { send(x, 'kicked', { reason }); const r0 = x.res; x.kicked = true; x.res = null; r0.end(); }
+    leaveVoice(x, true);
+    leaveRoom(x);
+    sessions.delete(x.token);
+  }
+  refresh();
+}
+const RESET_MS = 24 * 3600000; // an admin's password reset code works for a day
 const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
 const cleanML = (s, max) => String(s ?? '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').slice(0, max);
 const lower = s => String(s || '').toLowerCase();
@@ -406,13 +468,13 @@ function notifyMentions(room, msg) {
   let changed = false;
   for (const k of keys) {
     const a = accounts.get(k);
-    if (!a) continue;
+    if (!a || blocks(a, lower(msg.from))) continue;
     const ss = online().filter(x => x.key === k);
     if (ss.some(x => x.room === room)) continue;
     a.mentions = a.mentions || {};
     a.mentions[room] = Math.min(99, (a.mentions[room] || 0) + 1);
     changed = true;
-    pushTo(k, { title: msg.from, body: `mentioned you in ${room}`, tag: 'at:' + room });
+    if (roomMode(a, room) !== 'none') pushTo(k, { title: msg.from, body: `mentioned you in ${room}`, tag: 'at:' + room });
     for (const x of ss) { send(x, 'mention', { room, from: msg.from, text: msg.text, id: msg.id, ts: msg.ts }); send(x, 'rooms', { list: roomsFor(x) }); }
   }
   if (changed) save('accounts');
@@ -594,7 +656,7 @@ let VAPID = null;
 function vapid() {
   if (VAPID) return VAPID;
   let v = null;
-  try { v = JSON.parse(fs.readFileSync(file('vapid.json'), 'utf8')); } catch { /* first use */ }
+  v = store.read(file('vapid.json')); // a new key would silently cut off every phone, so only on a real first use
   if (!v || !v.jwk) {
     v = { jwk: crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey.export({ format: 'jwk' }) };
     fs.writeFileSync(file('vapid.json'), JSON.stringify(v), { mode: 0o600 });
@@ -643,8 +705,9 @@ function pushSend(acc, sub, data) {
 const looking = x => x.res && (x.lookAt === undefined || now() - x.lookAt < 70000);
 function pushTo(key, data) {
   const a = accounts.get(key);
-  if (!a || !(a.push || []).length || online().some(x => x.key === key && looking(x))) return;
+  if (!a || !(a.push || []).length || online().some(x => x.key === key && looking(x))) return false;
   for (const sub of a.push.slice()) pushSend(a, sub, data);
+  return true;
 }
 
 const online = () => [...sessions.values()].filter(s => s.res);
@@ -666,10 +729,52 @@ const petOfPerson = s => {
 };
 const peopleIn = (room, viewer) => online().filter(s => s.room === room && (visible(s) || s === viewer)).map(s => ({ ...personInfo(s), pet: petOfPerson(s) }));
 const countIn = room => online().filter(s => s.room === room).length;
+// Stage 39: what someone hasn't read. acc.roomSeen: room -> when they were last in it; before that, seenBase (their last visit before this existed)
+const seenAt = (acc, room) => (acc.roomSeen && acc.roomSeen[room]) || acc.seenBase || acc.created || 0;
+function unreadIn(acc, r) {
+  const from = seenAt(acc, r.name), me = lower(acc.name), out = []; // newest first, 99 at most
+  for (let i = r.messages.length - 1; i >= 0 && out.length < 99; i--) {
+    const m = r.messages[i];
+    if (m.ts <= from) break;
+    if (!m.sys && m.from && lower(m.from) !== me && !blocks(acc, lower(m.from))) out.push(m);
+  }
+  return out;
+}
+function sawRoom(acc, room) {
+  const r = rooms.get(room); if (!r || r.private) return;
+  const at = acc.roomSeen = acc.roomSeen || {};
+  at[room] = now();
+  for (const n of Object.keys(at)) if (!rooms.has(n)) delete at[n];
+  save('accounts');
+}
+const MISSED_AFTER = 30 * 60000; // away at least this long: the "What you missed" window
+function missedFor(acc) {
+  if (!acc.lastSeen || now() - acc.lastSeen < MISSED_AFTER) return null;
+  const list = [...rooms.values()].filter(r => !r.private).map(r => ({ r, un: unreadIn(acc, r) })).filter(x => x.un.length)
+    .map(({ r, un }) => ({ name: r.name, n: un.length, last: { from: un[0].from, text: String(un[0].text || (un[0].pic ? '🖼 a picture' : '')).slice(0, 120), ts: un[0].ts } }))
+    .sort((x, y) => y.last.ts - x.last.ts);
+  return list.length ? { since: acc.lastSeen, rooms: list } : null;
+}
+// A room message reaches people who aren't in that room: a count in their room list, and a push for those who asked for it (settings.roomNotify = 'phone')
+const roomPushAt = new Map(); // 'room|key' -> last push, so a busy room buzzes once in 5 minutes
+const roomMode = (acc, room) => (acc.settings && acc.settings.roomNotify && acc.settings.roomNotify[lower(room)]) || 'all';
+function tellRoom(r, msg) {
+  if (r.private) return;
+  const from = lower(msg.from);
+  for (const x of online()) if (x.room !== r.name && !blocks(x.acc, from)) send(x, 'unread', { room: r.name });
+  const named = new Set((msg.mentions || []).map(lower));
+  for (const [k, a] of accounts) {
+    if (k === from || named.has(k) || !(a.push || []).length || roomMode(a, r.name) !== 'phone' || a.banned || blocks(a, from)) continue;
+    const id = r.name + '|' + k;
+    if (now() - (roomPushAt.get(id) || 0) < 5 * 60000) continue;
+    if (pushTo(k, { title: r.name, body: `${msg.from} wrote in ${r.name}`, tag: 'room:' + r.name })) roomPushAt.set(id, now());
+  }
+}
 function roomsFor(viewer) {
   return [...rooms.values()].filter(r => !r.private || viewer.room === r.name).map(r => ({
     name: r.name, topic: r.topic, private: r.private,
     mine: r.owner === viewer.key || undefined, mentions: (viewer.acc.mentions && viewer.acc.mentions[r.name]) || undefined,
+    unread: r.name !== viewer.room && !r.private && unreadIn(viewer.acc, r).length || undefined,
     count: online().filter(s => s.room === r.name && visible(s)).length, cap: ROOM_CAP, voice: voiceIn(r.name).length || undefined,
     pending: r.name === REQ_ROOM && viewer.key === ADMIN ? (r.messages.filter(m => m.req === 'open').length || undefined) : undefined,
   }));
@@ -888,6 +993,7 @@ function leaveRoom(s) {
   const old = s.room;
   if (!old) return;
   s.room = null;
+  sawRoom(s.acc, old);
   if (visible(s) && old !== REQ_ROOM) { // the 'left' notice waits LEAVE_GRACE: a quick reconnect shows neither left nor entered
     const k = old + '|' + s.key, name = s.acc.name;
     clearTimeout(leaveWait.get(k));
@@ -904,6 +1010,7 @@ function enterRoom(s, name) {
   leaveRoom(s);
   s.room = name;
   const r = rooms.get(name);
+  sawRoom(s.acc, name);
   if (s.acc.mentions && s.acc.mentions[name]) { delete s.acc.mentions[name]; save('accounts'); }
   send(s, 'room', { room: name, topic: r.topic, private: r.private, history: r.messages.slice(-MAX_HISTORY), pins: r.pins || [], canPin: !!canPin(s, r), voice: voiceView(name), pending: pendingFor(s, r) });
   const lk = name + '|' + s.key;
@@ -1038,10 +1145,18 @@ function previewImg(req, res, url) {
 }
 
 // ---------- http ----------
-function readBody(req, cb, limit = 4096) {
+function readBody(req, res, cb, limit = 4096) {
   let body = '';
+  req.setEncoding('utf8'); // whole characters: an emoji can arrive split over two pieces
   req.on('data', d => { body += d; if (body.length > limit) req.destroy(); });
-  req.on('end', () => { try { cb(JSON.parse(body)); } catch { cb(null); } });
+  req.on('end', async () => {
+    let v = null; try { v = JSON.parse(body); } catch { /* cb gets null */ }
+    try { await cb(v); }
+    catch (e) { // a bug in one request: logged with its cause, and only that request fails
+      console.error(`request failed (${String(v && v.type || req.url).slice(0, 40).replace(/[^\w./-]/g, '')}): ${e.stack}`);
+      if (!res.headersSent) fail(res, 500, 'Something went wrong on the server. Try again.'); else res.end();
+    }
+  });
 }
 const json = (res, code, data) => { res.writeHead(code, { 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(data)); };
 const fail = (res, code, error) => json(res, code, { error });
@@ -1049,7 +1164,7 @@ const fail = (res, code, error) => json(res, code, { error });
 const INDEX = path.join(__dirname, 'public', 'index.html');
 
 function login(req, res) {
-  readBody(req, body => {
+  readBody(req, res, async body => {
     if (!body) return fail(res, 400, 'Bad request.');
     const name = clean(body.name, 20);
     if (!NAME_RE.test(name)) return fail(res, 400, 'Screen names are 2–20 letters, numbers, spaces, dots or dashes, starting with a letter.');
@@ -1061,7 +1176,7 @@ function login(req, res) {
     if (body.create) {
       if (acc) return fail(res, 409, 'That screen name is already taken. Try another!');
       const pw = String(body.password || '');
-      if (pw.length < (TEST_SIGNUP ? 4 : 8) || pw.length > 64) return fail(res, 400, `Passwords need ${TEST_SIGNUP ? 4 : 8}–64 characters.`);
+      if (!pwLenOk(pw)) return fail(res, 400, PW_RULE);
       // The very first screen name (the host's) needs no code; everyone after needs an invite.
       let invite = null;
       if (accounts.size > 0 && !TEST_SIGNUP) {
@@ -1072,9 +1187,11 @@ function login(req, res) {
         invites.delete(code);
         save('invites');
       }
-      const salt = rand(16);
+      const salt = rand(16), hash = await hashPw(pw, salt);
+      if (accounts.has(key)) return fail(res, 409, 'That screen name is already taken. Try another!'); // someone was faster
+      if (accounts.size > 0 && !invite && !TEST_SIGNUP) return fail(res, 403, 'You need an invite code from a member to get a screen name.');
       acc = {
-        name, salt, hash: hashPw(pw, salt), created: now(), lastSeen: now(),
+        name, salt, hash, created: now(), lastSeen: now(),
         profile: '', icon: { type: 'emoji', emoji: pick(STARTER_ICONS), bg: pick(STARTER_BGS) },
         settings: {}, offline: [], remember: [], warn: 0, warnTs: 0,
         invitedBy: invite ? invite.by : '',
@@ -1083,16 +1200,22 @@ function login(req, res) {
       save('accounts');
     } else {
       if (!acc) return fail(res, 404, 'No member has that screen name. Click "Get a Screen Name" to make it yours.');
+      // every try counts before it is checked, so many at once can't slip past the limit; a good one clears the count
+      const f = loginFails.get(key) || { n: 0, until: 0 };
+      f.n++; if (f.n >= 5) { f.until = now() + 60000; f.n = 0; }
+      loginFails.set(key, f);
       let ok = false;
-      if (body.rememberToken) ok = (acc.remember || []).includes(sha(body.rememberToken));
-      else {
-        const a = Buffer.from(hashPw(body.password || '', acc.salt), 'hex'), b = Buffer.from(acc.hash, 'hex');
-        ok = a.length === b.length && crypto.timingSafeEqual(a, b);
-      }
+      if (body.reset) { // the admin gave out a one-day code: pick a new password with it
+        const pw = String(body.password || '');
+        if (!acc.reset || acc.reset.until < now() || acc.reset.h !== sha(normCode(body.reset))) return fail(res, 401, 'That reset code isn’t right, or it is more than a day old. Ask the admin for a new one.');
+        if (!pwLenOk(pw)) { loginFails.delete(key); return fail(res, 400, PW_RULE); }
+        delete acc.reset; // once only, also when two tries arrive together
+        await setPw(acc, pw);
+        signOutAll(acc, 'Your password was reset. Please sign on with the new one.');
+        ok = true;
+      } else if (body.rememberToken) ok = rememberOk(acc, body.rememberToken);
+      else ok = await pwOk(acc, body.password || '');
       if (!ok) {
-        const f = loginFails.get(key) || { n: 0, until: 0 };
-        f.n++; if (f.n >= 5) { f.until = now() + 60000; f.n = 0; }
-        loginFails.set(key, f);
         return fail(res, 401, body.rememberToken ? 'Your saved sign-on expired. Please type your password.' : 'Incorrect password.');
       }
       loginFails.delete(key);
@@ -1108,6 +1231,7 @@ function login(req, res) {
     if (body.remember) {
       remember = rand();
       acc.remember = [...(acc.remember || []).slice(-9), sha(remember)];
+      acc.rememberAt = Object.fromEntries(acc.remember.map(h => [h, (acc.rememberAt || {})[h] || now()]));
       save('accounts');
     } else if (body.rememberToken) remember = body.rememberToken;
     json(res, 200, { session: token, name: acc.name, remember, created: !!body.create });
@@ -1136,6 +1260,8 @@ function events(req, res, url) {
   s.res = res;
   if (!s.signOnAt) s.signOnAt = now();
   const acc = s.acc;
+  if (!acc.seenBase) acc.seenBase = acc.lastSeen || now();
+  const missed = missedFor(acc); // before entering a room marks it as read
   galaxyRefund(acc); // Stage 35: before the What's new list, so the note can say how much
   petLife.up(petLife.tick(eco(acc).pet), now(), 6 * 60000); // its person is here
   send(s, 'hello', {
@@ -1150,6 +1276,7 @@ function events(req, res, url) {
     layout: layout.on,
     galaxyOff: shelf.galaxy,
     cats: catsView(),
+    missed, nights: nightsFor(s.key),
   });
   if ((acc.offline || []).length) { acc.offline = []; save('accounts'); }
   const target = s.room && rooms.has(s.room) && countIn(s.room) < ROOM_CAP && !kickedFrom(s, rooms.get(s.room)) ? s.room : pickLobby(s);
@@ -1173,7 +1300,7 @@ function events(req, res, url) {
 }
 
 function api(req, res) {
-  readBody(req, body => {
+  readBody(req, res, async body => {
     const s = body && sessions.get(body.s);
     if (!s || (!s.res && body.type !== 'signoff')) return fail(res, 401, 'You are signed off.');
     const acc = s.acc;
@@ -1244,6 +1371,7 @@ function api(req, res) {
           msg.req = 'open';
         }
         pushMsg(room, msg);
+        tellRoom(r, msg);
         petLife.chatted(petLife.tick(eco(acc).pet)); // talking together counts for how it grows up
         if (isReq) for (const x of online()) if (x.key === ADMIN) {
           if (x.room !== REQ_ROOM) send(x, 'toast', { text: `📝 New request from ${acc.name} in ${REQ_ROOM}.` });
@@ -1475,6 +1603,36 @@ function api(req, res) {
         acc.push = [...(acc.push || []).filter(x => x.endpoint !== one.endpoint), one].slice(-5);
         save('accounts');
         return ok();
+      }
+      case 'night': { // Stage 39: "I'm in" for an event night, or not any more
+        const n = nights.find(x => x.id === body.id);
+        if (!n) return fail(res, 404, 'That event is over or was cancelled.');
+        n.going = n.going.filter(k => k !== s.key);
+        if (body.go) n.going.push(s.key);
+        save('admin'); tellNights();
+        return ok();
+      }
+      case 'password': { // Stage 39: change your own password; every other device has to sign on again
+        const lock = loginFails.get(s.key);
+        if (lock && lock.until > now()) return fail(res, 429, 'Too many tries. Wait a minute and try again.');
+        const pw = String(body.pw || '');
+        if (!pwLenOk(pw)) return fail(res, 400, PW_RULE);
+        const f = lock || { n: 0, until: 0 }; f.n++; if (f.n >= 5) { f.until = now() + 60000; f.n = 0; } loginFails.set(s.key, f);
+        if (!await pwOk(acc, body.old || '')) return fail(res, 403, 'That isn’t your current password.');
+        loginFails.delete(s.key);
+        await setPw(acc, pw);
+        signOutAll(acc, 'Your password was changed. Please sign on again.', s, String(body.push || ''));
+        const remember = rand(); // this device stays signed on
+        acc.remember = [sha(remember)]; acc.rememberAt = { [sha(remember)]: now() };
+        save('accounts');
+        return json(res, 200, { remember });
+      }
+      case 'signoutall': { // Stage 39: sign out everywhere else
+        signOutAll(acc, 'You signed out everywhere from another device.', s, String(body.push || ''));
+        const remember = rand();
+        acc.remember = [sha(remember)]; acc.rememberAt = { [sha(remember)]: now() };
+        save('accounts');
+        return json(res, 200, { remember });
       }
       case 'settings': {
         const st = body.settings;
@@ -1962,16 +2120,6 @@ function api(req, res) {
         if (s.key !== ADMIN) return fail(res, 403, 'Only the admin can do that.');
         const act = String(body.action || '');
         if (act === 'whatsnew') return json(res, 200, { news: (layout.on ? [...WHATS_NEW, { ...WHATS_NEW.layout, at: layout.onAt }] : [...WHATS_NEW]).map(e => fillNews(e, acc)) }); // every feature notice, newest first (the admin's Show all button)
-        const boot = (k, reason) => {
-          for (const x of [...sessions.values()]) {
-            if (x.key !== k) continue;
-            if (x.res) { send(x, 'kicked', { reason }); const r0 = x.res; x.kicked = true; x.res = null; r0.end(); }
-            leaveVoice(x, true);
-            leaveRoom(x);
-            sessions.delete(x.token);
-          }
-          refresh();
-        };
         if (act === 'kick' || act === 'ban' || act === 'unban') {
           const tk = lower(clean(body.name, 20)), tacc = accounts.get(tk);
           if (!tacc) return fail(res, 404, `There's no member named ${clean(body.name, 20)}.`);
@@ -1980,10 +2128,37 @@ function api(req, res) {
           if (act === 'unban') { delete tacc.banned; save('accounts'); return json(res, 200, { done: `${tacc.name} is unbanned.` }); }
           const reason = clean(body.reason, 120);
           tacc.banned = { ts: now(), reason };
-          tacc.remember = [];
+          tacc.remember = []; tacc.rememberAt = {}; tacc.push = []; delete tacc.reset;
           save('accounts');
           boot(tk, `You were banned by the admin${reason ? ': ' + reason : '.'}`);
           return json(res, 200, { done: `${tacc.name} is banned.` });
+        }
+        if (act === 'nightadd') { // Stage 39: plan an event night
+          const title = clean(body.title, 60), room = rooms.get(String(body.room || '')), at = Number(body.at);
+          if (!title) return fail(res, 400, 'Give the event a name.');
+          if (!room || room.private) return fail(res, 400, 'Pick a room for it.');
+          if (!Number.isFinite(at) || at < now() + 60000 || at > now() + 60 * 86400000) return fail(res, 400, 'Pick a time between now and 60 days from now.');
+          if (nights.length >= NIGHT_MAX) return fail(res, 400, `There can be at most ${NIGHT_MAX} events planned.`);
+          nights.push({ id: rand(6), title, room: room.name, at: Math.round(at), by: s.key, going: [s.key], told: 0 });
+          nights.sort((x, y) => x.at - y.at);
+          save('admin'); tellNights();
+          return json(res, 200, { done: `"${title}" is planned. Everyone sees it above the chat.` });
+        }
+        if (act === 'nightdel') {
+          const n = nights.find(x => x.id === body.id);
+          if (!n) return fail(res, 404, 'That event is already gone.');
+          nights = nights.filter(x => x !== n);
+          save('admin'); tellNights();
+          return json(res, 200, { done: `"${n.title}" was cancelled.` });
+        }
+        if (act === 'resetcode') { // Stage 39: someone forgot their password. Their old one keeps working until the code is used
+          const tk = lower(clean(body.name, 20)), tacc = accounts.get(tk);
+          if (!tacc) return fail(res, 404, `There's no member named ${clean(body.name, 20)}.`);
+          if (tk === ADMIN) return fail(res, 400, 'Change your own password in Preferences > Account.');
+          const code = newCode();
+          tacc.reset = { h: sha(code), until: now() + RESET_MS };
+          save('accounts');
+          return json(res, 200, { code: showCode(code), hours: RESET_MS / 3600000, name: tacc.name });
         }
         if (act === 'mod' || act === 'unmod') { // Stage 7: the admin picks mods
           const tk = lower(clean(body.name, 20)), tacc = accounts.get(tk);
@@ -2044,6 +2219,7 @@ function api(req, res) {
             layout: layout.on,
             galaxyOff: shelf.galaxy,
             cats: catsView(),
+            nights: nightsFor(s.key),
             mods: [...accounts.values()].filter(a => a.role === 'mod').map(a => a.name),
             banned: [...accounts.values()].filter(a => a.banned).map(a => ({ name: a.name, reason: a.banned.reason || '', ts: a.banned.ts })),
             members: [...accounts.values()].map(a => a.name).sort((x, y) => x.localeCompare(y)),
@@ -2092,8 +2268,7 @@ function api(req, res) {
       }
       case 'signoff': {
         if (body.forget && body.rememberToken) {
-          acc.remember = (acc.remember || []).filter(h => h !== sha(body.rememberToken));
-          save('accounts');
+          forgetToken(acc, sha(body.rememberToken));
         }
         leaveVoice(s);
         sessions.delete(s.token);
@@ -2125,6 +2300,22 @@ function appManifest(res) {
   });
   res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
   res.end(body);
+}
+
+// Stage 39: the newest desktop app, for the app's own update check. Files in <data>/../downloads (put there by `node tools/sync.js app`):
+// latest.json { version, size, sha256 } and AeroChat-Setup.exe. Outside <data>, so backups don't copy it.
+const DOWNLOADS = () => process.env.AEROCHAT_DOWNLOADS || path.join(DATA_DIR, '..', 'downloads');
+function appDownload(res, name) {
+  const type = { 'latest.json': 'application/json', 'AeroChat-Setup.exe': 'application/octet-stream' }[name], f = type && path.join(DOWNLOADS(), name);
+  const no = () => { res.writeHead(404); res.end('not found'); };
+  if (!f) return no();
+  fs.stat(f, (err, st) => {
+    if (err || !st.isFile()) return no();
+    const head = { 'Content-Type': type, 'Content-Length': st.size, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' };
+    if (name.endsWith('.exe')) head['Content-Disposition'] = `attachment; filename="${name}"`;
+    res.writeHead(200, head);
+    fs.createReadStream(f).on('error', () => res.destroy()).pipe(res);
+  });
 }
 
 function icon(req, res, name) {
@@ -2180,16 +2371,17 @@ function handler(req, res) {
   // ChrisChat: the phone app (Add to Home Screen on iPhone, Install on Android). Name from AEROCHAT_APP_NAME, default AeroChat.
   if (req.method === 'GET' && url.pathname === '/manifest.webmanifest') return appManifest(res);
   if (req.method === 'GET' && url.pathname === '/sw.js') return serveFile(req, res, path.join(__dirname, 'public', 'sw.js'), 'text/javascript; charset=utf-8', 'no-cache');
-  if (req.method === 'GET' && url.pathname === '/civ-ui.js') return serveFile(req, res, path.join(__dirname, 'public', 'civ-ui.js'), 'text/javascript; charset=utf-8', 'no-cache');
-  // static design files: a fixed list plus art/<name>.<svg|webp|png>, nothing else
-  const STATIC = { '/aero.css': 'text/css; charset=utf-8', '/chat.css': 'text/css; charset=utf-8', '/art.js': 'text/javascript; charset=utf-8', '/design.html': 'text/html; charset=utf-8', '/scene.css': 'text/css; charset=utf-8', '/scene.js': 'text/javascript; charset=utf-8', '/menu.js': 'text/javascript; charset=utf-8', '/handmade.css': 'text/css; charset=utf-8', '/handmade.js': 'text/javascript; charset=utf-8', '/pixel.css': 'text/css; charset=utf-8', '/pixel.js': 'text/javascript; charset=utf-8', '/dc.css': 'text/css; charset=utf-8', '/phone.css': 'text/css; charset=utf-8', '/phone.js': 'text/javascript; charset=utf-8', '/push.js': 'text/javascript; charset=utf-8', '/dc.js': 'text/javascript; charset=utf-8', '/avatar.js': 'text/javascript; charset=utf-8', '/pres.js': 'text/javascript; charset=utf-8', '/pxpet.js': 'text/javascript; charset=utf-8', '/voice.js': 'text/javascript; charset=utf-8' };
+  // the page's own files: public/<name>.js or .css (and design.html), plus art/<name>.<svg|webp|png>; names can't hold a / or a dot-dot
+  const pageM = /^\/(?:[a-z0-9-]{1,40}\.(js|css)|design\.(html))$/.exec(url.pathname);
+  const pageType = pageM && { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8' }[pageM[1] || pageM[2]];
   // also img/aNN.jpg: the Stage 4 backdrop and planet photos
   const artM = /^\/art\/([a-z0-9-]{1,60})\.(svg|webp|png)$/.exec(url.pathname) || /^\/img\/(a[0-9]{1,3}|insta|wall-[a-z]{1,20})\.(jpg)$/.exec(url.pathname);
-  if (req.method === 'GET' && (STATIC[url.pathname] || artM)) {
+  if (req.method === 'GET' && (pageType || artM)) {
     const file = path.join(__dirname, 'public', url.pathname.slice(1));
-    const type = STATIC[url.pathname] || { svg: 'image/svg+xml', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg' }[artM[2]];
+    const type = pageType || { svg: 'image/svg+xml', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg' }[artM[2]];
     return serveFile(req, res, file, type, artM ? 'public, max-age=86400' : 'no-cache');
   }
+  if (req.method === 'GET' && url.pathname.startsWith('/app/')) return appDownload(res, url.pathname.slice(5));
   if (req.method === 'GET' && url.pathname === '/events') return events(req, res, url);
   if (req.method === 'GET' && url.pathname.startsWith('/icon/')) return icon(req, res, url.pathname.slice(6));
   if (req.method === 'POST' && url.pathname === '/login') return login(req, res);
@@ -2222,7 +2414,7 @@ function start({ dataDir, log = console.log } = {}) {
   load();
   findPublicHost();
   civ.init({
-    dataDir: DATA_DIR,
+    dataDir: DATA_DIR, store,
     notify: (key, event, data) => { const s = sessionOf(key); if (s) send(s, event, data); },
     // game news goes only to its own room (Joey: it was spam in the normal rooms), tagged with the player it's about
     broadcast: (text, who) => pushMsg(GALAXY_ROOM, { sys: 'galaxy', who: who || 'Galaxy', text, ts: now() }),
@@ -2260,6 +2452,7 @@ function start({ dataDir, log = console.log } = {}) {
     },
   });
   setInterval(petMinute, 60000).unref();
+  setInterval(nightTick, 60000).unref();
   // Forget sessions that have been disconnected for an hour.
   setInterval(() => { for (const [t, s] of sessions) if (!s.res && now() - s.made > 3600000) sessions.delete(t); }, 600000).unref();
   const hosts = ['127.0.0.1', ...tailscaleIPs()];
@@ -2277,7 +2470,7 @@ function start({ dataDir, log = console.log } = {}) {
   }));
 }
 
-module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles, _pics: pics, _groups: groups, _test: { privateIp, pushEncrypt }, _petMinute: petMinute, _rooms: rooms, _roomPet: () => roomPetGet() }; // _accounts, _sessions: for tests
+module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles, _pics: pics, _groups: groups, _test: { privateIp, pushEncrypt }, _petMinute: petMinute, _nights: () => nights, _nightTick: nightTick, _rooms: rooms, _roomPet: () => roomPetGet() }; // _accounts, _sessions: for tests
 
 if (require.main === module) {
   start().then(r => {

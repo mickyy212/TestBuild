@@ -3,7 +3,7 @@ process.env.PORT = '8840';
 const path = require('path'), fs = require('fs'), http = require('http'), zlib = require('zlib');
 const DATA = path.join(__dirname, 'testdata-static');
 fs.rmSync(DATA, { recursive: true, force: true });
-const chat = require('C:/Users/Fekre/aero-chat/server.js');
+const chat = require('../server.js');
 const results = [];
 const check = (n, c, x = '') => results.push(`${c ? 'PASS' : 'FAIL'} ${n}${x ? ' — ' + x : ''}`);
 const get = (p, headers = {}) => new Promise(resolve => http.get({ host: '127.0.0.1', port: 8840, path: p, headers }, res => {

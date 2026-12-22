@@ -1,7 +1,7 @@
 {
   "name": "aerochat",
   "productName": "AeroChat",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "AeroChat desktop app",
   "main": "main.js",
   "author": "AeroChat",
@@ -19,6 +19,7 @@
     },
     "files": [
       "main.js",
+      "links.js",
       "preload.js",
       "offline.html",
       "assets/**"
@@ -47,6 +48,14 @@
       {
         "from": "../pet.js",
         "to": "server/pet.js"
+      },
+      {
+        "from": "../store.js",
+        "to": "server/store.js"
+      },
+      {
+        "from": "../whatsnew.js",
+        "to": "server/whatsnew.js"
       },
       {
         "from": "../public",

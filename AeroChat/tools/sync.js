@@ -1,108 +1,116 @@
-// Shows (and copies) what differs between the working copy, the git repo folder and the live server.
-//   node tools/sync.js            -> list differences only
-//   node tools/sync.js repo       -> copy changed files into the repo folder (then commit there)
-//   node tools/sync.js hot        -> copy changed page files (public/*) to the live server: live now, no restart
-//   node tools/sync.js server     -> copy changed page + server files (server.js, civ.js, pet.js, whatsnew.js), back up the data, restart (a few seconds)
-//   node tools/sync.js rollback   -> put back the code from before the last hot/server push and restart
-// The live chat runs on a server (since 2026-12-17); how to reach it is in a private file (see CFG_FILE).
-// The working copy (this folder) is the source of truth.
-const fs = require('fs'), path = require('path'), crypto = require('crypto'), { spawnSync } = require('child_process');
-const SRC = path.join(__dirname, '..');
-const REPO = 'C:/Users/Fekre/ClaudeFiles/OutThereSharedWrecks/AeroChat';
-// Server details are private: they live in .aerochat-server.json in your user folder, never in this repo.
+// Sends a COMMIT to the live server. The files come out of git, never from loose files in a folder, so what is live always has a commit.
+//   node tools/sync.js            -> only shows what the live server runs and what would change
+//   node tools/sync.js server     -> backs up the server's data, sends this commit, restarts the chat (a few seconds). Ask Joey first.
+//   node tools/sync.js hot        -> the same without a restart; refused when a server file changed
+//   node tools/sync.js rollback   -> puts back the code from before the last send and restarts
+//   node tools/sync.js app        -> puts desktop/dist/AeroChat-Setup.exe up as the newest desktop app (apps then tell people about it)
+// It stops when: something in AeroChat/ isn't committed, or the live commit isn't in this branch (somebody else's work would be undone).
+// --force skips the second check. Run it from any checkout or worktree.
+// How to reach the live server is private: .aerochat-server.json in your user folder, never in this repo.
 // Fields: host (user@address), key (file name in .ssh), root (server folder), service, wrecks.
-const CFG_FILE = path.join(require('os').homedir(), '.aerochat-server.json');
+const fs = require('fs'), path = require('path'), crypto = require('crypto'), os = require('os'), { spawnSync } = require('child_process');
+const SRC = path.join(__dirname, '..');
+const CFG_FILE = path.join(os.homedir(), '.aerochat-server.json');
 let CFG = null;
-try { CFG = JSON.parse(fs.readFileSync(CFG_FILE, 'utf8').replace(/^\uFEFF/, '')); } catch {}
-if (CFG && !(CFG.host && CFG.key && CFG.root && CFG.service)) CFG = null;
-if (!CFG && process.argv[2] !== 'repo') { console.error(`Missing or incomplete ${CFG_FILE}: nothing was sent.`); process.exit(1); }
-CFG = CFG || {};
-const KEY = path.join(require('os').homedir(), '.ssh', CFG.key || '');
-const HOST = CFG.host;
-const ROOT = CFG.root, SERVICE = CFG.service;
-const APP = ROOT + '/app';
-const SERVER_FILES = ['server.js', 'civ.js', 'pet.js', 'whatsnew.js']; // changing these needs a restart (server.js loads whatsnew.js)
-const SKIP = /^(node_modules|dist|data-backup|uidata-|testdata-|\.runlogs|.*\.png$|.*\.json$|.*\.exe$)/;
+try { CFG = JSON.parse(fs.readFileSync(CFG_FILE, 'utf8').replace(/^\uFEFF/, '')); } catch { /* told below */ }
+if (!CFG || !(CFG.host && CFG.key && CFG.root && CFG.service)) { console.error(`Missing or incomplete ${CFG_FILE}: nothing was sent.`); process.exit(1); }
+const KEY = path.join(os.homedir(), '.ssh', CFG.key), HOST = CFG.host, SERVICE = CFG.service;
+const BASE = CFG.root, APP = BASE + '/app';
+const SERVER_FILES = ['server.js', 'civ.js', 'pet.js', 'whatsnew.js', 'store.js']; // changing these needs a restart
+const isLive = f => SERVER_FILES.includes(f) || /^public\/.+\.(js|css|html|png|jpg|svg|webp)$/.test(f);
+const mode = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : '', FORCE = process.argv.includes('--force');
+const stop = m => { console.log('STOPPED: ' + m + '\nNothing was sent.'); process.exit(1); };
+const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 
+function git(...a) {
+  const r = spawnSync('git', ['-C', SRC, ...a], { maxBuffer: 1 << 28 });
+  if (r.status !== 0) throw new Error(`git ${a[0]}: ${String(r.stderr || r.error).trim()}`);
+  return r.stdout;
+}
 function ssh(cmd, input) {
-  const r = spawnSync('ssh', ['-i', KEY, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', HOST, cmd], { input, maxBuffer: 1 << 28 });
+  const r = spawnSync(process.env.AEROCHAT_SSH || 'ssh', ['-i', KEY, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', HOST, cmd], { input, maxBuffer: 1 << 28 });
   if (r.status !== 0) throw new Error(`server command failed (${cmd.slice(0, 60)}): ${String(r.stderr || r.error).trim()}`);
   return String(r.stdout);
 }
-function remoteHashes() {
-  const m = new Map();
-  for (const line of ssh(`cd ${APP} && find . -type f -exec sha256sum {} +`).split('\n')) {
-    const [h, f] = line.trim().split(/\s+/); if (f) m.set(f.replace(/^\.\//, ''), h);
-  }
-  return m;
-}
-const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
-// Sends files to the server, keeping the code that was there as app.prev (for rollback).
-function push(list) {
-  const t = spawnSync('tar', ['-czf', '-', '-C', SRC, ...list], { maxBuffer: 1 << 28 });
-  if (t.status !== 0) throw new Error('tar failed: ' + t.stderr);
-  ssh(`rm -rf ${APP}.prev && cp -a ${APP} ${APP}.prev && tar -xzf - -C ${APP} && chown -R ${SERVICE}:${SERVICE} ${APP}`, t.stdout);
-}
 function restart() {
-  console.log(ssh(`systemctl restart ${SERVICE} && sleep 3 && systemctl is-active ${SERVICE} && curl -s -o /dev/null -w "page %{http_code}\\n" http://127.0.0.1:8790/`).trim());
+  const out = ssh(`systemctl restart ${SERVICE} && sleep 3; systemctl is-active ${SERVICE}; curl -s -o /dev/null -w "page %{http_code}\\n" http://127.0.0.1:8790/; true`).trim();
+  console.log(out);
+  if (!/^active/m.test(out) || !/page 200/.test(out)) { console.log('THE CHAT IS NOT RUNNING RIGHT. Undo with: node tools/sync.js rollback   (log: journalctl -n 50, for the chat\'s service)'); process.exit(1); }
 }
 
-function walk(dir, rel = '') {
-  const out = [];
-  for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
-    const r = rel ? rel + '/' + e.name : e.name;
-    if (SKIP.test(e.name) || e.name.startsWith('.')) continue;
-    if (e.isDirectory()) { if (['public', 'tests', 'tools', 'desktop'].includes(r.split('/')[0]) && !/desktop\/(node_modules|dist)/.test(r)) out.push(...walk(dir, r)); }
-    else out.push(r);
-  }
-  return out;
-}
-const same = (a, b) => fs.existsSync(b) && fs.readFileSync(a).equals(fs.readFileSync(b));
-const files = walk(SRC).filter(f => /\.(js|html|css|md|nsh|ps1)$/.test(f) || f === 'desktop/package.json');
-const mode = process.argv[2];
-
-const repoDiff = files.filter(f => fs.existsSync(path.join(SRC, f)) && !same(path.join(SRC, f), path.join(REPO, f)));
-console.log(`repo folder: ${repoDiff.length ? repoDiff.length + ' changed: ' + repoDiff.join(', ') : 'in sync'}`);
-
-if (mode === 'repo') {
-  for (const f of repoDiff) { fs.mkdirSync(path.dirname(path.join(REPO, f)), { recursive: true }); fs.copyFileSync(path.join(SRC, f), path.join(REPO, f)); }
-  console.log(`copied ${repoDiff.length} file(s) into the repo folder`);
-}
-
+if (!['', 'server', 'hot', 'rollback', 'app'].includes(mode)) stop(`there is no "${mode}". See the top of tools/sync.js.`);
 if (mode === 'rollback') {
   ssh(`test -d ${APP}.prev && rm -rf ${APP}.bad && mv ${APP} ${APP}.bad && mv ${APP}.prev ${APP}`);
   console.log('put back the previous code (the pushed code is in app.bad)');
   restart();
-} else if (mode !== 'repo') {
-  const remote = remoteHashes();
-  // page art (png) counts for the server too: new pictures in public/art must reach it
-  const liveFiles = [...files.filter(f => f.startsWith('public/') || SERVER_FILES.includes(f)),
-    ...walkAll(path.join(SRC, 'public')).filter(f => f.endsWith('.png'))];
-  const liveDiff = [...new Set(liveFiles)].filter(f => remote.get(f) !== sha(path.join(SRC, f)));
-  const serverDiff = liveDiff.filter(f => SERVER_FILES.includes(f));
-  const page = liveDiff.filter(f => f.startsWith('public/'));
-  console.log(`live server: ${liveDiff.length ? liveDiff.length + ' changed: ' + liveDiff.join(', ') : 'in sync'}`);
-  if (serverDiff.length && mode !== 'server') console.log(`  ⚠ server files differ (${serverDiff.join(', ')}): use \`node tools/sync.js server\` (restarts the chat for a few seconds; ask Joey first).`);
-  if (mode === 'hot') {
-    if (page.length) push(page);
-    console.log(`hot-copied ${page.length} page file(s) to the server (live now, no restart)`);
-  }
-  if (mode === 'server') {
-    if (!liveDiff.length) { console.log('nothing to send'); process.exit(0); }
-    const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16);
-    ssh(`mkdir -p ${ROOT}/backups && cp -a ${ROOT}/data ${ROOT}/backups/${stamp} && ls -1d ${ROOT}/backups/* | head -n -20 | xargs -r rm -rf`);
-    console.log(`backed up the server's data to ${ROOT}/backups/${stamp}`);
-    push(liveDiff);
-    console.log(`sent ${liveDiff.length} file(s); restarting`);
-    restart();
-  }
+  process.exit(0);
+}
+if (mode === 'app') {
+  const exe = path.join(SRC, 'desktop', 'dist', 'AeroChat-Setup.exe');
+  if (!fs.existsSync(exe)) stop('there is no desktop/dist/AeroChat-Setup.exe. Build it first (README, "Building the desktop app").');
+  const b = fs.readFileSync(exe), version = JSON.parse(fs.readFileSync(path.join(SRC, 'desktop', 'package.json'))).version, D = BASE + '/downloads';
+  ssh(`mkdir -p ${D} && cat > ${D}/AeroChat-Setup.exe.new`, b);
+  if (!ssh(`sha256sum ${D}/AeroChat-Setup.exe.new`).startsWith(sha(b))) stop('the installer arrived damaged. Try again.');
+  ssh(`cat > ${D}/latest.json.new && mv ${D}/AeroChat-Setup.exe.new ${D}/AeroChat-Setup.exe && mv ${D}/latest.json.new ${D}/latest.json && chmod -R a+rX ${D}`, JSON.stringify({ version, size: b.length, sha256: sha(b) }));
+  console.log(`AeroChat ${version} is up (${(b.length / 1048576).toFixed(0)} MB). Apps check every 6 hours.`);
+  process.exit(0);
 }
 
-function walkAll(dir, rel = '') {
-  const out = [];
-  for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
-    const r = rel ? rel + '/' + e.name : e.name;
-    if (e.isDirectory()) out.push(...walkAll(dir, r)); else out.push('public/' + r);
-  }
-  return out;
+// what this commit holds
+const dirty = String(git('status', '--porcelain', '--', '.')).trim();
+if (dirty) { if (mode) stop('these changes are not committed:\n' + dirty); console.log('Not committed yet (would not be sent):\n' + dirty + '\n'); }
+const head = String(git('rev-parse', 'HEAD')).trim(), prefix = String(git('rev-parse', '--show-prefix')).trim();
+const tree = new Map(), want = []; // live file -> its bytes in the commit
+for (const line of String(git('ls-tree', '-r', '-z', '--full-tree', 'HEAD', '--', ...(prefix ? [prefix] : []))).split('\0').filter(Boolean)) {
+  const f = line.slice(line.indexOf('\t') + 1).slice(prefix.length);
+  if (isLive(f)) want.push([f, line.split(/\s+/)[2]]);
 }
+{ // all files from one git process (one per file took half a minute)
+  const r = spawnSync('git', ['-C', SRC, 'cat-file', '--batch'], { input: want.map(x => x[1]).join('\n') + '\n', maxBuffer: 1 << 29 });
+  if (r.status !== 0) stop('git cat-file: ' + (r.stderr || r.error));
+  let at = 0;
+  for (const [f, id] of want) {
+    const nl = r.stdout.indexOf(10, at), [got, kind, size] = r.stdout.subarray(at, nl).toString().split(' ');
+    if (got !== id || kind !== 'blob') stop(`could not read ${f} from git`);
+    tree.set(f, r.stdout.subarray(nl + 1, nl + 1 + +size)); at = nl + 1 + +size + 1;
+  }
+}
+const missing = SERVER_FILES.filter(f => !tree.has(f)); if (missing.length) stop('the commit has no ' + missing.join(', '));
+
+// what the server runs
+const remote = new Map();
+// every file's hash, then for text files the hash without \r (files sent the old way have Windows line endings)
+const listing = ssh(`cd ${APP} && find . -type f -exec sha256sum {} + && echo == && for f in *.js public/*.js public/*.css public/*.html; do [ -f "$f" ] && echo "$(tr -d '\\r' < "$f" | sha256sum | cut -c1-64)  ./$f"; done; true`).split('\n==\n');
+listing.forEach((part, i) => { for (const line of part.split('\n')) { const m = /^(\w{64}) [ *]\.\/(.+)$/.exec(line); if (m) { const r = remote.get(m[2]) || [m[1], m[1]]; r[i] = m[1]; remote.set(m[2], r); } } });
+const live = ssh(`cat ${APP}/COMMIT 2>/dev/null; true`).trim();
+const text = f => /\.(js|css|html|svg)$/.test(f);
+const diff = [...tree].filter(([f, b]) => { const r = remote.get(f); return !r || (text(f) ? r[1] !== sha(Buffer.from(b.toString('latin1').replace(/\r/g, ''), 'latin1')) : r[0] !== sha(b)); }).map(([f]) => f); // line endings don't count
+const needsRestart = diff.filter(f => SERVER_FILES.includes(f));
+console.log(`this commit: ${head.slice(0, 7)} ${String(git('log', '-1', '--format=%s')).trim()}`);
+console.log(`live server: ${live ? live.slice(0, 7) : 'no commit recorded (sent the old way)'}`);
+console.log(diff.length ? `${diff.length} file(s) to send: ${diff.join(', ')}` : 'in sync');
+if (live && spawnSync('git', ['-C', SRC, 'merge-base', '--is-ancestor', live, 'HEAD']).status !== 0) {
+  const m = `the live commit ${live.slice(0, 7)} is not part of this branch: sending would undo it. Merge it first.`;
+  if (mode && !FORCE) stop(m); console.log('⚠ ' + m);
+}
+if (!mode) process.exit(0);
+if (!diff.length) { console.log('nothing to send'); process.exit(0); }
+if (mode === 'hot' && needsRestart.length) stop(`${needsRestart.join(', ')} changed too, and need a restart: use "server" (ask Joey first).`);
+
+// send: the commit's bytes, in one go, next to a copy of what was there
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aero-send-'));
+try {
+  for (const f of diff) { const p = path.join(tmp, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, tree.get(f)); }
+  fs.writeFileSync(path.join(tmp, 'COMMIT'), head + '\n');
+  const t = spawnSync('tar', ['-czf', '-', '-C', tmp, '.'], { maxBuffer: 1 << 28 });
+  if (t.status !== 0) stop('tar failed: ' + t.stderr);
+  if (mode === 'server') {
+    const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16), B = `${BASE}/backups/${stamp}`;
+    // the data files are copied; pictures and DM files never change, so the backup links to them (no extra space)
+    ssh(`set -e; mkdir -p ${B}; cd ${BASE}/data; find . -maxdepth 1 -type f -exec cp -a -t ${B} {} +; for d in */; do [ -d "$d" ] && cp -al "$d" ${B}/; done; ls -1d ${BASE}/backups/* | head -n -20 | xargs -r rm -rf`);
+    console.log(`backed up the server's data to ${B}`);
+  }
+  ssh(`set -e; rm -rf ${APP}.prev; cp -a ${APP} ${APP}.prev; tar -xzf - -C ${APP}; chown -R ${SERVICE}:${SERVICE} ${APP}`, t.stdout);
+  console.log(`sent ${diff.length} file(s) of ${head.slice(0, 7)}`);
+} finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+if (mode === 'server') restart();

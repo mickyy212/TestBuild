@@ -3,7 +3,7 @@
 const path = require('path'), fs = require('fs');
 const DATA = path.join(__dirname, 'testdata-civg2'), WORLD = path.join(DATA, 'world.json'), H = 3600000;
 fs.rmSync(DATA, { recursive: true, force: true }); fs.mkdirSync(DATA, { recursive: true });
-const civ = require('C:/Users/Fekre/aero-chat/civ.js'), CFG = civ._cfg, results = [];
+const civ = require('../civ.js'), CFG = civ._cfg, results = [];
 const check = (n, c, x = '') => results.push(`${c ? 'PASS' : 'FAIL'} ${n}${!c && x !== '' ? ' — ' + JSON.stringify(x) : ''}`);
 const src = JSON.parse(JSON.stringify(require('./fixtures/world-pre-light.js'))), d = Date.now() - src.savedAt;
 (function shift(o) { for (const k in o) { const v = o[k]; if (typeof v === 'number' && v > 1e12) o[k] = v + d; else if (v && typeof v === 'object') shift(v); } })(src.world);

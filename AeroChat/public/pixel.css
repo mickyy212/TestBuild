@@ -218,3 +218,5 @@ html.px .poll-opt.mine { border-color: #1d4f8f; }
 html.px .poll-opt i { background: #9edcf9; }
 html.px .pins-pop { border: 2px solid #1b2033; box-shadow: 2px 2px 0 #1b2033; }
 html.px .link-card.yt .lc-img::after { border-radius: 0; }
+/* Stage 39: unread rooms: a filled badge next to the plain head count */
+html.px .list .count.unread-n, html.hm .list .count.unread-n, html.hm body.ph .list .count.unread-n { background: #1b8fd6 !important; border: 2px solid #0f5f96 !important; border-radius: 0 !important; color: #fff !important; font-weight: 700 !important; }

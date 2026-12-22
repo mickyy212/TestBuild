@@ -47,6 +47,13 @@ html.phone .win.float.dm form { padding-bottom: 4px; }
 html.phone .win.float.dm form .fbtn { min-width: 36px; min-height: 36px; font-size: 18px; }
 html.phone .win.float.dm form input[type="text"] { min-height: 38px; }
 
+/* voice: a panel above the tabs instead of a full screen, so you can chat while you talk (closing it leaves the voice room) */
+html.phone .win.float.vc { top: auto !important; bottom: calc(100dvh - var(--appH, 100dvh) + var(--tabbar) + 6px) !important; left: 6px !important; width: calc(100vw - 12px) !important; height: auto !important; max-height: 45vh !important; border-radius: 12px !important; padding: 0; overflow-y: auto; }
+html.phone .win.float.vc .vc-btns { display: flex; gap: 8px; } html.phone .win.float.vc .vc-btns .btn { flex: 1; min-height: 44px; font-size: 15px; }
+html.phone .win.float.vc .vr-list li { min-height: 36px; }
+html.phone .win.float.vc .vc-dev label:nth-child(2) { display: none; } /* phones pick the speaker themselves */
+html.phone #rooms li, html.phone #buddies li, html.phone #people li { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
 /* bigger tap targets in the lists */
 html.phone #rooms li, html.phone #buddies li, html.phone #people li { min-height: 40px; }
 
@@ -83,3 +90,7 @@ html.phone #toasts > * { max-width: none !important; }
 #phoneInstall img, #pushBanner img { width: 40px; height: 40px; border-radius: 9px; flex: none; }
 #phoneInstall .grow, #pushBanner .grow { flex: 1; }
 #phoneInstall button, #pushBanner button { flex: none; border: 0; background: none; font-size: 20px; color: #2b5c80; min-width: 36px; min-height: 36px; }
+
+/* the Star Colonies check-in: thumb-sized buttons */
+html.phone .checkin > .btn { min-height: 46px !important; font-size: 16px !important; }
+html.phone #nightBar .btn { min-height: 34px !important; }

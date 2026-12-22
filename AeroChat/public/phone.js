@@ -62,6 +62,22 @@
     new MutationObserver(countDMs).observe($('buddies'), { childList: true, subtree: true, characterData: true });
   }
 
+  // iPhones have no long-press menu event: hold a room, a person or a message to get the menu a right-click gives on a computer
+  if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+    let t = null, at = null, held = false;
+    const stop = () => { clearTimeout(t); t = null; };
+    document.addEventListener('touchstart', e => {
+      held = false; stop();
+      const n = html.classList.contains('phone') && e.touches.length === 1 && e.target.closest('#rooms li, #buddies li, #people li');
+      if (!n) return;
+      at = e.touches[0];
+      t = setTimeout(() => { held = true; n.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: at.clientX, clientY: at.clientY })); }, 550);
+    }, { passive: true });
+    document.addEventListener('touchmove', e => { const p = e.touches[0]; if (at && Math.hypot(p.clientX - at.clientX, p.clientY - at.clientY) > 10) stop(); }, { passive: true });
+    document.addEventListener('touchend', e => { stop(); if (held) { held = false; e.preventDefault(); } }, { passive: false }); // no tap after the menu
+    document.addEventListener('touchcancel', stop);
+  }
+
   // how to install: Android/desktop Chrome offer it (beforeinstallprompt); iPhone Safari needs Share > Add to Home Screen
   let prompt = null;
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; hint(); });

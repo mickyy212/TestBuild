@@ -3,6 +3,15 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
+  { // Stage 39, sent live 2026-12-22T03:17:12Z.
+    id: 'solid39-1', at: Date.parse('2026-12-22T03:17:12Z'), icon: '📅', title: 'Event nights, unread rooms and your password',
+    points: [
+      'Rooms with new messages now show how many you haven’t read. After a longer break, a “What you missed” window shows which rooms were busy.',
+      'Planned event nights show above the chat, in your own time. Click “I’m in” and you get a reminder 15 minutes before.',
+      'You can change your password and sign out everywhere else in ⚙ Preferences > Account. Forgot your password? Ask the admin for a reset code.',
+      'On your phone, Star Colonies opens a quick check-in to collect and harvest, and voice chat leaves room to read along. Right-click a room (or hold it on a phone) to get its messages as phone notifications.',
+    ],
+  },
   { // Stage 38: push notifications, sent live 2026-12-22T01:42:47Z.
     id: 'push38-1', at: Date.parse('2026-12-22T01:42:47Z'), icon: '🔔', title: 'Notifications on your phone',
     points: [

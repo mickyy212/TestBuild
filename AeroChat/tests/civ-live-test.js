@@ -4,7 +4,7 @@ process.env.AEROCHAT_LIGHT_STAGE = '20';
 const path = require('path'), fs = require('fs');
 const DATA = path.join(__dirname, 'testdata-civlive');
 fs.rmSync(DATA, { recursive: true, force: true }); fs.mkdirSync(DATA, { recursive: true });
-const civ = require('C:/Users/Fekre/aero-chat/civ.js');
+const civ = require('../civ.js');
 const H = 3600000, DAY = 24 * H; let clock = new Date(2026, 11, 21, 12).getTime(); Date.now = () => clock;
 const results = [], check = (n, c, x = '') => results.push(`${c ? 'PASS' : 'FAIL'} ${n}${x !== '' && !c ? ' — ' + (typeof x === 'string' ? x : JSON.stringify(x)) : ''}`);
 civ.init({ dataDir: DATA, notify: () => {}, broadcast: () => {}, award: () => {}, spend: () => false, petOf: () => null });

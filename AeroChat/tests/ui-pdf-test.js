@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'), http = require('http');
 const OUT = path.join(__dirname, '..');
 const DATA = path.join(OUT, 'uidata-pdf');
 fs.rmSync(DATA, { recursive: true, force: true });
-const chat = require('C:/Users/Fekre/aero-chat/server.js');
+const chat = require('../server.js');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];
 let fails = 0;

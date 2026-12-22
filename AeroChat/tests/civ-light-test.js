@@ -13,7 +13,7 @@ const H = 3600000, MIN = 60000;
   shift(saved.world);
 }
 fs.writeFileSync(path.join(DATA, 'world.json'), JSON.stringify(saved.world));
-const civ = require('C:/Users/Fekre/aero-chat/civ.js');
+const civ = require('../civ.js');
 const results = [];
 const check = (n, c, x = '') => results.push(`${c ? 'PASS' : 'FAIL'} ${n}${x !== '' && !c ? ' — ' + x : ''}`);
 const purse = { nova: 1000, pip: 1000 }; let pet = null;

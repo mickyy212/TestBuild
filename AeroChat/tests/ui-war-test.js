@@ -9,9 +9,9 @@ const fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, '..');
 const DATA = path.join(OUT, 'uidata-war');
 fs.rmSync(DATA, { recursive: true, force: true });
-const civ = require('C:/Users/Fekre/aero-chat/civ.js');
+const civ = require('../civ.js');
 let purse = null; const init = civ.init; civ.init = o => { purse = o; return init(o); }; // the server's own Bubbles purse, to fill it
-const chat = require('C:/Users/Fekre/aero-chat/server.js');
+const chat = require('../server.js');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];
 let fails = 0;
@@ -74,7 +74,7 @@ app.whenReady().then(async () => {
   let inv = civ._spawn(home.id, 'crystal'); civ.api('nova', 'Nova', { type: 'civ.state' }); inv.strength = Math.round(civ._defense(inv).total * 1.02);
   await colonyTab('Overview');
   const odds = await text('.cv-odds'); check(/Chance to hold: \d+% \(both waves\)\. Another \d+% to stop only one/.test(odds), 'the card shows the odds: ' + odds);
-  const risk = await text('.cv-risk'); check(/lose at most: .*🪨.*colonists.*building levels/.test(risk) && !/undefined|NaN/.test(risk), 'and the most it can cost: ' + risk);
+  const risk = await text('.cv-risk'); check(/lose at most: .*🪨.*(colonists|grown-ups).*building levels/.test(risk) && !/undefined|NaN/.test(risk), 'and the most it can cost: ' + risk);
   check(await js(`return [...document.querySelectorAll('button.cv-prep:not(.sup)')].every(b => /→ \\d+% to hold/.test(b.textContent));`), 'each preparation shows its odds');
   check(await js(`const b = [...document.querySelectorAll('button.sup')].find(x => /Hull plating/.test(x.textContent)); return b.disabled && /No fighting ships here/.test(b.textContent);`), 'Hull plating is off without ships');
   await clean('raid card at 1280x800'); await js(`document.querySelector('.cv-odds').scrollIntoView({ block: 'start' });`); await shot('1-raid');

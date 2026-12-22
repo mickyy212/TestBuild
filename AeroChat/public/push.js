@@ -31,7 +31,7 @@
     if (s) { await window.aeroApi('push', { act: 'off', sub: { endpoint: s.endpoint } }, { quiet: true }); await s.unsubscribe().catch(() => {}); }
     return status();
   }
-  window.AeroPush = { status, enable, disable };
+  window.AeroPush = { status, enable, disable, endpoint: async () => { const s = supported() && await sub(); return s ? s.endpoint : ''; } };
 
   // re-send the subscription at sign-on (a phone can get a new one), tell the server whether this page is showing
   const report = visible => {

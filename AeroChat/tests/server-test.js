@@ -5,7 +5,7 @@ const fs = require('fs');
 const http = require('http');
 const DATA = path.join(__dirname, 'testdata');
 fs.rmSync(DATA, { recursive: true, force: true });
-const chat = require('C:/Users/Fekre/aero-chat/server.js');
+const chat = require('../server.js');
 
 const H = '127.0.0.1', P = 8799;
 const results = [];

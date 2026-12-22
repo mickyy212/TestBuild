@@ -3,7 +3,7 @@ process.env.PORT = '8838';
 const path = require('path'), fs = require('fs'), http = require('http');
 const DATA = path.join(__dirname, 'testdata-pettogether');
 fs.rmSync(DATA, { recursive: true, force: true });
-const chat = require('C:/Users/Fekre/aero-chat/server.js'), P = require('C:/Users/Fekre/aero-chat/pet.js');
+const chat = require('../server.js'), P = require('../pet.js');
 const out = []; const check = (n, c, x = '') => out.push(`${c ? 'PASS' : 'FAIL'} ${n}${c || x === '' ? '' : '  ' + x}`);
 const wait = ms => new Promise(r => setTimeout(r, ms)), H = P.HOUR, D = 24 * H;
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

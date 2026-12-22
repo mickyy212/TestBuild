@@ -7,7 +7,7 @@ const path = require('path');
 const OUT = path.join(__dirname, '..');
 const DATA = path.join(OUT, 'uidata-menu');
 fs.rmSync(DATA, { recursive: true, force: true });
-const chat = require('C:/Users/Fekre/aero-chat/server.js');
+const chat = require('../server.js');
 const W = +process.env.W || 1280, H = +process.env.H || 800, PRE = process.env.PRE || 's5';
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];

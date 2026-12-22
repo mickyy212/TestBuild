@@ -3,6 +3,8 @@
 How AeroChat is built and what went wrong before. These are notes, not rules. The only rule: ask the user before pushing to GitHub.
 (Desktop and phones: the chat also works on phones as an installable web app, see `PHONE-APP-LIVE.md`. Star Colonies, the galaxy and voice are desktop only for now. A change to the chat page must keep `tests/ui-phone-test.js` passing.)
 
+**Stage 39 changed the basics: read `STAGE-39-PLAN.md`.** Tests load the code of their own folder (no more path swapping), `tools/sync.js` sends the current git commit from any worktree, data files go through `store.js`, and the page's script is `public/app.js` (not inline in `index.html`).
+
 ## Where things live
 | What | File | Notes |
 |---|---|---|

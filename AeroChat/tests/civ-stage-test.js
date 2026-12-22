@@ -21,7 +21,7 @@ const load = (file, n) => {
   g.civ._setRand(roll);
   return g;
 };
-const A = load('./fixtures/civ-before-light.js', 'old'), B = load('C:/Users/Fekre/aero-chat/civ.js', 'new');
+const A = load('./fixtures/civ-before-light.js', 'old'), B = load('../civ.js', 'new');
 check('this test runs at stage 1', B.civ._cfg.lightStage === 1);
 // balance numbers changed on purpose since (they count at every stage): part 1 plays with the old ones, so it still catches any other difference
 const OLD = { newPlayerShieldHours: 24, baseColonyDefense: 8, raidPerLevel: 0.05, raidPerLevelSq: 0 }, NEW = Object.fromEntries(Object.keys(OLD).map(k => [k, B.civ._cfg[k]]));

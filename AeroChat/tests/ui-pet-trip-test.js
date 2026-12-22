@@ -5,7 +5,7 @@ const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');
 const OUT = process.env.SHOTS || path.join(__dirname, '..'), DATA = path.join(__dirname, 'testdata-uitrip');
 fs.rmSync(DATA, { recursive: true, force: true });
-const chat = require('C:/Users/Fekre/aero-chat/server.js'), P = require('C:/Users/Fekre/aero-chat/pet.js');
+const chat = require('../server.js'), P = require('../pet.js');
 const wait = ms => new Promise(r => setTimeout(r, ms)), errors = [], fails = [];
 const check = (n, c, x = '') => { if (!c) fails.push(n); console.log(`${c ? 'PASS' : 'FAIL'} ${n}${c || x === '' ? '' : '  ' + JSON.stringify(x)}`); };
 const H = P.HOUR;

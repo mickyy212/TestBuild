@@ -3,7 +3,7 @@ process.env.PORT = '8833';
 const path = require('path'), fs = require('fs'), http = require('http');
 const DATA = path.join(__dirname, 'testdata-petchat');
 fs.rmSync(DATA, { recursive: true, force: true });
-const chat = require('C:/Users/Fekre/aero-chat/server.js'), P = require('C:/Users/Fekre/aero-chat/pet.js');
+const chat = require('../server.js'), P = require('../pet.js');
 const out = []; const check = (n, c, x = '') => out.push(`${c ? 'PASS' : 'FAIL'} ${n}${c || x === '' ? '' : '  ' + x}`);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const post = (p, body) => new Promise(res => { const q = http.request({ host: '127.0.0.1', port: 8833, path: p, method: 'POST', headers: { 'Content-Type': 'application/json' } }, r => { let d = ''; r.on('data', c => d += c); r.on('end', () => { let j = null; try { j = JSON.parse(d); } catch {} res({ status: r.statusCode, body: j }); }); }); q.end(JSON.stringify(body)); });

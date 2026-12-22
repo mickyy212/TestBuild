@@ -828,6 +828,7 @@ let spend = () => false;    // (key, bubbles) -> takes Bubbles; returns what's l
 let isAdmin = () => false;  // (key) -> true for the AeroChat admin
 let resetBubbles = () => 'the server cannot reset Bubbles'; // (stamp) -> backs up the accounts and puts every account's Bubbles back to the start; '' or why not
 let saveTimer = null;
+let store = null; // store.js, from the server (tests and the sim run without it)
 let rand = Math.random;     // swapped in tests
 const now = () => Date.now();
 const on = stage => CFG.lightStage >= (CFG.lateStages[stage] || stage) && !CFG.stagesOff.includes(stage);        // is this stage of the ultralight update live?
@@ -960,7 +961,9 @@ function prepare() { // fills in what older worlds (and brand-new ones) don't ha
   world.v = 2;
 }
 function load() {
-  try { world = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'world.json'), 'utf8')); } catch { world = null; }
+  const f = path.join(DATA_DIR, 'world.json');
+  if (store) world = store.read(f); // a damaged galaxy comes back from its last good copy, or the server refuses to start
+  else { let raw = null; try { raw = fs.readFileSync(f, 'utf8'); } catch { /* first run */ } world = raw === null ? null : JSON.parse(raw); }
   if (!world || !world.planets) { generateWorld(); save(); }
   prepare();
   if (!world.light || !world.light.start) world.light = { start: {} };
@@ -992,11 +995,13 @@ function galaxy2() {
   for (const k of was) notify(k, 'civ', { kind: 'galaxy2' }); // open pages go to the start screen: pick a home world again
   return '';
 }
-function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => flush(), 1000); }
+function save() { if (!saveTimer) saveTimer = setTimeout(() => flush(), 1000); }
 function flush(sync) {
   if (!world) return;
-  clearTimeout(saveTimer);
-  const f = path.join(DATA_DIR, 'world.json'), data = JSON.stringify(world);
+  clearTimeout(saveTimer); saveTimer = null;
+  const f = path.join(DATA_DIR, 'world.json');
+  if (store) return (sync ? store.writeSync : store.write)(f, world);
+  const data = JSON.stringify(world);
   if (sync) { fs.writeFileSync(f + '.tmp', data); fs.renameSync(f + '.tmp', f); }
   else fs.writeFile(f + '.tmp', data, e => { if (!e) fs.rename(f + '.tmp', f, () => {}); });
 }
@@ -5587,7 +5592,8 @@ function tick() {
 }
 
 let tickTimer = null;
-function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp, petOf: po, isAdmin: ia, resetBubbles: rb } = {}) {
+function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp, petOf: po, isAdmin: ia, resetBubbles: rb, store: stl } = {}) {
+  if (stl) store = stl;
   if (dataDir) DATA_DIR = dataDir;
   if (n) notify = n;
   if (b) broadcast = (text, who) => { addNews(who ? `${who}: ${text}` : text); b(text, who); };
