@@ -3,6 +3,13 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
+  { // Block 2, stage 1. Not live: set `at` to the send time.
+    id: 'max-b2s1', at: Date.parse('2026-12-22T05:00:00Z'), icon: '📈', title: 'Buy max and Sell max on the Exchange',
+    points: [
+      'Buy max buys as many shares as your Money and your cap allow.',
+      'Sell max sells all your shares there, except any you promised to hold.',
+    ],
+  },
   { // Stage 40, sent live 2026-12-22T03:29:56Z.
     id: 'devices40-1', at: Date.parse('2026-12-22T03:29:56Z'), icon: '📱', title: 'Stay signed on at your desktop and your phone',
     points: [

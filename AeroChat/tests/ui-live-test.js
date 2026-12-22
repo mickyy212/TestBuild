@@ -76,7 +76,7 @@ app.whenReady().then(async () => {
   await clicks('Set a sell order', '.cv-tick[data-biz="port10"] .stop', 'Set', 1300);
   check(pn.ex.stop && pn.ex.stop.port10 > 0 && /Sells all at/.test(await text('.cv-tick[data-biz="port10"]')), 'a sell order');
   await show('.cv-tick[data-col="port1"]'); await shot('2-holding'); await clean('with shares');
-  await clicks('Sell all', '.cv-tick[data-biz="port10"] .sellall', 'Sell all', 1300);
+  await clicks('Sell max', '.cv-tick[data-biz="port10"] .sellall', 'Sell max', 1300);
   check(!pn.ex.held.port10 && !pn.ex.stop.port10, 'selling all of it');
   await clicks('the next planet', '.cv-city[data-city="port3"] .hd', '', 900);
   check(await has('.cv-city[data-city="port3"].open') && !(await has('.cv-city[data-city="port1"].open')), 'one planet open at a time');

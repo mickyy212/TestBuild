@@ -2995,11 +2995,24 @@ function mkQuote(b, id, n, sell) {
   for (const x of L) { const p1 = Math.max(CFG.bizMin, Math.min(CFG.bizTop, x.price * Math.max(0.7, Math.min(1.3, 1 + (sell ? -1 : 1) * CFG.mkPlayer * CFG.mkImpact[w] * q / (1 + x.price / 100))))); v += q * (x.price + p1) / 2; }
   return { money: sell ? Math.floor(v * CFG.bizSell) : Math.ceil(v), go: () => { for (const x of L) { mkMove(x, w, sell ? -q : q, CFG.mkPlayer); x.price = clampP(x.price); } } };
 }
+// Block 2 stage 1: the most shares one "Buy max" can get: what your Money and the caps allow, with the price rising as you buy
+function mkMaxBuy(key, b, id) {
+  const p = world.players[key], X = exMe(p), have = b ? X.held[b.id] || 0 : X.cs[id] || 0, cap = exCap(key, id), used = heldIn(p, id);
+  const fits = n => { const m = mkQuote(b, id, n, false).money; return canPay(p.res, { money: m }) && used + m <= cap && !(on(24) && b && b.owner === key && have * b.price + m > ownCap(b)); };
+  let lo = 0, hi = 100000;
+  while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1; }
+  return lo;
+}
 function mkTrade(key, body, n, sell) {
   const p = world.players[key], X = exMe(p), E = exch(), b = body.biz ? get(E.biz, String(body.biz)) : null, id = b ? b.planet : String(body.col || '');
   if (!b && !(Object.hasOwn(E.mk.c, id) && colIndex(id) !== null)) return 'Pick a business or a planet ticker.';
   const bag = b ? X.held : X.cs, k = b ? b.id : id, have = bag[k] || 0;
   if (b && b.broke) return `${b.name} is bust: no trading until it is rescued.`;
+  if (body.max === true) { // sell: everything not held back by a promise to a CEO. buy: as many as you can
+    const q = sell && on(34) && b && X.pitch && X.pitch[k];
+    n = sell ? have - (q && q.lock > now() ? Math.min(have, q.n) : 0) : mkMaxBuy(key, b, id);
+    if (n < 1) { if (!sell) return 'You can’t buy any more here: not enough Money, or you are at your cap.'; if (!have) return 'You have no shares there.'; n = 1; } // n = 1 gets the promise message below
+  }
   if (sell) {
     if (warFreeze(id)) return 'A price war is on there: nobody can sell until it ends.';
     if (b && X.lock[b.id] > E.day) return `You promised to stand by ${b.name}: no selling until day ${X.lock[b.id]}.`;

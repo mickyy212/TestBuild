@@ -3396,11 +3396,12 @@ window.AeroCiv = function (A) {
     if (!exOpen || (exOpen !== '-' && !M.cities[exOpen])) exOpen = X.cols[0] && X.cols[0].planet;
     const trade = (what, sid, o) => { // buy, sell, and the sell order, for a business or a planet
       const q = el('input', { type: 'number', min: '1', value: '10', class: 'cv-qty', 'aria-label': 'How many shares' }), n = () => Math.max(1, Math.floor(+q.value || 1));
-      const act = el('div', { class: 'act' }, q, el('button', { class: 'btn tiny buy', text: 'Buy', onclick: () => { const m0 = me.res.money, k = n(); hubAct('extrade', { ...what, n: k }, () => { ding([660, 880]); toast(`🎩 Bought ${k} ${o.tick} for 🪙 ${fmtN(Math.round(m0 - me.res.money))}.`); }); } }));
+      const act = el('div', { class: 'act' }, q, el('button', { class: 'btn tiny buy', text: 'Buy', onclick: () => { const m0 = me.res.money, k = n(); hubAct('extrade', { ...what, n: k }, () => { ding([660, 880]); toast(`🎩 Bought ${k} ${o.tick} for 🪙 ${fmtN(Math.round(m0 - me.res.money))}.`); }); } }),
+        el('button', { class: 'btn tiny buy buymax', text: 'Buy max', title: 'Buy as many as your Money and your cap allow', onclick: () => { const m0 = me.res.money; hubAct('extrade', { ...what, max: true }, () => { ding([660, 880]); toast(`🎩 Bought all the ${o.tick} you could for 🪙 ${fmtN(Math.round(m0 - me.res.money))}.`); }); } }));
       if (o.held) {
         const st = el('input', { type: 'number', min: '1', step: '0.1', class: 'cv-stop', value: o.stop || Math.round(o.price * 8) / 10, 'aria-label': 'Sell order price' });
         act.append(...[el('button', { class: 'btn tiny sell', text: 'Sell', onclick: () => { const m0 = me.res.money, k = Math.min(n(), o.held); hubAct('extrade', { ...what, n: k, sell: true }, () => { ding([520]); toast(`🎩 Sold ${k} ${o.tick} for 🪙 ${fmtN(Math.round(me.res.money - m0))}.`); }); } }),
-          el('button', { class: 'btn tiny sellall', text: `Sell all ${fmtN(o.held)}`, onclick: () => { const m0 = me.res.money; hubAct('extrade', { ...what, n: o.held, sell: true }, () => { ding([520]); toast(`🎩 Sold ${fmtN(o.held)} ${o.tick} for 🪙 ${fmtN(Math.round(me.res.money - m0))}.`); }); } }),
+          el('button', { class: 'btn tiny sellall', text: 'Sell max', title: `Sell all ${fmtN(o.held)} (less any you promised to hold)`, onclick: () => { const m0 = me.res.money; hubAct('extrade', { ...what, max: true, sell: true }, () => { ding([520]); toast(`🎩 Sold your ${o.tick} for 🪙 ${fmtN(Math.round(me.res.money - m0))}.`); }); } }),
           el('small', { text: o.stop ? `Sells all at ${o.stop} or under` : 'Sell all if it falls to' }), o.stop ? null : st,
           el('button', { class: 'btn tiny stop', text: o.stop ? 'Take it back' : 'Set', onclick: () => hubAct('exstop', { ...what, at: o.stop ? 0 : +st.value }, () => toast(o.stop ? 'Sell order taken back.' : `Sell order set at ${st.value}.`)) })].filter(Boolean));
       }

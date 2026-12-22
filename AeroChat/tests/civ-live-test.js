@@ -40,6 +40,18 @@ const two = () => { const a0 = pa.res.money + pb.res.money; A('extrade', { biz: 
 check('two friends can’t pump a price for profit', two() < 0);
 check('a Co-owner can’t buy cheap and sell dear: no discount in the living market', (() => { A('extrade', { biz: b.id, n: 700 }); const a0 = pa.res.money; A('extrade', { biz: b.id, n: 50 }); A('extrade', { biz: b.id, n: 50, sell: true }); const d = pa.res.money - a0; A('extrade', { biz: b.id, n: 700, sell: true }); return d < 0; })());
 check('a cap on each planet', /cap on Haven Port/.test(A('extrade', { biz: b.id, n: 3000 }).error || ''));
+// buy max and sell max
+{
+  const before = { ...pa.res }, held = pa.ex.held.port12 || 0;
+  let r = A('extrade', { biz: 'port12', max: true }); const got = (pa.ex.held.port12 || 0) - held;
+  check('buy max buys as many as allowed', !r.error && got > 0 && pa.res.money >= 0 && !!A('extrade', { biz: 'port12', n: Math.max(2, Math.ceil(got / 100)) }).error, [r.error, got]);
+  r = A('extrade', { biz: 'port12', max: true, sell: true });
+  check('sell max sells everything held', !r.error && !pa.ex.held.port12, r.error);
+  check('sell max with nothing held says so', /no shares/.test(A('extrade', { biz: 'port12', max: true, sell: true }).error || ''));
+  pa.res.money = 0; check('buy max with no Money says so', /can’t buy any more/.test(A('extrade', { biz: 'port12', max: true }).error || ''));
+  Object.assign(pa.res, before);
+}
+
 // a whole planet
 const all = [0, 1, 2, 3, 4].map(i => biz('port1' + i).price); m0 = pa.res.money; r = A('extrade', { col: 'port1', n: 100 });
 check('a whole planet: every business there goes up', !r.error && pa.ex.cs.port1 === 100 && all.every((v, i) => biz('port1' + i).price > v), r.error);
