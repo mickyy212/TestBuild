@@ -1,6 +1,6 @@
 # Developing AeroChat: the short way
 
-Read this before changing anything. It is the process that has worked, plus the mistakes that cost time.
+How AeroChat is built and what went wrong before. These are notes, not rules. The only rule: ask the user before pushing to GitHub.
 (Desktop only: no phone layouts or phone tests.)
 
 ## Where things live
@@ -28,7 +28,7 @@ Read this before changing anything. It is the process that has worked, plus the 
 6. **Tests**: one node test `tests/civ-<feature>-test.js` (copy the header of `civ-visit-test.js`: own port, throwaway data dir) and one screen test `tests/ui-<feature>-test.js` (copy `ui-visit-test.js`). Add both to the lists in `tests/run.js`.
    The ui test must end with the "no console errors" check.
 
-## The loop (do it in this order, it is the cheap way)
+## The loop
 1. Edit in `C:\Users\Fekre\aero-chat` (the working copy is the source of truth).
 2. Syntax check right away (catches most breakage for free):
    `node -e "new Function(require('fs').readFileSync('public/civ-ui.js','utf8'))"` and `node -e "require('./civ.js')"`
@@ -36,10 +36,10 @@ Read this before changing anything. It is the process that has worked, plus the 
 4. Look at one or two screenshots (`vi-*.png` etc.) for layout problems: overlaps with the nav bar or the side panel are the usual ones.
 5. Full suite once at the end: `node tests/run.js all` (tests run side by side: ~5 min on 2 cores, less on the PC). "2nd try" on a line = it only passed on its own; fix it if it keeps happening.
    A new screen test needs a port no other test uses, or it has to wait for its neighbour.
-6. `node tools/sync.js` shows what differs; `node tools/sync.js repo` copies into the repo folder; then commit + push the `aerochat` branch from `Downloads\OutThereSharedWrecks`.
+6. `node tools/sync.js` shows what differs; `node tools/sync.js repo` copies into the repo folder; then commit, ask the user, and push the `aerochat` branch from `Downloads\OutThereSharedWrecks`.
 7. Going live (since 2026-12-17 the live chat runs on the DigitalOcean server, not this PC; see "Live server" below):
    - **Page-only change** (public/*, incl. new art PNGs): `node tools/sync.js hot` -> copied to the server, live, no restart (Joey dislikes the left/entered spam).
-   - **civ.js / server.js / pet.js changed**: ask Joey first, then `node tools/sync.js server`: backs up the server's data, sends the files, restarts (a few seconds). No installer rebuild.
+   - **civ.js / server.js / pet.js changed**: `node tools/sync.js server`: backs up the server's data, sends the files, restarts (a few seconds). No installer rebuild.
    - Something broke: `node tools/sync.js rollback` puts back the code from before the last push and restarts.
    - Check https://laptop-4cpp5lrv.tail93f07d.ts.net after.
 
@@ -53,6 +53,8 @@ Read this before changing anything. It is the process that has worked, plus the 
 - Pre-move PC data: `%APPDATA%\AeroChat` and data-backup-2026-12-17-preserver (frozen, no longer live).
 
 ## Gotchas that cost time before
+- Cloud session: `node tools/cloud-setup.js` sets up the tests in one go.
+- PDF viewer (DM "View" button): pdf.js 4.10.38 lives in `public/art/pdfjs-lib.png` + `pdfjs-worker.png` (really .mjs files; the /art route serves new files without a restart). The page fetches them and imports from blob URLs, so the CSP has `blob:` in script-src + `worker-src blob:`. Test: ui-pdf-test (port 8806). If server.js is ever changed anyway, a proper /pdfjs/ route would be cleaner.
 - Tests `require('C:/Users/Fekre/aero-chat/...')`: on Joey's PC that is the deploy copy, not your branch. Point them at your worktree first (see `LIVE-NOW.md`), or you test the wrong code.
 - The live server's clock is UTC: `new Date().getHours()` and `dayKey()` there are UTC. Pet night is pinned to Eastern in `pet.js`.
 - Electron tests can hang: always run with a time limit (`tests/run.js` does). If you stop one, kill only its own `electron.exe` (match the test name in the command line).
@@ -60,8 +62,6 @@ Read this before changing anything. It is the process that has worked, plus the 
 - In a **visitor's** colony scene the ground spans the full width, but the side panel still covers the right part: clamp anything that walks to the left of `.cv-side`.
 - Timing checks on the news TV: lines rotate every 4.5 s, so check within ~0.5 s of the action.
 - Older test scripts need `AEROCHAT_TEST_SIGNUP=1` (invite codes); `invite-test` must run without it.
-- When Joey sends a change mid-task, stop running tests that test the old behaviour before editing (they read the files live).
-- Ask before `sync.js server` (it restarts the chat for everyone). Pushing the aerochat branch is pre-approved.
 - The running server keeps the world in memory and overwrites world.json: stop the service before editing it by hand. The installer is now only needed for desktop/main.js or icon changes.
 - Chat test ports so far: msg 8807/8808, mention 8809/8810, chat345 8811/8812 (+ little page servers 8818/8819 for link previews), voiceroom 8813, roles 8814.
 - Voice/screen tests: Electron needs `setDisplayMediaRequestHandler` on the test partition (see ui-voiceroom-test) or getDisplayMedia fails. The fake mic only beeps now and then: poll for 'talking', don't sample once.
@@ -71,18 +71,7 @@ Read this before changing anything. It is the process that has worked, plus the 
 - DM files live in <data>/dmfiles/<id> (meta in dmfiles.json, 500 MB each, 5 GB per sender: oldest go first); DM text in dms.json; removed default rooms in admin.json.
 - tools/sync.js repo copies code files only: new PNGs in public/art must be copied into the repo by hand.
 
-## Before every new stage: check for efficiencies first (Joey's rule, always)
-Do this before any code of the stage is written, and show the result in a few lines with the stage's plan:
-- Code: what can the new stage reuse, what got slow or is done twice (server ticks, page redraws, the size of the views, the tests, the sim)?
-- Work: what cost the most time or usage in the last stage, and how is it avoided in this one?
-Small safe wins go in first, as their own commit, with before and after numbers. Anything that changes how the game plays needs a yes.
-
-## When something runs long: stop and look for a faster way (Joey's rule, always)
-- Before a job of more than 2 minutes: say how long it will take, and ask first if a smaller run answers the same question.
-- A job that takes twice as long as expected is probably stuck. Look at its output, stop it, find out why. Don't just wait.
-- **Safety check, at 10 minutes on one task (and every 10 minutes after); full stop at 25 minutes to talk about efficiencies with Joey (his rule since 2026-12-19):** stop and look for a faster way that still gives an accurate answer. It doesn't have to be perfect: a smaller sample or a narrower test is fine if it can't change the decision. Tell Joey in one line what is left and how long it takes.
-
-## Lessons from each stage (add yours when a stage is done, push it with the stage, read it before the next)
+## Lessons from each stage
 ### Stage 13
 - Measure today's game first, for the days in which the new thing exists. A 14-day sim can't see week 3: it needs `--days 21` (week 4: `--days 28`). 40 galaxies x 3 setups x 21 days take 80 seconds.
 - Look at what players own by then before choosing a reward. On day 21 the typical simulated player has about 97,000 metal or more and no free building slot, so "+25% metal" alone is no reward. Raid chances, packs, goals and looks still are.
@@ -251,18 +240,3 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - A visitor that walks in a colony (tourists, a CEO) needs no server walking: send who is there in the colony view (`visitorsAt`) and let the page wander them on `sc.geo` (`f` along the ground, `d` down), like `guestLayer` does for presidents.
 - For a model of one player's earnings, seed `Math.random` too, not just `civ._setRand`: some rules use `Math.random`, and unseeded runs don't repeat, so before/after comparisons don't line up.
 - Moving a stage onto a branch that went live in between: apply the whole stage as one diff (`git diff <old base> <tip> -- AeroChat | git apply -3`) on a new branch, then settle each conflict once. A rebase of each commit hits the same What's new, `run.js` and send-file conflicts again and again.
-
-## How a stage runs (Joey's rule, always)
-- One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
-- One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.
-- Pick the cheapest way to get the answer: small sims first (100 galaxies settle most questions), short output, no second look at files already read.
-
-## Cost habits
-- Batch edits into one python/heredoc step per file group; don't re-read files you just wrote.
-- grep for the exact function first (`grep -n "function name" file`), read only that range.
-- One full-suite run per change set, not after every small fix.
-- One job per chat. Start from the notes' code map instead of reading the whole diff.
-- Look at one or two screenshots of what changed, not all of them.
-- Cloud session: `node tools/cloud-setup.js` sets up the tests in one go.
-- In a test, wait for the thing to appear (loop with a limit) instead of a fixed pause.
-- PDF viewer (DM "View" button): pdf.js 4.10.38 lives in `public/art/pdfjs-lib.png` + `pdfjs-worker.png` (really .mjs files; the /art route serves new files without a restart). The page fetches them and imports from blob URLs, so the CSP has `blob:` in script-src + `worker-src blob:`. Test: ui-pdf-test (port 8806). If server.js is ever changed anyway, a proper /pdfjs/ route would be cleaner.
