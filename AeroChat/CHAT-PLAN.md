@@ -70,14 +70,14 @@ Most stages change server.js, so going live means that few-second restart (ask J
   'screen' call step, voice rooms the `state` step. Desktop app: own picker (preload `screenSources`/`pickScreen`,
   main.js setDisplayMediaRequestHandler) -> **needs the new installer**; old installs get "Update the AeroChat app".
 - TURN relay: server.js gives coturn logins when env AEROCHAT_TURN_SECRET + AEROCHAT_TURN_HOST are set (systemd drop-in
-  /etc/systemd/system/aerochat.service.d/turn.conf). coturn install on the droplet is waiting for Joey's OK.
+  the service's turn.conf). coturn install on the droplet is waiting for Joey's OK.
 - Stage 7: `acc.role = 'mod'` (admin: right-click person › Make/Remove Mod, or Admin window Mod/Unmod). Mods: pin, delete room
   messages, `roomkick` (right-click › Remove from <room>, kept out 60 s, `r.kicked`). Roles in `hello.roles` + `roles` event;
   MOD/ADMIN tag + colour on names, Role in Get Info.
 - Tests: ui-voiceroom-test (8813, also checks role tags), roles-test (8814).
 
 ## Before (Stages 1-5)
-- **Stages 1-5 are LIVE** (shipped 2026-12-17 ~15:37 ET after 34/34 tests; server data backup /opt/aerochat/backups/2026-12-17-20-36; Joey skipped the 8804 try-out). Next: Stage 6 (voice rooms, screen share). The notes below are history.
+- **Stages 1-5 are LIVE** (shipped 2026-12-17 ~15:37 ET after 34/34 tests; server data backup <server>/backups/2026-12-17-20-36; Joey skipped the 8804 try-out). Next: Stage 6 (voice rooms, screen share). The notes below are history.
 - **Stages 1-5 are all BUILT in the working copy, none live yet.** Joey asked for 3-5 in one go. Ship 1-5 together after Joey
   tries them on the test server (`node tools/testserver.js`, port 8804; restart it first so it runs the new server.js), then with
   Joey's OK `node tools/sync.js server` (server.js changed: restart). Untouched copies from before 3-5: `..\aero-chat-pre345\`.
