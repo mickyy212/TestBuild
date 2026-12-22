@@ -3,6 +3,14 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
+  { // Block 3. Not live: set `at` to the send time.
+    id: 'phonemap-b3', at: Date.parse('2099-01-01T00:00:00Z'), icon: '🗺', title: 'Star Map and Mining on your phone',
+    points: [
+      'Star Colonies on phones now has the Star Map: drag to move, pinch to zoom and tap a planet to explore it, visit it or send ships.',
+      'The new Mining menu lets you choose what each mine digs and upgrade your mines.',
+      'When you type an amount, like in the Market, it now stays in view above the keyboard.',
+    ],
+  },
   { // Block 2, logistics on phones. Not live: set `at` to the send time.
     id: 'phonelogi-b2', at: Date.parse('2026-12-22T06:15:29.202Z'), icon: '📦', title: 'Logistics on your phone',
     points: [

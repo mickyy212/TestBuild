@@ -679,15 +679,14 @@ window.AeroCiv = function (A) {
         el('button', { class: 'btn cv-g2ask', text: 'Reset Star Colonies…', onclick: e => { e.target.style.display = 'none'; go.style.display = ''; } }), go));
     document.body.appendChild(win);
   }
-  // On a phone the game is only its menus: Home (the check-in), Hub, Build, Farm, Research, Hangar and Defense. The planet and the star map need a wide screen.
+  // On a phone the game is its menus: Home (the check-in), Hub, Build, Farm, Mining, Research, Logistics, Hangar, Defense and the Star Map. The colony view needs a wide screen.
   const MINI = () => document.documentElement.classList.contains('phone');
-  const ONLY_PC = 'That part of Star Colonies is on the computer version.';
-  let phoneView = 'defense'; // phones: what the colony screen shows: 'defense', 'build' or 'farm'
+  let phoneView = 'defense'; // phones: what the colony screen shows: 'defense', 'build', 'farm' or 'mine'
   function nav(active) {
     if (MINI() && active === 'colony') active = phoneView === 'defense' ? 'colony' : phoneView;
     const b = (k, label, fn) => { const i = label.indexOf(' '); return el('button', { class: 'btn small galaxy' + (k === active ? ' on' : ''), title: `${label.slice(i + 1)}: ${NAV_TIP[k] || ''}`, onclick: fn }, label.slice(0, i), el('span', { class: 'lbl', text: ' ' + label.slice(i + 1) })); };
     const bar = MINI() ? el('span', { class: 'cv-nav' },
-      b('home', '🏠 Home', () => { stopLive(); current = null; closeGalaxy(); A.openCheckin(); }), b('hub', '🌟 Hub', () => openHub()), b('build', '🔨 Build', () => openColony(null, 'build')), b('farm', '🌱 Farm', () => openColony(null, 'farm')), b('research', '🧪 Research', () => openResearch()), b('logi', '📦 Logistics', () => openLogistics()), b('hangar', '🛸 Hangar', () => openHangar()), b('colony', '🛡️ Defense', () => openColony(null, 'defense')))
+      b('home', '🏠 Home', () => { stopLive(); current = null; closeGalaxy(); A.openCheckin(); }), b('hub', '🌟 Hub', () => openHub()), b('build', '🔨 Build', () => openColony(null, 'build')), b('farm', '🌱 Farm', () => openColony(null, 'farm')), b('mine', '⛏️ Mining', () => openColony(null, 'mine')), b('research', '🧪 Research', () => openResearch()), b('logi', '📦 Logistics', () => openLogistics()), b('hangar', '🛸 Hangar', () => openHangar()), b('colony', '🛡️ Defense', () => openColony(null, 'defense')), b('map', '🗺 Star Map', () => openMap()))
       : el('span', { class: 'cv-nav' },
       ...(S.galaxyOff ? [] : [b('galaxy', '🪐 My Galaxy', () => { stopLive(); current = null; A.showGalaxy(S.me.name, S.me.eco.galaxy); })]), // hidden while My Galaxy is shelved
       b('map', '🗺 Star Map', () => openMap()),
@@ -804,14 +803,13 @@ window.AeroCiv = function (A) {
 
   // ---------- star map ----------
   async function openMap(focusId) {
-    if (MINI()) return toast(ONLY_PC);
     if (!(await ensure())) return;
     const r = await api('civ.map');
     if (!r.ok) return;
     setMe(r.body.me);
     const { systems, planets } = r.body;
-    const root = frame('map', '🗺 Star Map');
-    resBar(root);
+    const mini = MINI(), hadCam = !!mapCam, again = current === 'map', root = frame('map', '🗺 Star Map'); // again: a live redraw, which leaves the map where it is
+    if (!mini) resBar(root); // phones: the room goes to the map
     const view = el('div', { class: 'cv-map' });
     const world = el('div', { class: 'cv-world' });
     view.appendChild(world);
@@ -833,7 +831,7 @@ window.AeroCiv = function (A) {
         p.invasion ? el('div', { class: 'alien' }, alienSVG(p.invasion.faction, 26)) : me.nest && me.nest.planet === p.id ? el('div', { class: 'alien nest', style: me.nest.dead ? { filter: 'grayscale(1)', opacity: .7 } : {} }, alienSVG(me.nest.faction, 26))
           : me.ark && !me.ark.dead && me.ark.planet === p.id ? el('div', { class: 'alien cv-arkmark', title: 'The Hive Ark' }, '⚔️') : me.monument && me.monument.planet === p.id ? el('div', { class: 'alien cv-arkmark', title: `Monument, tier ${me.monument.tier}` }, '🏛️') : null,
         p.owner ? el('span', { class: 'tag', style: { color: ownerColor(p.ownerKey || p.owner) }, text: (p.flag && ST.COSMETICS['flag:' + p.flag] ? ST.COSMETICS['flag:' + p.flag].icon + ' ' : '') + (p.mine ? `🏡 ${p.name}` : p.name) }, rankTag(p.rank)) : null);
-      n.onpointerdown = e => e.stopPropagation();
+      if (!mini) n.onpointerdown = e => e.stopPropagation(); // phones: a drag or pinch may start on it, and tap() below finds it
       n.onclick = e => { e.stopPropagation(); select(p); };
       nodes.set(p.id, n);
       world.appendChild(n);
@@ -842,7 +840,7 @@ window.AeroCiv = function (A) {
     for (const x of lit(9) ? me.exps || [] : []) if (!sigs.some(g => g.id === x.sig)) sigs.push({ id: x.sig, kind: x.kind, lvl: x.lvl, x: x.x, y: x.y, been: true, join: [], ships: [] }); // it faded, but my ships are still there
     for (const g of sigs) {
       const G = ST.SIGNALS[g.kind], n = el('div', { class: 'cv-sig' + (myExp(g) ? ' mine' : g.been ? ' been' : ''), style: { left: g.x + 'px', top: g.y + 'px' }, title: `${G.name} ${stars(g.lvl)}: a signal from deep space. Click to plan a trip.` }, el('span', { text: G.icon }), el('span', { class: 'st', text: stars(g.lvl) }));
-      n.onpointerdown = e => e.stopPropagation();
+      if (!mini) n.onpointerdown = e => e.stopPropagation(); // phones: a drag or pinch may start on it, and tap() below finds it
       n.onclick = e => { e.stopPropagation(); selectSignal(g); };
       nodes.set(g.id, n); world.appendChild(n);
     }
@@ -926,7 +924,7 @@ window.AeroCiv = function (A) {
       return box;
     }
     const fit = () => {
-      const VW = view.clientWidth || innerWidth, VH = view.clientHeight || innerHeight, T0 = framed() ? 10 : 90;
+      const VW = view.clientWidth || innerWidth, VH = view.clientHeight || innerHeight, T0 = framed() || mini ? 10 : 90;
       const k = Math.min(VW / (bx1 - bx0), (VH - T0) / (by1 - by0));
       return { k, x: (VW - (bx1 - bx0) * k) / 2 - bx0 * k, y: T0 + (VH - T0 - (by1 - by0) * k) / 2 - by0 * k };
     };
@@ -934,15 +932,31 @@ window.AeroCiv = function (A) {
     const apply = () => { world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.k})`; mapCam = cam; };
     const zoomAt = (f, cx, cy) => { const k = Math.max(.25, Math.min(3, cam.k * f)); cam = { k, x: cx - (cx - cam.x) * (k / cam.k), y: cy - (cy - cam.y) * (k / cam.k) }; apply(); };
     view.addEventListener('wheel', e => { e.preventDefault(); const vr = view.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - vr.left, e.clientY - vr.top); }, { passive: false });
+    // phones: a tap picks the nearest planet or signal within a finger's width, so small ones can be hit; then the map moves it clear of the card
+    const spots = new Map([...planets.map(p => [p.id, { q: p, pick: () => select(p) }]), ...sigs.map(g => [g.id, { q: g, pick: () => selectSignal(g) }])]);
+    const center = q => { cam = { ...cam, x: view.clientWidth / 2 - q.x * cam.k, y: view.clientHeight / 2 - q.y * cam.k }; apply(); };
+    const reveal = id => {
+      const o = spots.get(id); if (!mini || !o || card.style.display === 'none') return;
+      const vr = view.getBoundingClientRect(), W = view.clientWidth, H = Math.max(80, card.getBoundingClientRect().top - vr.top), x = cam.x + o.q.x * cam.k, y = cam.y + o.q.y * cam.k;
+      const nx = Math.max(40, Math.min(W - 40, x)), ny = y < 40 || y > H - 40 ? H / 2 : y;
+      if (nx !== x || ny !== y) { cam = { ...cam, x: cam.x + nx - x, y: cam.y + ny - y }; apply(); }
+    };
+    const tap = e => {
+      const vr = view.getBoundingClientRect(); let best = null, far = 30;
+      for (const o of spots.values()) { const d = Math.hypot(cam.x + o.q.x * cam.k - (e.clientX - vr.left), cam.y + o.q.y * cam.k - (e.clientY - vr.top)); if (d < far) { far = d; best = o; } }
+      if (best) { best.pick(); reveal(best.q.id); }
+    };
     const ptrs = new Map();
-    let pinch = null;
+    let pinch = null, from = null; // from: where a possible tap started
     view.onpointerdown = e => {
+      from = mini && !ptrs.size ? { x: e.clientX, y: e.clientY } : null;
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       view.setPointerCapture(e.pointerId); view.classList.add('drag');
       if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
     };
     view.onpointermove = e => {
       const p = ptrs.get(e.pointerId); if (!p) return;
+      if (from) { if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < 9) return; from = null; } // a finger is never quite still
       if (ptrs.size === 2 && pinch) {
         ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
         const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -951,16 +965,16 @@ window.AeroCiv = function (A) {
       cam = { ...cam, x: cam.x + e.clientX - p.x, y: cam.y + e.clientY - p.y };
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); apply();
     };
-    view.onpointerup = view.onpointercancel = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) view.classList.remove('drag'); };
+    view.onpointerup = view.onpointercancel = e => { if (from && e.type === 'pointerup') tap(e); from = null; ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) view.classList.remove('drag'); };
     apply();
     root.appendChild(el('div', { class: 'cv-zoom' },
       el('button', { class: 'btn small silver', text: '＋', onclick: () => zoomAt(1.25, view.clientWidth / 2, view.clientHeight / 2) }),
       el('button', { class: 'btn small silver', text: '－', onclick: () => zoomAt(.8, view.clientWidth / 2, view.clientHeight / 2) }),
       el('button', { class: 'btn small silver', text: '⌂ Fit', onclick: () => { cam = fit(); apply(); } }),
-      me.home ? el('button', { class: 'btn small green', text: '🏡 My colony', onclick: () => openColony(me.home) }) : el('button', { class: 'btn small green', text: '🚀 Found a colony', onclick: openFound })));
+      me.home ? el('button', { class: 'btn small green', text: '🏡 My colony', onclick: () => (mini ? center(spots.get(me.home).q) : openColony(me.home)) }) : el('button', { class: 'btn small green', text: '🚀 Found a colony', onclick: openFound })));
     root.appendChild(el('div', { class: 'cv-legend' },
       el('span', {}, el('span', { class: 'lg lg-mine', text: '🟢 Your colonies' }), ' · ', el('span', { class: 'lg lg-friend', text: '🏷 Friends’ colonies' }), ' · ', el('span', { class: 'lg lg-unk', text: '❔ Unexplored' }), lit(9) ? [' · ', el('span', { class: 'lg', text: '🛰️ Signals' })] : null),
-      el('span', { text: (n => `${n} ${n === 1 ? 'colony' : 'colonies'}, ${planets.filter(p => p.explored).length} of ${planets.length} planets explored. Drag to move, scroll to zoom.`)(planets.filter(p => p.owner).length) })));
+      el('span', { text: (n => `${n} ${n === 1 ? 'colony' : 'colonies'}, ${planets.filter(p => p.explored).length} of ${planets.length} planets explored. ${mini ? 'Drag to move, pinch to zoom, tap a planet' : 'Drag to move, scroll to zoom'}.`)(planets.filter(p => p.owner).length) })));
     mapPlanets = new Map(planets.map(p => [p.id, p]));
     for (const tr of r.body.traffic || []) {
       const node = el('div', { class: 'cv-traffic' }, shipSVG(tr.cls, tr.paint, 30), el('span', { class: 'who', text: tr.mine ? tr.name : tr.owner }));
@@ -977,10 +991,16 @@ window.AeroCiv = function (A) {
       at(); live.push(at);
       world.appendChild(node);
     }
-    if (window.AeroScene) mapFx(root, world, systems, planets, r.body.traffic || [], select);
+    if (window.AeroScene) mapFx(root, world, systems, planets, r.body.traffic || [], p => { select(p); reveal(p.id); });
     const want = focusId || mapSel || (framed() && me.home), sig = sigs.find(g => g.id === want);
     const sel = planets.find(p => p.id === want) || (framed() && !sig ? planets.find(p => p.id === me.home) : null); // the signal we looked at may be gone
     if (sig) selectSignal(sig); else if (sel) select(sel);
+    if (mini && !(again && hadCam)) { // the whole galaxy is too small to read on a phone: start at your own colony, or at the place you came to see
+      const go = focusId || (hadCam ? null : (sel || sig || {}).id || me.home);
+      if (!hadCam) cam = go ? { ...cam, k: 1 } : fit();
+      apply(); if (spots.has(go)) center(spots.get(go).q);
+      reveal(mapSel);
+    }
   }
 
   // ---------- Stage 4: star map life (visual only; positions and times come from the server) ----------
@@ -1138,16 +1158,16 @@ window.AeroCiv = function (A) {
     root.insertBefore(box, root.querySelector('.gx-bar'));
     body.scrollTop = sy;
   }
-  // Phones: Build and Farm as their own screens. The same cards and rules as the colony panel's tabs.
+  // Phones: Build, Farm and Mining as their own screens. The same cards and rules as the colony panel's tabs.
   function drawWork() {
     const c = colony, keep = document.querySelector('.cv-mini .body'), sy = keep && keep.dataset.work === phoneView + c.planet.id ? keep.scrollTop : 0;
     if (!c.own) { phoneView = 'defense'; return drawDefense(); } // someone else's colony: nothing to build or farm there
-    const farming = phoneView === 'farm', root = frame('colony', farming ? '🌱 Farm' : '🔨 Build'), body = el('div', { class: 'body', 'data-work': phoneView + c.planet.id });
+    const [title, fill] = { farm: ['🌱 Farm', farm], mine: ['⛏️ Mining', mine] }[phoneView] || ['🔨 Build', build], root = frame('colony', title), body = el('div', { class: 'body', 'data-work': phoneView + c.planet.id });
     resBar(root);
     const box = el('div', { class: `win cv-mini cv-work cv-${phoneView}` });
     if (me.colonies.length > 1 && !mapPlanets.size) loadPlanets().then(() => { if (current === 'colony' && MINI() && phoneView !== 'defense' && mapPlanets.size) drawWork(); }); // their names
     if (me.colonies.length > 1) box.appendChild(el('div', { class: 'tabs' }, me.colonies.map(id => el('button', { class: 'tab' + (id === c.planet.id ? ' on' : ''), text: planetName(id), onclick: () => openColony(id) }))));
-    (farming ? farm : build)(body, c);
+    fill(body, c);
     box.appendChild(body);
     root.insertBefore(box, root.querySelector('.gx-bar'));
     body.scrollTop = sy;
@@ -2078,7 +2098,7 @@ window.AeroCiv = function (A) {
     }
     const mines = c.buildings.filter(b => b.kind === 'mine');
     body.appendChild(el('div', { class: 'pane-title', style: { padding: '10px 0 4px' }, text: 'Your mines' }));
-    if (!mines.length) body.append(el('p', { text: 'No Mining Facility yet.' }), el('button', { class: 'btn small green', text: '🔨 Go to Build', onclick: () => { colTab = 'build'; drawColony(); } }));
+    if (!mines.length) body.append(el('p', { text: 'No Mining Facility yet.' }), el('button', { class: 'btn small green', text: '🔨 Go to Build', onclick: () => { colTab = phoneView = 'build'; drawColony(); } }));
     const busy = c.buildings.filter(b => b.done).length >= d.builders;
     for (const b of mines) {
       const sel = el('select', { disabled: !b.level, onchange: e => act('mine', { building: b.id, deposit: Number(e.target.value) }) },
@@ -2093,7 +2113,7 @@ window.AeroCiv = function (A) {
           dep && b.level ? el('div', { style: { color: '#3d6584' }, text: `Making about ${rate} ${R(dep.res).name}/h` }) : null),
         acts));
     }
-    body.appendChild(el('p', { style: { fontSize: '12px', color: '#3d6584' }, text: 'Mines keep digging while you’re away, until storage is full. Collect on the Overview tab. Several mines on one deposit add up.' }));
+    body.appendChild(el('p', { style: { fontSize: '12px', color: '#3d6584' }, text: `Mines keep digging while you’re away, until storage is full. ${MINI() ? 'Collect from Home' : 'Collect on the Overview tab'}. Several mines on one deposit add up.` }));
   }
 
 
@@ -3179,11 +3199,11 @@ window.AeroCiv = function (A) {
     const inputs = {}, pts = k => ST.EV_POINTS[k] * ((o && o.weight && o.weight[k]) ?? 1); // food and energy count less in a project
     const box = el('div', { class: 'cv-give' });
     for (const k of keys) {
-      const inp = el('input', { type: 'number', min: 0, max: Math.floor(me.res[k]), placeholder: '0' });
+      const inp = el('input', { type: 'number', inputmode: 'numeric', min: 0, max: Math.floor(me.res[k]), placeholder: '0' });
       inputs[k] = inp;
       box.appendChild(el('label', { title: `${R(k).name}: ${pts(k)} point${pts(k) === 1 ? '' : 's'} each` }, `${R(k).icon} `, inp, el('small', { text: `×${pts(k)}` })));
     }
-    const bubIn = o && o.bub && bubbles() > 0 ? el('input', { type: 'number', min: 0, max: bubbles(), placeholder: '0' }) : null;
+    const bubIn = o && o.bub && bubbles() > 0 ? el('input', { type: 'number', inputmode: 'numeric', min: 0, max: bubbles(), placeholder: '0' }) : null;
     if (bubIn) box.appendChild(el('label', { title: `Bubbles: ${LT().bubblePoints} points each` }, '🫧 ', bubIn, el('small', { text: `×${LT().bubblePoints}` })));
     return el('div', {}, box, el('button', { class: 'btn small green', text: o ? o.label : '🏮 Give to the Lantern', onclick: () => {
       const give = {};
@@ -3218,7 +3238,7 @@ window.AeroCiv = function (A) {
   const sellAmt = {}; // what is typed in the Market's sell boxes; it survives a redraw
   function sellBox(it) { // stage 25: any amount, at one set rate
     const have = Math.floor(me.res[it.res] || 0), most = Math.min(have, it.sellMax); if (sellAmt[it.res] === undefined) sellAmt[it.res] = String(it.amt);
-    const inp = el('input', { type: 'number', min: 1, step: 1, class: 'cv-selln', value: sellAmt[it.res], 'aria-label': `How much ${R(it.res).name} to sell` }), btn = el('button', { class: 'btn tiny sell' }), note = el('small', { class: 'cv-sellnote' });
+    const inp = el('input', { type: 'number', inputmode: 'numeric', min: 1, step: 1, class: 'cv-selln', value: sellAmt[it.res], 'aria-label': `How much ${R(it.res).name} to sell` }), btn = el('button', { class: 'btn tiny sell' }), note = el('small', { class: 'cv-sellnote' });
     const num = () => (/^\d+$/.test(inp.value) ? Number(inp.value) : 0);
     const show = () => { const n = num(), pay = Math.floor(n * it.rate + 1e-6); btn.textContent = `Sell · ${amtList({ money: pay })}`; btn.disabled = !pay || n > most;
       note.textContent = !n ? 'Type an amount' : n > have ? `You have ${fmtN(have)}` : n > it.sellMax ? `Takes ${fmtN(it.sellMax)} now` : !pay ? 'Too little to pay for' : `Takes up to ${fmtN(it.sellMax)}`; };
@@ -3232,7 +3252,7 @@ window.AeroCiv = function (A) {
     if (buyAmt[it.res] === undefined) buyAmt[it.res] = String(it.amt);
     const cost = n => Math.max(1, Math.ceil(n * it.buyRate - 1e-6)), money = Math.floor(me.res.money || 0);
     let most = Math.min(it.buyMax, Math.floor((money + 1e-6) / it.buyRate)); while (most > 0 && cost(most) > money) most--;
-    const inp = el('input', { type: 'number', min: 1, step: 1, class: 'cv-buyn', value: buyAmt[it.res], 'aria-label': `How much ${R(it.res).name} to buy` }), btn = el('button', { class: 'btn tiny buy' }), note = el('small', { class: 'cv-buynote' });
+    const inp = el('input', { type: 'number', inputmode: 'numeric', min: 1, step: 1, class: 'cv-buyn', value: buyAmt[it.res], 'aria-label': `How much ${R(it.res).name} to buy` }), btn = el('button', { class: 'btn tiny buy' }), note = el('small', { class: 'cv-buynote' });
     const num = () => (/^\d+$/.test(inp.value) ? Number(inp.value) : 0);
     const show = () => { const n = num(), c = n ? cost(n) : 0; btn.textContent = `Buy · ${amtList({ money: c })}`; btn.disabled = !n || n > it.buyMax || c > money;
       note.textContent = !it.buyMax ? `None left · ${when(it.buyNext)}` : !n ? 'Type an amount' : n > it.buyMax ? `Sells ${fmtN(it.buyMax)} now` : c > money ? `You have ${amtList({ money })}` : `Sells up to ${fmtN(it.buyMax)}`; };
@@ -3295,7 +3315,7 @@ window.AeroCiv = function (A) {
     const tb = el('div', { class: 'cv-sec cv-tickers' }, el('h4', { text: '🔭 Tickers' }));
     if (X.mk) tb.replaceChildren(); else if (!X.biz.length) tb.appendChild(el('p', { style: { fontSize: '12px' }, text: 'Nobody has opened a business yet. Be the first!' }));
     for (const b of X.mk ? [] : X.biz) {
-      const kind = K.kinds[b.kind], q = el('input', { type: 'number', min: '1', value: '10', class: 'cv-qty', 'aria-label': 'How many shares' });
+      const kind = K.kinds[b.kind], q = el('input', { type: 'number', inputmode: 'numeric', min: '1', value: '10', class: 'cv-qty', 'aria-label': 'How many shares' });
       const tags = [b.mood === 'boom' ? '🚀 BOOM' : b.mood === 'bust' ? '🚨 PANIC' : '', b.broke ? '💥 BUST' : '', b.tier ? K.tierNames[b.tier] : '', b.mine ? 'yours' : ''].filter(Boolean);
       const r = el('div', { class: 'cv-tick' + (b.broke ? ' broke' : ''), 'data-biz': b.id },
         el('div', { class: 'nm' }, el('b', { text: `${kind.icon} ${b.name}` }), el('span', { class: 'tk', text: b.tick }), el('small', { text: ` ${kind.name} on ${b.where} · ${b.owner}` }), ...tags.map(t => el('span', { class: 'cv-tag', text: t }))),
@@ -3308,7 +3328,7 @@ window.AeroCiv = function (A) {
       tb.appendChild(r);
     }
     for (const c of X.mk ? [] : X.cols.filter(c => c.tick)) {
-      const q = el('input', { type: 'number', min: '1', value: '10', class: 'cv-qty', 'aria-label': 'How many shares' });
+      const q = el('input', { type: 'number', inputmode: 'numeric', min: '1', value: '10', class: 'cv-qty', 'aria-label': 'How many shares' });
       tb.appendChild(el('div', { class: 'cv-tick col', 'data-col': c.planet },
         el('div', { class: 'nm' }, el('b', { text: `🪐 ${c.name}` }), el('span', { class: 'tk', text: c.tick }), el('small', { text: ' planet ticker · no dividend' }), el('span', { class: 'cv-tag ' + c.status.toLowerCase(), text: c.status }), c.war ? el('span', { class: 'cv-tag', text: '⚔️ war' }) : null),
         el('div', { class: 'px' }, el('b', { text: c.index.toFixed(1) }), el('span', { class: c.ch >= 0 ? 'up' : 'down', text: ` ${pctTxt(c.ch)}` })),
@@ -3375,7 +3395,7 @@ window.AeroCiv = function (A) {
       if (!V.liners.length || !V.to.length) { box.appendChild(el('div', { class: 'cv-deal' }, el('span', { text: `💼 CEO ${m.ceo} of ${m.name} is ready. ${!V.liners.length ? 'Build a Tourist Liner, or bring one home, to send the CEO out.' : 'No other player has a colony to visit yet.'}` }))); continue; }
       const ship = el('select', { 'aria-label': 'Liner' }, V.liners.map(s => el('option', { value: s.id, text: `🛳️ ${s.name} (at ${s.at})` })));
       const to = el('select', { 'aria-label': 'Colony to visit' }, V.to.map(c => el('option', { value: c.id, text: `${c.name} (${c.owner})` })));
-      const money = el('input', { type: 'number', min: String(C.floor), max: String(m.max), step: '500', value: String(Math.min(m.max, Math.max(C.floor, Math.round(m.max / 2 / 500) * 500))), class: 'cv-qty', 'aria-label': 'Money to ask for' });
+      const money = el('input', { type: 'number', inputmode: 'numeric', min: String(C.floor), max: String(m.max), step: '500', value: String(Math.min(m.max, Math.max(C.floor, Math.round(m.max / 2 / 500) * 500))), class: 'cv-qty', 'aria-label': 'Money to ask for' });
       const lock = el('select', { 'aria-label': 'Lock' }, [0, 12, 24, 48, 72].filter(h => h <= C.lockMaxH).map(h => el('option', { value: String(h), text: h ? `🔒 ${h} h lock` : 'No lock' })));
       box.appendChild(el('div', { class: 'cv-deal', 'data-biz': m.biz }, el('div', { text: `💼 CEO ${m.ceo} of ${m.name} (ask for up to 🪙 ${fmtN(m.max)})` }),
         el('div', { class: 'cv-ceoform' }, ship, to, money, lock,
@@ -3390,7 +3410,7 @@ window.AeroCiv = function (A) {
     const I = X.offersIn || [], O = X.offersOut || [], B = X.bw || [], D = K.deals; if (!I.length && !O.length && !B.length && !X.full) return;
     const box = el('div', { class: 'cv-sec cv-deals' }, el('h4', { text: '💼 Business deals' }),
       el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: X.full ? `Buy a player's business: make an offer (any price; the Money is held until they answer, ${D.offerDays} days at most), or start a bidding war. A bidding war lasts ${D.bidHours} hours: the attacker wins with at least ${D.bidMul}× what the owner put in. The winner's Money goes into the business's shares; the loser gets ${Math.round(D.bidBack * 100)}% back. After a bidding war you wait ${D.bidCool} days to start another.${X.bwNext ? ` You can start one again in ${fmtDur(X.bwNext - now())}.` : ''}` : 'Offers and bidding wars open once every AI business has been taken over.' }));
-    const money = (v, cls) => el('input', { type: 'number', min: '1', step: '1000', value: String(v), class: 'cv-qty ' + cls, 'aria-label': 'Money' });
+    const money = (v, cls) => el('input', { type: 'number', inputmode: 'numeric', min: '1', step: '1000', value: String(v), class: 'cv-qty ' + cls, 'aria-label': 'Money' });
     for (const o of I) box.appendChild(el('div', { class: 'cv-deal in', 'data-offer': o.id }, el('span', { text: `💼 ${o.from} offers 🪙 ${fmtN(o.money)} for ${o.name} (runs out in ${fmtDur(o.ends - now())}) ` }),
       el('button', { class: 'btn tiny green yes', text: '✓ Accept', onclick: () => hubAct('bizanswer', { offer: o.id, yes: true }, () => { ding([523, 784]); toast(`💼 Sold ${o.name} to ${o.from}.`); }) }),
       el('button', { class: 'btn tiny no', text: '✕ Decline', onclick: () => hubAct('bizanswer', { offer: o.id, yes: false }) })));
@@ -3418,7 +3438,7 @@ window.AeroCiv = function (A) {
   }
   function dealRow(b, X, K) { // under a player's business when every AI business is gone: an offer, or a bidding war
     const min = (X.minBid || {})[b.id]; if (!X.full || !min || b.mine || !b.owner) return null;
-    const busy = (X.bw || []).some(w => w.biz === b.id), off = el('input', { type: 'number', min: '1', step: '1000', value: String(min), class: 'cv-qty cv-offer', 'aria-label': 'Offer' }), bid = el('input', { type: 'number', min: String(min), step: '1000', value: String(min), class: 'cv-qty cv-bid', 'aria-label': 'Bidding war stake' });
+    const busy = (X.bw || []).some(w => w.biz === b.id), off = el('input', { type: 'number', inputmode: 'numeric', min: '1', step: '1000', value: String(min), class: 'cv-qty cv-offer', 'aria-label': 'Offer' }), bid = el('input', { type: 'number', inputmode: 'numeric', min: String(min), step: '1000', value: String(min), class: 'cv-qty cv-bid', 'aria-label': 'Bidding war stake' });
     return el('div', { class: 'act deal' }, off, el('button', { class: 'btn tiny offer', text: '💼 Make an offer', onclick: () => hubAct('bizoffer', { biz: b.id, money: +off.value || 0 }, () => toast(`💼 Offer sent to ${b.owner}.`)) }),
       bid, el('button', { class: 'btn tiny bidwar', disabled: busy || !!X.bwNext, title: `At least 🪙 ${fmtN(min)} to start.`, text: busy ? '⚔️ Bidding war on' : '⚔️ Bidding war', onclick: () => hubAct('bizbid', { biz: b.id, money: +bid.value || 0 }, () => { ding([392, 523]); toast(`⚔️ Bidding war for ${b.name} started.`); }) }));
   }
@@ -3436,7 +3456,7 @@ window.AeroCiv = function (A) {
     const sec = el('div', { class: 'cv-sec cv-tickers' }, el('h4', { text: '🔭 Planets and tickers' })), step = Math.round(24 / K.mk.hours), chg = (h, n) => h.length > 1 ? 100 * (h[h.length - 1] / h[Math.max(0, h.length - 1 - n)] - 1) : 0, cls = v => v >= 0 ? 'up' : 'down';
     if (!exOpen || (exOpen !== '-' && !M.cities[exOpen])) exOpen = X.cols[0] && X.cols[0].planet;
     const trade = (what, sid, o) => { // buy and sell, for a business or a planet
-      const q = el('input', { type: 'number', min: '1', value: '10', class: 'cv-qty', 'aria-label': 'How many shares' }), n = () => Math.max(1, Math.floor(+q.value || 1));
+      const q = el('input', { type: 'number', inputmode: 'numeric', min: '1', value: '10', class: 'cv-qty', 'aria-label': 'How many shares' }), n = () => Math.max(1, Math.floor(+q.value || 1));
       const act = el('div', { class: 'act' }, q, el('button', { class: 'btn tiny buy', text: 'Buy', onclick: () => { const m0 = me.res.money, k = n(); hubAct('extrade', { ...what, n: k }, () => { ding([660, 880]); toast(`🎩 Bought ${k} ${o.tick} for 🪙 ${fmtN(Math.round(m0 - me.res.money))}.`); }); } }),
         el('button', { class: 'btn tiny buy buymax', text: 'Buy max', title: 'Buy as many as your Money and your cap allow', onclick: () => { const m0 = me.res.money; hubAct('extrade', { ...what, max: true }, () => { ding([660, 880]); toast(`🎩 Bought all the ${o.tick} you could for 🪙 ${fmtN(Math.round(m0 - me.res.money))}.`); }); } }));
       if (o.held) {
@@ -3513,7 +3533,7 @@ window.AeroCiv = function (A) {
         if (list.length >= 4) return;
         const sel = el('select', {}, resKeys.map(k => el('option', { value: k, text: `${R(k).icon} ${R(k).name}` })));
         sel.value = resKeys[list.length] || 'metal';
-        const n = el('input', { type: 'number', min: 1, placeholder: 'how many' });
+        const n = el('input', { type: 'number', inputmode: 'numeric', min: 1, placeholder: 'how many' });
         list.push([sel, n]);
         wrap.insertBefore(el('div', { class: 'row' }, sel, n), plus);
       };
@@ -3556,8 +3576,8 @@ window.AeroCiv = function (A) {
     const K = ST.contract, cs = hub.contracts || [];
     const payRows = rows('I pay now');
     const res = el('select', {}, resKeys.map(k => el('option', { value: k, text: `${R(k).icon} ${R(k).name}` }))); res.value = 'metal';
-    const share = el('input', { type: 'number', min: K.minShare, max: K.maxShare, value: 20, style: { width: '60px' } });
-    const hours = el('input', { type: 'number', min: K.minHours, max: K.maxHours, value: 4, style: { width: '60px' } });
+    const share = el('input', { type: 'number', inputmode: 'numeric', min: K.minShare, max: K.maxShare, value: 20, style: { width: '60px' } });
+    const hours = el('input', { type: 'number', inputmode: 'numeric', min: K.minHours, max: K.maxHours, value: 4, style: { width: '60px' } });
     const to = el('select', {}, el('option', { value: '', text: '🌍 Everyone' }), hub.players.map(n => el('option', { value: n, text: `👤 ${n}` })));
     body.appendChild(el('div', { class: 'cv-sec cv-contract' }, el('h4', { text: '📜 Output contracts' }),
       el('div', { style: { fontSize: '11px', color: '#3d6584', margin: '0 0 6px' }, text: `Pay upfront, and get a share of the other player's production of one resource for a while. They get ${K.graceMin} minutes to use your payment before the share starts. A player can sell at most ${K.maxTotal}% of one resource at once. Unsigned offers come back after ${ST.tradeHours} hours.` }),
@@ -3802,7 +3822,7 @@ window.AeroCiv = function (A) {
   };
   const NAV_TIP = {
     galaxy: 'Your pet’s little galaxy from the chat app.', map: 'The shared Star Map: every player’s colonies, unexplored planets, flying ships and alien raids.',
-    colony: 'Your colony: build, farm, mine and collect.', research: 'The technology tree: permanent upgrades for everything you do.',
+    colony: 'Your colony: build, farm, mine and collect.', mine: 'Choose what each mine digs, and upgrade your mines.', research: 'The technology tree: permanent upgrades for everything you do.',
     hangar: 'Build and manage your spaceships.', hub: 'Daily crate, goals, the month, elite raids, the Market and Exchange, trading, the shop, events and the leaderboard.',
     logi: 'Total output of every colony per hour, what is stored, and what contracts send or bring in.',
     pres: 'Dress up your president: the little leader who stands in your colony. Fancy outfits cost Money.',
@@ -4137,6 +4157,11 @@ window.AeroCiv = function (A) {
 
   // ---------- live events from the server ----------
   function desktop(text) { if (window.aero) window.aero.notify('alert', '🚀 Star Colonies', text); }
+  // on a phone a redraw would close the keyboard under your thumbs: live redraws wait until you stop typing
+  const whenIdle = (fn, ms, slot) => setTimeout(() => {
+    const a = document.activeElement;
+    if (MINI() && a && a.matches('#galaxy input:not([type=checkbox]):not([type=radio]), #galaxy textarea')) onEvent[slot] = whenIdle(fn, 1000, slot); else if ($('galaxy').classList.contains('civ')) fn();
+  }, ms);
   function onEvent(dt) {
     if (dt.kind === 'galaxy2') { // the admin started Galaxy 2.0: everyone starts again, like a new game
       me = null; closeTutMenu();
@@ -4165,11 +4190,11 @@ window.AeroCiv = function (A) {
     if (dt.kind === 'exp' && current === 'map' && $('galaxy').classList.contains('civ') && !document.querySelector('.cv-sigplan input[type=checkbox]:checked')) { clearTimeout(onEvent.x); onEvent.x = setTimeout(() => { if (current === 'map') openMap(mapSel); }, 500); } // not while somebody is picking ships
     if (['event', 'eventprogress', 'trades', 'nest', 'ark', 'exp', 'orders', 'museum'].includes(dt.kind) && current === 'hub' && $('galaxy').classList.contains('civ')) {
       clearTimeout(onEvent.h);
-      onEvent.h = setTimeout(() => openHub(), 500);
+      onEvent.h = whenIdle(() => { if (current === 'hub') openHub(); }, 500, 'h');
     }
     if (['player', 'battle', 'invasion'].includes(dt.kind) && $('galaxy').classList.contains('civ')) {
       clearTimeout(onEvent.t);
-      onEvent.t = setTimeout(() => { if (current === 'research') openResearch(); else if (current === 'hangar') openHangar(); else if (current === 'hub') openHub(); else if (current === 'map') openMap(mapSel); else if (current === 'colony' && colony) openColony(colony.planet.id); }, 400);
+      onEvent.t = whenIdle(() => { if (current === 'research') openResearch(); else if (current === 'hangar') openHangar(); else if (current === 'hub') openHub(); else if (current === 'map') openMap(mapSel); else if (current === 'colony' && colony) openColony(colony.planet.id); }, 400, 't');
     }
     if (dt.kind === 'walkers' && guestFeed) guestFeed(dt.planet, dt.list || [], dt.ownerHere);
     if (dt.kind === 'ceo' && $('galaxy').classList.contains('civ')) { toast('💼 A CEO has landed on your colony with an investment offer. Click the CEO to see it.', { ms: 6000 }); if (current === 'colony' && colony && colony.planet.id === dt.planet) openColony(dt.planet); }

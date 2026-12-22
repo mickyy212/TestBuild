@@ -116,6 +116,7 @@
     if (vv && vv.offsetTop) scrollTo(0, 0);
     html.style.setProperty('--appTop', (vv ? Math.round(vv.offsetTop) : 0) + 'px'); // an iPhone slides the page up under the keyboard: the chat follows the part you can see
     if (kb !== was || kb) newest(kb && !was);
+    if (kb && !was) showField();
   }
   // The message list gets shorter when the keyboard opens, which would leave the newest messages below its edge. Opening the keyboard
   // always shows the newest ones; after that a list only stays at the end if it was there (so you can scroll up while you type).
@@ -126,9 +127,21 @@
     const go = [...lists()].filter(n => all || atEnd.get(n) !== false), down = () => go.forEach(n => { n.scrollTop = n.scrollHeight; });
     down(); requestAnimationFrame(down); // once more when the new height is laid out
   }
+  // Star Colonies: the amount you type stays in view, in the middle of what is left above the keyboard
+  const field = n => n && n.matches && n.matches('#galaxy input:not([type=checkbox]):not([type=radio]), #galaxy textarea');
+  function showField() {
+    const n = document.activeElement; if (!field(n)) return;
+    requestAnimationFrame(() => {
+      let box = n.parentElement; while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+      if (!box) return;
+      const r = n.getBoundingClientRect(), b = box.getBoundingClientRect(); box.scrollTop += (r.top + r.bottom - b.top - b.bottom) / 2;
+    });
+  }
   const typing = n => n && n.matches && n.matches('input, textarea') && n.closest('.composer, .win.float form');
   document.addEventListener('focusin', e => { // iPhones can report the new size late, or not at all
-    if (!html.classList.contains('phone') || !typing(e.target)) return;
+    if (!html.classList.contains('phone')) return;
+    if (field(e.target)) { for (const ms of [100, 350, 700]) setTimeout(() => { fit(); if (ms !== 700) showField(); }, ms); return; }
+    if (!typing(e.target)) return;
     for (const ms of [100, 350, 700]) setTimeout(() => { fit(); if (ms === 350) newest(true); }, ms);
   });
   document.addEventListener('focusout', () => { if (html.classList.contains('phone')) setTimeout(fit, 150); });

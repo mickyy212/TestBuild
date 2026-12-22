@@ -7,7 +7,7 @@ How AeroChat is built and what went wrong before. These are notes, not rules. Th
 
 **Stage 40: one person, several devices.** A session is one device. Use `tell(key, event, data)` for news to a person (all their devices), `send(session, ...)` only for one device, `onePer(list)` when counting people, and compare `.key`, not sessions, to ask "is this me?".
 
-**Stage 41: phones.** Star Colonies on a phone is menus only: `checkin.js` (Home, timers) and `civ-ui.js` with `MINI()`. Menus (Block 2): Home, Hub, Build, Farm, Research, Logistics, Hangar, Defense; no colony view or star map. `drawColony` draws `drawDefense` or `drawWork` (Build, Farm). The keyboard: `phone.js` sets `--appH`/`--appTop` and keeps the newest messages in view. Test: `ui-mini-test`.
+**Stage 41: phones.** Star Colonies on a phone is menus only: `checkin.js` (Home, timers) and `civ-ui.js` with `MINI()`. Menus (Block 3): Home, Hub, Build, Farm, Mining, Research, Logistics, Hangar, Defense, Star Map; no colony view. `drawColony` draws `drawDefense` or `drawWork` (Build, Farm, Mining). The keyboard: `phone.js` sets `--appH`/`--appTop` and keeps the newest messages in view, or in Star Colonies the box you type in (`showField`); live redraws wait while you type (`whenIdle`). Every text box needs a 16px font, or iPhones zoom in. Test: `ui-mini-test`.
 
 ## Where things live
 | What | File | Notes |

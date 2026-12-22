@@ -35,7 +35,7 @@ html.phone .composer { gap: 6px; }
 html.phone #msgIn { min-height: 44px; height: 44px; }
 html.phone #log { -webkit-overflow-scrolling: touch; }
 /* iPhones zoom into any text box under 16px: keep them at 16px */
-html.phone input[type="text"], html.phone input[type="password"], html.phone input:not([type]), html.phone textarea, html.phone select { font-size: 16px !important; }
+html.phone input[type="text"], html.phone input[type="number"], html.phone input[type="password"], html.phone input:not([type]), html.phone textarea, html.phone select { font-size: 16px !important; }
 
 /* windows (DMs, profile, shops, info…) open full screen; ✕ goes back */
 html.phone .win.float { left: 0 !important; top: var(--appTop, 0px) !important; width: 100vw !important; height: var(--appH, 100dvh) !important; max-width: none !important; max-height: none !important;
@@ -179,3 +179,16 @@ html.phone #galaxy.civ .cv-work .cv-row { flex-wrap: wrap; } html.phone #galaxy.
 html.phone #galaxy.civ .cv-lres { font-size: 13px; margin-bottom: 8px; } html.phone #galaxy.civ .cv-lres h4 { margin: 0 0 2px; font-size: 15px; }
 html.phone #galaxy.civ .cv-lres .col { padding-left: 10px; color: #3d6584; } html.phone #galaxy.civ .cv-lres .pos { color: #2f7d14; } html.phone #galaxy.civ .cv-lres .neg, html.phone #galaxy.civ .cv-lres .full { color: #b3301a; }
 @media (max-width: 400px) { html.phone #galaxy.civ .cv-nav { gap: 2px !important; } html.phone #galaxy.civ .cv-nav .btn { letter-spacing: -.4px; } html.phone #galaxy.civ .cv-nav .lbl { font-size: 9.5px !important; } }
+/* Block 3: ten menus in two rows of five */
+html.phone #galaxy.civ .cv-nav { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)); } html.phone #galaxy.civ .cv-nav .btn { min-height: 38px !important; } html.phone #galaxy.civ .cv-nav .lbl { font-size: 11px !important; letter-spacing: 0; }
+html.phone #galaxy.civ .cv-mine .cv-row select { width: 100%; min-height: 44px; font-size: 16px; }
+/* typing in Star Colonies: only the page and the keyboard, so the amount, its button and its note stay readable */
+html.phone.kb #galaxy.civ .gx-bar, html.phone.kb #galaxy.civ .cv-res, html.phone.kb #galaxy.civ .cv-hub > .titlebar, html.phone.kb #galaxy.civ .cv-hub > .tabs, html.phone.kb #galaxy.civ .cv-mini > .tabs { display: none !important; }
+/* the star map: fills the page under the menus; a planet's card slides over its lower half */
+html.phone #galaxy.civ .cv-map { order: 2; position: relative !important; inset: auto !important; flex: 1 1 0; min-height: 0; overflow: hidden; border-radius: 10px; }
+html.phone #galaxy.civ .ph-alert:not(.top) { order: 1; position: static !important; transform: none !important; animation: none; flex: none; max-width: none; margin: 0; font-size: 13px; } html.phone #galaxy.civ .ph-alert:not(.top) .defbtn { min-height: 40px; margin-left: auto; }
+html.phone #galaxy.civ .cv-legend { order: 3; position: static !important; flex: none; font-size: 11px; padding: 3px 8px !important; box-sizing: border-box; }
+html.phone #galaxy.civ .cv-zoom { order: 4; position: static !important; flex: none; gap: 6px; } html.phone #galaxy.civ .cv-zoom .btn { flex: 1 1 auto; min-height: 42px !important; font-size: 14px !important; }
+html.phone #galaxy.civ .cv-card { top: auto !important; left: calc(6px + env(safe-area-inset-left)) !important; right: calc(6px + env(safe-area-inset-right)) !important; bottom: calc(6px + env(safe-area-inset-bottom)) !important; width: auto !important; max-width: none !important; max-height: 52% !important; display: flex; flex-direction: column; box-sizing: border-box; }
+html.phone #galaxy.civ .cv-card .titlebar { flex: none; } html.phone #galaxy.civ .cv-card .xbtn { min-width: 44px; min-height: 36px; font-size: 17px; }
+html.phone #galaxy.civ .cv-card .body { flex: 1 1 auto; min-height: 0; overflow-x: hidden; -webkit-overflow-scrolling: touch; } html.phone #galaxy.civ .cv-card .cv-pick label { min-height: 40px; } html.phone #galaxy.civ .cv-card .cv-pick input { width: 22px; height: 22px; flex: none; }
