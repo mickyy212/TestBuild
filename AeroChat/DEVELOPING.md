@@ -273,3 +273,7 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - Cloud session: `node tools/cloud-setup.js` sets up the tests in one go.
 - In a test, wait for the thing to appear (loop with a limit) instead of a fixed pause.
 - PDF viewer (DM "View" button): pdf.js 4.10.38 lives in `public/art/pdfjs-lib.png` + `pdfjs-worker.png` (really .mjs files; the /art route serves new files without a restart). The page fetches them and imports from blob URLs, so the CSP has `blob:` in script-src + `worker-src blob:`. Test: ui-pdf-test (port 8806). If server.js is ever changed anyway, a proper /pdfjs/ route would be cleaner.
+### Stage 37 (pictures + phone app, prepared 2026-12-21)
+- "Phone" must mean a touch or mobile device, not just a narrow window: a width-only query put the phone layout on small PC browser windows.
+- `ui-phone-test` only fakes a phone's size and user agent in Electron. It doesn't replace a try on a real Android phone and iPhone.
+- On Linux, run the tests in a throwaway copy with the `C:/Users/Fekre/aero-chat` paths rewritten. `pet-together-test` "only grown-ups" failed with and without Stage 37.
