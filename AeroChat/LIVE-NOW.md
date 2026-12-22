@@ -1,6 +1,16 @@
 # What the live server runs (read this first)
 
-## 2026-12-22 01:11 UTC: Stage 37 "Pictures and the phone app" is live (read this first)
+## 2026-12-22 01:40 UTC: Stage 38 "Phone notifications" is live (read this first)
+- **Live** = branch `claude/stage-38-push` (worktree `C:\Users\Fekre\ClaudeFiles\aero-stage38`), code 1e68d5d, on top of Stage 37 (9b0db2d). `CFG.lightStage` still 36. Sent with the send file (dry run, stopped at YES) then `node tools/sync.js server`; Joey said yes. 6 files: server.js, whatsnew.js, public/index.html, phone.css, push.js, sw.js.
+- **In it:** web push (own VAPID key, RFC 8291/8292 in `server.js`, no packages) for TCs/groups, @mentions and friend requests/accepts while a phone isn't showing the chat. Body says who and what kind, never the text. Switch: Preferences > Sounds > Phone notifications (phone only) plus a one-time banner in the Home Screen app. iPhone: Home Screen app only, iOS 16.4+. Subscriptions in `acc.push` (accounts.json); key in `<data>/vapid.json` (made on first "Turn on"). What's new `push38-1`. Details: `STAGE-38-PLAN.md`.
+- Backups: server data `/opt/aerochat/backups/2026-12-22-01-40`; PC deploy files `C:\Users\Fekre\aero-chat-backup-before-stage38-2026-12-22-01-39`.
+- **Undo:** `node tools/sync.js rollback` (back to Stage 37; subscriptions stay saved and work again when re-sent).
+- Tests: `run.js node` 58/58 (worktree, and by the send file in the deploy folder); push-test (RFC 8291 example byte for byte, decrypts like a phone, VAPID signature, SSRF address check, 410 clean-up), ui-phone, ui-pic (2nd try, parallel flakiness), ui-chat, ui-dm, ui-layout, ui-msg pass.
+- Checked after: service active, page 200, push.js/sw.js/phone.css 200, sw.js has notificationclick, index loads push.js, whatsnew has push38-1, server.js has pushTo, "in sync", clean log. NOT checked: a real iPhone or Android (the real test), `vapid.json` not made yet.
+- **To do (Joey):** on the iPhone, open the Home Screen app, Preferences > Sounds > Turn on notifications, close the app, have someone send a TC. If nothing arrives: `journalctl -u aerochat | grep push` shows `push to <host> failed: <status>`.
+- Still open from Stage 37: backups and `pics/` (`sync.js server` should hard-link pics instead of copying 20 times; `backup-from-server.ps1` add `--exclude=./pics`). Droplet 5.1 GB free.
+
+## 2026-12-22 01:11 UTC: Stage 37 "Pictures and the phone app" is live
 - **Live** = branch `claude/stage-37-pictures-phone` (worktree `C:\Users\Fekre\ClaudeFiles\aero-stage37`), code 449821f, on top of Stage 36 (a1324da). `CFG.lightStage` stays 36 (no game rules changed). Sent with the send file (deploy folder 57/57, dry run, stopped at YES) then `node tools/sync.js server` from `C:\Users\Fekre\aero-chat`; Joey said "Go live". Sent 10 files: server.js, whatsnew.js, public/index.html, phone.css, phone.js, sw.js, 4 app icons in public/art.
 - **In it:** pictures in rooms, DMs and groups (`POST /pic`, `GET /pic/<id>`, files in `<data>/pics`, index `pics.json`, 10 MB each, 300 MB per person, deleted with their message/room/group); phone app (manifest, service worker, tab bar) for phones and tablets only: `phone.js` needs a touch or mobile device and not Electron, so PC windows, even narrow, keep the desktop layout. What's new `picphone-1` (at 2026-12-22T01:13:58Z).
 - Backups: server data `/opt/aerochat/backups/2026-12-22-01-11`; PC deploy files `C:\Users\Fekre\aero-chat-backup-before-stage37-2026-12-22-01-10`.

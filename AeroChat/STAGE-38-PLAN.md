@@ -1,6 +1,6 @@
 # Stage 38: push notifications on the phone app (iPhone first)
 
-**Status: built and tested, not live.** Needs Joey's YES. On top of live Stage 37 (449821f, notes 9b0db2d). No game rules change.
+**Status: LIVE since 2026-12-22 01:40 UTC** (see LIVE-NOW.md; not yet tried on a real phone). On top of live Stage 37 (449821f, notes 9b0db2d). No game rules change.
 
 ## What it does
 - A phone with the app turns it on in Preferences > Sounds > Phone notifications (and gets one nudge banner in the Home Screen app).

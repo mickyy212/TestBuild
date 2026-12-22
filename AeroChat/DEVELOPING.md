@@ -282,3 +282,9 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - The send file with empty input is a safe dry run: it updates the deploy folder, runs the node tests, prints the file list and stops at its YES prompt. Then run `node tools/sync.js server`.
 - Anything that stores growing user data (pictures) must be checked against the backups: `sync.js server` copies the whole data folder 20 times and the PC backup task tars it all.
 - `git rev-parse --short A B` fails ("Needed a single revision"): one ref per call.
+### Stage 38 (push notifications, sent 2026-12-22 01:40 UTC)
+- Web push needs no package: node `crypto` does ECDH, HKDF, AES-GCM and ES256. Check the encryption against the standard's own example (RFC 8291 appendix A) byte for byte: a test that only decrypts with your own reading of the spec proves nothing.
+- Any address a member gives the server to call (a push endpoint) must be checked against the real services' host names, or the server can be made to call anything.
+- The `/api` needs an open event stream (`s.res`), so a test account must connect first. "Away" in a test = the page said it was hidden, or the stream was closed.
+- iOS cancels a push permission if a push shows no notification, so `sw.js` always shows one and the server decides whether to send. Electron has a `PushManager` and iPhone Safari tabs don't: `delete window.PushManager` in a test to act like Safari.
+- Real push services can't be tested from here. The first real iPhone try is the test: failures are logged as `push to <host> failed: <status>`.
