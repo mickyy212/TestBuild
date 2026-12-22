@@ -43,22 +43,16 @@ Read this before changing anything. It is the process that has worked, plus the 
 4. Look at one or two screenshots (`vi-*.png` etc.) for layout problems: overlaps with the nav bar or the side panel are the usual ones.
 5. Full suite once at the end: `node tests/run.js` (~6-8 min). `node tests/run.js node` is ~1 min.
 6. `node tools/sync.js` shows what differs; `node tools/sync.js repo` copies into the repo folder; then commit + push the `aerochat` branch from `Downloads\OutThereSharedWrecks`.
-7. Going live:
-   - **Page-only change** (public/*): `node tools/sync.js hot` -> live, no restart (Joey dislikes the left/entered spam).
-   - **civ.js / server.js / pet.js changed**: back up `%APPDATA%\AeroChat` (json + Local Storage) to `data-backup-<date>-<name>`, rebuild the installer
-     (`cd desktop && npx electron-builder --win nsis`, ~2 min, run in background), copy `dist\AeroChat-Setup.exe` to Downloads,
-     **ask Joey to quit from the tray** (gentle taskkill doesn't close it; /F loses his saved sign-in), then `AeroChat-Setup.exe /S`
-     and start `%LOCALAPPDATA%\Programs\aerochat\AeroChat.exe` (silent install doesn't relaunch). Check the page on 127.0.0.1:8790 and the Funnel URL.
+7. Going live: follow step 7 and "Live server" in `AeroChat/DEVELOPING.md` on the `aerochat` branch. The live chat runs on a server, not the PC.
 
 ## Gotchas that cost time before
+- Ask before anything that restarts the live chat. Pushing the aerochat branch is pre-approved.
 - Electron tests can hang: always run with a time limit (`tests/run.js` does). If you stop one, kill only its own `electron.exe` (match the test name in the command line).
 - `civ` (the AeroCiv object) is not reachable from tests: open screens by clicking (`.cv-nav .btn`, Star Map planet `.cv-pl .tag`, "Visit" button).
 - In a **visitor's** colony scene the ground spans the full width, but the side panel still covers the right part: clamp anything that walks to the left of `.cv-side`.
 - Timing checks on the news TV: lines rotate every 4.5 s, so check within ~0.5 s of the action.
 - Older test scripts need `AEROCHAT_TEST_SIGNUP=1` (invite codes); `invite-test` must run without it.
 - When Joey sends a change mid-task, stop running tests that test the old behaviour before editing (they read the files live).
-- Ask before installing (it restarts the chat for everyone). Pushing the aerochat branch is pre-approved.
-- Going live without babysitting: start a background node watcher that waits until AeroChat.exe is gone (Joey quits from the tray), backs up %APPDATA%\AeroChat (json + Local Storage), runs AeroChat-Setup.exe /S, then starts the app. To change the live world by hand (raid, event), edit world.json in that same closed window: the running server keeps the world in memory and overwrites the file.
 - `index.html` hides every `.pane` (`display: none` unless `.on`): never use `pane` as a class name in civ screens (the Legacy boarding screen was blank because of it).
 - Copying the project with robocopy `/XD dist` also drops `desktop/node_modules/electron/dist` (no electron.exe: every ui test fails in 0 s).
 - tools/sync.js repo copies code files only: new PNGs in public/art must be copied into the repo by hand.
