@@ -1,6 +1,7 @@
 @echo off
 rem Sends Stage 38 live without Claude Code: push notifications on the phone app
-rem (TCs, @mentions and friend requests while the app is closed; iPhone first).em Stage 37 (pictures, phone app) is already live (449821f).
+rem (TCs, @mentions and friend requests while the app is closed; iPhone first).
+rem Stage 37 (pictures, phone app) is already live (449821f).
 rem Double-click it. It changes nothing on the server until you type YES.
 rem Steps: check tools, download the branch, back up and update the deploy folder,
 rem run the node tests, show what differs, ask, send, check the page.
