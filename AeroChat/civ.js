@@ -101,7 +101,8 @@ const CFG = {
   // 32 is the late game: every business makes a material, building levels 6 to 10 with a daily upkeep, a Wonder for each planet type and ship levels 6 and 7 (STAGE-32-LATE-GAME.md). Lowering lightStage to 31 switches it off.
   // 34 is a small buff to backing other players' businesses: a bigger cut and daily pay for every stake, and a Backer's bonus that lifts your own business's takings for each other player's business you back (STAGE-34-PLAN.md). Lowering lightStage to 32 switches it off. Stage 33 (the chat layout) has no game switch.
   // 36 shows the owner of a business who holds shares in it (holdersOf). Display only: no rule changes. Lowering lightStage to 35 hides it.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 36,
+  // 37 gives every player's business exactly 100 shares, each paying its holder (the owner too) Money every day (BLOCK-3.md). Lowering lightStage to 36 switches it off.
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 37,
   stagesOff: [],            // never on, whatever lightStage says
   lateStages: { 9: 26, 10: 26 }, // these stages only switch on at this lightStage
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
@@ -325,6 +326,10 @@ const CFG = {
   backBoostMax34: 0.1,      // up to this much (5 businesses)
   // stage 34: a business's CEO flies on a Tourist Liner to another player's colony and asks them to invest (STAGE-34-PLAN.md)
   ceo34: { share: 0.1, floor: 1000, stayH: 24, lockMaxH: 72, boostDays: 7, backerX: 2, ownerX: 1.5 }, // ask for up to share x the business's share value (never under floor); the pitch stays open stayH hours; an optional lock of up to lockMaxH hours; accepted shares pay backerX for boostDays, and lift the owner's takings ownerX as much
+  // stage 37: a player's business has this many shares. One is `unit` of the market's own shares, so it costs unit x the price. All of them together pay `pool` Money a day at level 1, and lvl more of that per level
+  // other players' buying lifts the price slowly: all of one day's net buying (24 h from the first trade) counts together, `per` for each share.
+  // moves: [up to this many shares, over this many days]. An upgrade lifts the price at once by lvlWorth. The owner buys shares back from players at back x the price
+  co37: { shares: 100, unit: 10, pool: 8000, lvl: 0.25, per: 0.003, moves: [[5, 1], [20, 3], [100, 7]], lvlWorth: 0.1, back: 2.5 },
   grow34: { base: 30, max: 20, res: ['money', 'food', 'metal', 'energy', 'minerals'] }, // stage 34: the daily crate, co-op events, expeditions, explorer finds and the visit tip grow with the player's Money an hour (base, the day-1 rate they were sized for), up to max times. Rare resources, Science and Bubbles stay as they were
   stakePerk31: [[0, 0], [25000, 0.5], [50000, 0.75]], // [perkPartner] the part of the business's perk: 2% for every 1,000 Money up to 25,000, then 1% for every 1,000 up to 75% at 50,000
   shipTitanium: [0, 0, 20, 60, 150, 400], // Titanium in a ship, by the tier of the research that opens it. Starter ships, Colony Pods and Cargo Ships need none, so nobody gets stuck
@@ -2439,15 +2444,26 @@ const ceoOf = b => (b.ceo = b.ceo || { name: CEO_FIRST[Math.floor(rand() * CEO_F
 const pitchMax = b => Math.max(CFG.ceo34.floor, Math.round(CFG.ceo34.share * stockValue(b) / 100) * 100);
 function stockValue(b) { // the Money's worth of this business's shares that other players can hold: what a pitch's 10% is of
   const pl = world.planets[b.planet]; if (!pl || !pl.colony) return 0;
+  if (isCo(b)) return Math.round(coUnits() * b.price);
   return Math.round(CFG.mkCap[derive(pl).tier] * Math.max(1, b.lvl || 1) ** 0.5 * CFG.capFriend24);
 }
 const pitchLive = (X, id, t = now()) => { const q = X && X.pitch && X.pitch[id]; return q && q.until > t ? q : null; }; // a pitch's boost that still runs
 // the part of a stake that came from an accepted pitch whose boost still runs (0 to 1); `have` is the shares that count
 const pitchPart = (X, id, have) => { const q = pitchLive(X, id); return q && have > 0 ? Math.min(1, q.n / have) : 0; };
+function ceoAsk(key, b, body) { // stage 37: the other kind of offer: some of the owner's own shares, for an amount of one resource (or Money) the owner names. null: fine
+  const n = Math.floor(Number(body.shares) || 0), amt = Math.floor(Number(body.amt) || 0), X = exMe(world.players[key]), have = Math.floor((X.held[b.id] || 0) / CFG.co37.unit);
+  if (!have) return `You hold no shares of ${b.name} to offer. Buy some first.`;
+  if (n < 1 || n > have) return `You can offer 1 to ${have} of your own shares.`;
+  if (!RES_KEYS.includes(body.res)) return 'Pick what you want for the shares.';
+  if (amt < 1 || amt > 1e9) return `Say how much ${RES[body.res].name} you want.`;
+  return null;
+}
 function ceoSend(key, body) {
   const me = world.players[key], E = exch(), b = get(E.biz, String(body.biz || ''));
   if (!b || b.owner !== key) return 'That isn’t your business.';
   if (b.broke) return `${b.name} is bust: rescue it first.`;
+  const swap = isCo(b) && body.kind === 'swap'; if (swap) { const e = ceoAsk(key, b, body); if (e) return e; }
+  if (isCo(b) && !swap && !coLeft(b)) return `All ${CFG.co37.shares} shares of ${b.name} are taken. You can still offer your own shares for something.`;
   const ceo = ceoOf(b); if (ceo.away) return `${ceo.name}, the CEO of ${b.name}, is already out on a trip. One pitch at a time.`;
   const ship = me.ships.find(x => x.id === String(body.ship || ''));
   if (!ship || ship.cls !== 'tourist') return 'Pick one of your Tourist Liners. The CEO travels on a Liner.';
@@ -2456,15 +2472,16 @@ function ceoSend(key, body) {
   const from = world.planets[ship.at], to = get(world.planets, String(body.planet || ''));
   if (!from) return `${ship.name} has to be at a planet first.`;
   if (!to || !to.colony || to.colony.owner === key || !world.players[to.colony.owner]) return 'Pick another player’s colony to visit.';
-  const max = pitchMax(b), money = Math.floor(Number(body.money) || 0), lockH = Math.floor(Number(body.lockH) || 0);
-  if (money < CFG.ceo34.floor || money > max) return `A pitch can ask for ${amtText({ money: CFG.ceo34.floor })} to ${amtText({ money: max })}.`;
+  const max = pitchMax(b), money = Math.floor(Number(body.money) || 0), lockH = swap ? 0 : Math.floor(Number(body.lockH) || 0);
+  if (!swap && (money < CFG.ceo34.floor || money > max)) return `A pitch can ask for ${amtText({ money: CFG.ceo34.floor })} to ${amtText({ money: max })}.`;
+  if (isCo(b) && !swap && money < CFG.co37.unit * b.price) return `Ask for at least the price of one share: ${amtText({ money: Math.ceil(CFG.co37.unit * b.price) })}.`;
   if (lockH < 0 || lockH > CFG.ceo34.lockMaxH) return `The lock can be 0 to ${CFG.ceo34.lockMaxH} hours.`;
   const fly = travelMs(dist(from, to), shipStats(ship, mods(me)).spd), t0 = now(), stay = CFG.ceo34.stayH * H, id = 'pi' + t0.toString(36) + Math.floor(rand() * 1296).toString(36);
   E.pitch = E.pitch || {};
-  E.pitch[id] = { id, biz: b.id, owner: key, host: to.colony.owner, planet: to.id, money, lockH, opens: t0 + fly, ends: t0 + fly + stay, ship: ship.id, done: null };
+  E.pitch[id] = { id, biz: b.id, owner: key, host: to.colony.owner, planet: to.id, money, lockH, opens: t0 + fly, ends: t0 + fly + stay, ship: ship.id, done: null, ...(swap ? { swap: { n: Math.floor(Number(body.shares)), res: body.res, amt: Math.floor(Number(body.amt)) } } : {}) };
   ship.mission = { type: 'ceo', pitch: id, from: ship.at, to: to.id, home: ship.at, fly, depart: t0, arrive: t0 + fly, leave: t0 + fly + stay, back: t0 + 2 * fly + stay };
   ceo.away = id;
-  logTo(key, '💼', `${ceo.name}, the CEO of ${b.name}, left on ${ship.name} for ${to.colony.ownerName}’s colony ${to.name}. The pitch asks for ${amtText({ money })}${lockH ? `, locked for ${lockH} hours` : ''}.`);
+  logTo(key, '💼', `${ceo.name}, the CEO of ${b.name}, left on ${ship.name} for ${to.colony.ownerName}’s colony ${to.name}. ${swap ? `The offer: ${Math.floor(Number(body.shares))} of your shares for ${amtText({ [body.res]: Math.floor(Number(body.amt)) })}` : `The pitch asks for ${amtText({ money })}`}${lockH ? `, locked for ${lockH} hours` : ''}.`);
   return null;
 }
 function ceoArrive(p, key, s, ms, target) {
@@ -2486,11 +2503,25 @@ function pitchAnswer(key, id, yes) {
   const home = () => { if (ship && ship.mission && ship.mission.pitch === q.id) { ship.mission.leave = t; ship.mission.back = t + ship.mission.fly; } };
   if (!b || b.broke || !o) { q.done = 'gone'; home(); return 'That business can’t take Money right now.'; }
   if (!yes) { q.done = 'no'; home(); logTo(q.owner, '💼', `${world.players[key].name} turned down ${ceoOf(b).name}’s pitch for ${b.name}. The CEO is flying home.`); return null; }
-  const p = world.players[key], X = exMe(p), n = Math.floor(q.money / b.price);
+  if (q.swap) { // shares from the owner's own pile, and the payment goes to the owner
+    const w = q.swap, me = world.players[key], Y = exMe(me), Z = exMe(o), n = w.n * CFG.co37.unit, cost = { [w.res]: w.amt };
+    if (!isCo(b) || b.owner !== q.owner || (Z.held[b.id] || 0) < n) { q.done = 'gone'; home(); return `${o.name} doesn’t have those shares any more. The CEO is flying home.`; }
+    if (heldIn(me, b.planet) + n * b.price > exCap(key, b.planet)) return `That passes your ${amtText({ money: exCap(key, b.planet) })} cap on ${exName(b.planet)}.`;
+    if (!canPay(me.res, cost)) return `The offer costs ${amtText(cost)}.`;
+    const worth = Math.round(n * b.price);
+    pay(me.res, cost); gain(o.res, cost); Z.held[b.id] -= n; if (Z.low && Z.low[b.id] > Z.held[b.id]) Z.low[b.id] = Z.held[b.id]; if (!Z.held[b.id]) delete Z.held[b.id];
+    Y.held[b.id] = (Y.held[b.id] || 0) + n; life(Y).put += w.res === 'money' ? w.amt : worth; life(Z).got += w.res === 'money' ? w.amt : worth; coNote(b, w.n);
+    q.done = 'yes'; home();
+    logTo(q.owner, '💼', `${me.name} took ${ceoOf(b).name}’s offer: ${w.n} of your ${b.name} shares for ${amtText(cost)}. The CEO is flying home.`, true);
+    exNews(`💼 ${me.name} gets ${w.n} share${w.n === 1 ? '' : 's'} of ${b.name} (${b.tick}) from its CEO.`, 'good');
+    return null;
+  }
+  const p = world.players[key], X = exMe(p), n = isCo(b) ? coFit(b, q.money) : Math.floor(q.money / b.price);
+  if (isCo(b) && !coLeft(b)) return `All ${CFG.co37.shares} shares of ${b.name} are taken.`;
   if (n < 1) return 'The shares cost more than the pitch asks for.';
   const Q = mkQuote(b, b.planet, n, false);
   if (!canPay(p.res, { money: Q.money })) return `Backing ${b.name} costs ${amtText({ money: Q.money })}.`;
-  pay(p.res, { money: Q.money }); Q.go(); life(X).put += Q.money; X.held[b.id] = (X.held[b.id] || 0) + n; // a pitch may go past your usual cap on this colony
+  pay(p.res, { money: Q.money }); Q.go(); life(X).put += Q.money; X.held[b.id] = (X.held[b.id] || 0) + n; if (isCo(b)) coNote(b, n / CFG.co37.unit); // a pitch may go past your usual cap on this colony
   X.pitch = X.pitch || {}; const was = pitchLive(X, b.id, t);
   X.pitch[b.id] = { n: (was ? was.n : 0) + n, until: t + CFG.ceo34.boostDays * 24 * H, lock: Math.max(was ? was.lock : 0, t + q.lockH * H) };
   q.done = 'yes'; home();
@@ -2505,11 +2536,79 @@ function visitorsAt(pid, viewer) { // stage 34: tourists and CEOs who are on thi
     if (ms.type === 'tour') out.push({ kind: 'tour', id: s.id, from: p.name, n: ms.tourists });
     else if (ms.type === 'ceo') {
       const q = (E.pitch || {})[ms.pitch], b = q && E.biz[q.biz]; if (!b) continue;
-      out.push({ kind: 'ceo', id: s.id, name: ceoOf(b).name, from: p.name, biz: b.name, tick: b.tick, bizKind: b.kind, lvl: b.lvl || 1, price: round(b.price, 2),
-        ...(q.host === viewer && !q.done ? { pitch: { id: q.id, money: q.money, n: Math.floor(q.money / b.price), lockH: q.lockH, ends: q.ends, boostDays: CFG.ceo34.boostDays, x: CFG.ceo34.backerX, ownerX: CFG.ceo34.ownerX } } : {}) });
+      out.push({ kind: 'ceo', id: s.id, name: ceoOf(b).name, from: p.name, biz: b.name, tick: b.tick, bizKind: b.kind, lvl: b.lvl || 1, price: round(b.price * (isCo(b) ? CFG.co37.unit : 1), 2),
+        ...(q.host === viewer && !q.done ? { pitch: { id: q.id, ...(q.swap ? { swap: q.swap } : {}), money: q.money, n: isCo(b) ? coFit(b, q.money) / CFG.co37.unit : Math.floor(q.money / b.price), lockH: q.lockH, ends: q.ends, boostDays: CFG.ceo34.boostDays, x: CFG.ceo34.backerX, ownerX: CFG.ceo34.ownerX } } : {}) });
     }
   }
   return out;
+}
+// ---------- stage 37: 100 shares in every player's business ----------
+// X.held keeps counting the market's own small shares, co37.unit of them to one company share; only trades, pitches and the page speak in company shares.
+const isCo = b => on(37) && !!b && !!b.owner;
+const coUnits = () => CFG.co37.shares * CFG.co37.unit;
+const coOut = b => Object.values(world.players).reduce((a, p) => a + ((p.ex && p.ex.held[b.id]) || 0), 0); // in players' hands
+const coLeft = b => Math.max(0, Math.floor((coUnits() - coOut(b)) / CFG.co37.unit)); // company shares nobody holds yet
+function coDay(b) { // what one company share pays a day
+  const pl = world.planets[b.planet]; if (b.broke || !pl || !pl.colony) return 0;
+  return CFG.co37.pool / CFG.co37.shares * (1 + CFG.co37.lvl * ((b.lvl || 1) - 1)) * (bizLow(b) ? CFG.bizLow31 : 1);
+}
+function coInit() { // once: old holdings become whole company shares, at most 100 in all. What doesn't fit is paid back at today's price
+  const E = exch(); if (!on(37)) { delete E.co37; return 0; }
+  if (E.co37) return 0; E.co37 = 1;
+  const U = CFG.co37.unit;
+  for (const b of Object.values(E.biz)) if (b.owner) {
+    const f = Math.min(1, coUnits() / Math.max(1, coOut(b)));
+    for (const [k, p] of Object.entries(world.players)) {
+      const X = p.ex, n = X && X.held[b.id]; if (!n) continue;
+      const keep = Math.floor(n * f / U + 1e-9) * U, money = Math.round((n - keep) * b.price);
+      if (keep) X.held[b.id] = keep; else delete X.held[b.id];
+      if (X.low && X.low[b.id] > keep) X.low[b.id] = keep;
+      if (X.pitch && X.pitch[b.id]) { X.pitch[b.id].n = Math.min(keep, Math.floor(X.pitch[b.id].n / U) * U); if (!X.pitch[b.id].n) delete X.pitch[b.id]; }
+      if (money > 0) { gain(p.res, { money }); life(X).got += money; }
+      logTo(k, '🎩', `${b.name} now has ${CFG.co37.shares} shares in all. You hold ${keep / U}${money > 0 ? `, and got ${amtText({ money })} back for the rest` : ''}.`);
+    }
+  }
+  return 1;
+}
+// a trade by somebody who isn't the owner: n company shares, under 0 when sold. It moves the price later (coMoves), never at once
+function coNote(b, n) {
+  const M = exch().mk, day = Math.round(24 / CFG.mkHours); if (!n || !M) return;
+  if (!b.win) b.win = { end: M.d + day, n: 0 };
+  b.win.n += n;
+}
+function coMoves(b, d) { // one market day: close the day's buying, then a step of every move that is on its way
+  if (b.win && d >= b.win.end) {
+    const n = Math.max(-CFG.co37.shares, Math.min(CFG.co37.shares, b.win.n)), size = CFG.co37.moves.findIndex(([top]) => Math.abs(n) <= top); delete b.win;
+    if (n) {
+      const steps = Math.round(CFG.co37.moves[size][1] * 24 / CFG.mkHours), total = 1 + CFG.co37.per * Math.abs(n);
+      (b.moves = b.moves || []).push({ f: (n > 0 ? total : 1 / total) ** (1 / steps), left: steps, n, size });
+    }
+  }
+  if (!b.moves) return;
+  for (const v of b.moves) { v.left--; b.price *= v.f; b.base = Math.min(CFG.bizTop, b.base * v.f); }
+  b.moves = b.moves.filter(v => v.left > 0); if (!b.moves.length) delete b.moves;
+}
+function coBuyBack(key, id, from, n) { // the owner can always take shares back from a player, for back x today's price. Nobody can refuse
+  const E = exch(), b = get(E.biz, id), me = world.players[key], U = CFG.co37.unit; from = String(from || '').toLowerCase(); n = Math.floor(Number(n) || 0);
+  if (!b || !isCo(b) || b.owner !== key) return 'That isn’t your business.';
+  if (b.broke) return `${b.name} is bust: rescue it first.`;
+  const p = from !== key && get(world.players, from), have = p && p.ex ? Math.floor((p.ex.held[id] || 0) / U) : 0;
+  if (!have) return 'That player holds no shares in it.';
+  if (n < 1 || n > have) return `Pick 1 to ${have} shares.`;
+  const money = Math.ceil(n * U * b.price * CFG.co37.back); if (!canPay(me.res, { money })) return `Buying back ${n} share${n === 1 ? '' : 's'} costs ${amtText({ money })}.`;
+  pay(me.res, { money }); gain(p.res, { money }); const X = p.ex, mine = exMe(me), left = X.held[id] - n * U;
+  if (left) X.held[id] = left; else delete X.held[id];
+  if (X.low && X.low[id] > left) X.low[id] = left;
+  if (X.pitch && X.pitch[id]) { X.pitch[id].n = Math.min(left, X.pitch[id].n); if (!left) delete X.pitch[id]; }
+  life(X).got += money; life(mine).put += money; mine.held[id] = (mine.held[id] || 0) + n * U;
+  logTo(from, '🎩', `${me.name} bought back ${n} of your ${b.name} shares at ${CFG.co37.back} times the price. You got ${amtText({ money })}.`, true);
+  logTo(key, '🎩', `You bought back ${n} ${b.name} share${n === 1 ? '' : 's'} from ${p.name} for ${amtText({ money })}.`);
+  return null;
+}
+function coFit(b, money) { // the most of the market's shares, in whole company shares, that this Money buys and that are left
+  const U = CFG.co37.unit; let n = Math.min(coLeft(b), Math.floor(money / b.price / U)) * U;
+  while (n > 0 && mkQuote(b, b.planet, n, false).money > money) n -= U;
+  return n;
 }
 const stakePerk = v => (on(31) ? stakeAt(CFG.stakePerk31, v) : CFG.perkPartner[CFG.bizTiers.filter(t => v >= t).length]);
 const warFreeze = id => { const w = exch().war; return !!w && (w.a === id || w.b === id); };
@@ -2634,13 +2733,14 @@ function bizDeals(t) { // offers run out, bidding wars end; how many things chan
     const b = E.biz[id], A = world.players[w.by], O = b && world.players[b.owner];
     if (!b || !O) { if (A) gain(A.res, { money: w.a }); if (O) gain(O.res, { money: w.o }); continue; }
     const aWins = w.a >= CFG.bizBidMul * w.o, wk = aWins ? w.by : b.owner, lk = aWins ? b.owner : w.by, ws = aWins ? w.a : w.o, ls = aWins ? w.o : w.a, W = world.players[wk], Lp = world.players[lk];
-    const back = Math.floor(ls * CFG.bizBidBack), n = mkStake(b, ws);
+    const back = Math.floor(ls * CFG.bizBidBack), co = isCo(b), n = co ? coFit(b, ws) : mkStake(b, ws); let spent = ws;
+    if (co) { const Q = mkQuote(b, b.planet, n, false); spent = n ? Q.money : 0; if (n) Q.go(); if (W && ws > spent) gain(W.res, { money: ws - spent }); } // only what the shares cost: the rest comes back
     if (back && Lp) gain(Lp.res, { money: back });
-    if (n && W) { const X = exMe(W); X.held[b.id] = (X.held[b.id] || 0) + n; life(X).put += ws; }
+    if (n && W) { const X = exMe(W); X.held[b.id] = (X.held[b.id] || 0) + n; life(X).put += spent; }
     if (aWins) b.owner = w.by;
     if (A) exMe(A).bwNext = t + CFG.bizBidCool * 24 * H;
     exNews(`⚔️ ${aWins ? `${A.name} wins the bidding war: ${b.name} (${b.tick}) is theirs.` : `${O.name} holds on to ${b.name} (${b.tick}).`}`, 'war');
-    if (W) logTo(wk, '⚔️', `You won the bidding war for ${b.name}${aWins ? ': it’s yours now' : ''}. Your ${amtText({ money: ws })} went into ${n} of its shares.`, true);
+    if (W) logTo(wk, '⚔️', `You won the bidding war for ${b.name}${aWins ? ': it’s yours now' : ''}. ${co ? `You got ${n / CFG.co37.unit} of its shares for ${amtText({ money: spent })}${ws > spent ? `, and ${amtText({ money: ws - spent })} back` : ''}.` : `Your ${amtText({ money: ws })} went into ${n} of its shares.`}`, true);
     if (Lp) logTo(lk, '⚔️', `You lost the bidding war for ${b.name}. You get half of your stake back: ${amtText({ money: back })}.`, true);
   }
   return ch;
@@ -2795,7 +2895,7 @@ function exSettle() { // one day on the Exchange
     const X = p.ex; if (!X) continue;
     for (const r of X.rum) if (r.due === undefined && r.md === undefined && r.d < d) { const b = E.biz[r.biz]; r.due = d; r.right = !!b && (b.price >= r.from) === r.up; }
     if (d % CFG.bizDividendDays) { if (on(24)) X.low = { ...X.held }; continue; }
-    let v = 0; for (const [id, n] of Object.entries(X.held)) { const b = E.biz[id]; if (b && !b.broke && n > 0) v += heldDay(X, id) * payPrice(b); }
+    let v = 0; for (const [id, n] of Object.entries(X.held)) { const b = E.biz[id]; if (b && !b.broke && n > 0 && !isCo(b)) v += heldDay(X, id) * payPrice(b); }
     let div = Math.floor(v * CFG.bizDividend * (X.dbl >= d ? 2 : 1));
     if (div >= 1) { gain(p.res, { money: div }); if (on(20)) life(X).pay += div; logTo(k, '🪙', `Dividends from the Galaxy Exchange: ${amtText({ money: div })}${X.dbl >= d ? ' (doubled for your rescue)' : ''}.`); }
     if (on(24)) X.low = { ...X.held };
@@ -2826,6 +2926,7 @@ function exTick(t) {
   if (!on(17) || !since(17)) return false;
   const E = exch(), to = exDay(t); let n = 0, m = 0;
   if (on(20)) mkInit(t);
+  if (on(20)) m += coInit();
   while (E.day < to && n++ < 60) { if (on(20)) m += mkCatchUp(exAt(E.day + 1)); exSettle(); }
   if (E.day < to) E.day = to;
   if (on(20)) m += mkCatchUp(t);
@@ -2904,7 +3005,7 @@ function mkStep() { // one market day: wobble, news, traders, panics and rallies
     for (const id of ids) if (id !== b.planet) { const S = L[id].filter(x => x.kind === b.kind && !x.broke); for (const x of S) { jump(x, 1 + g / S.length); out.push(x.name); } }
     return out.length ? ` Rivals gain: ${out.slice(0, 3).join(', ')}.` : '';
   };
-  for (const id of ids) { const c = M.c[id]; for (const b of L[id]) { if (b.base < CFG.mkGrowTop) b.base *= 1 + CFG.mkGrow; if (b.broke) continue; b.price *= 1 + ru(-1, 1) * CFG.mkNoise[c.w]; b.price += (b.base - b.price) * CFG.mkPull; } }
+  for (const id of ids) { const c = M.c[id]; for (const b of L[id]) { if (b.base < CFG.mkGrowTop) b.base *= 1 + CFG.mkGrow; if (b.broke) continue; b.price *= 1 + ru(-1, 1) * CFG.mkNoise[c.w]; b.price += (b.base - b.price) * CFG.mkPull; if (isCo(b)) coMoves(b, d); } }
   // news is fixed days ahead; insiders trade on it early, so a price creeps before the headline
   for (const id of ids) if (r() < CFG.mkStory[M.c[id].w]) { const wide = r() < CFG.mkWide && L[id].length > 1; M.Q.push({ d: d + CFG.mkLead, c: id, i: wide ? -1 : ri(0, L[id].length - 1), m: pick(wide ? CFG.mkWideMoves : CFG.mkMoves) }); }
   for (const q of M.Q) if (q.i >= 0 && d < q.d && d >= q.d - CFG.mkInsiders) for (const t of T[q.c]) if (r() < CFG.mkInsShare) { if (q.m > 1) buy(t, q.i, t.g * 0.15, 'g', 'h'); else { sell(t, q.i, t.h[q.i] * 0.45, 'g', 'h'); sell(t, q.i, t.r[q.i] * 0.45, 'R', 'r'); } }
@@ -2989,6 +3090,7 @@ function mkStake(b, money) { // the stake of a bidding war buys shares at what t
 }
 // What a trade would do: [Money paid or got, what to move]. Planet shares spread over every business there
 function mkQuote(b, id, n, sell) {
+  if (isCo(b)) return { money: sell ? Math.floor(n * b.price * CFG.bizSell) : Math.ceil(n * b.price), go() {} }; // stage 37: today's price for every share; what others buy moves it later (coNote)
   const w = exch().mk.c[id].w, L = b ? [b] : bizIn(id).filter(x => !x.broke), sum = b ? 0 : bizIn(id).reduce((a, x) => a + x.price, 0), q = b ? n : n * colIndex(id) / sum; let v = b ? 0 : q * bizIn(id).filter(x => x.broke).reduce((a, x) => a + x.price, 0);
   if (on(24)) { const to = L.map(x => { const [m, p1] = mkWorth(x.price, mkSlope(w), sell ? -q : q); v += m; return p1; }); return { money: sell ? Math.floor(v * CFG.bizSell) : Math.ceil(v), go: () => L.forEach((x, i) => { x.flow = (x.flow || 0) + (sell ? -q : q); x.price = clampP(to[i]); }) }; }
   for (const x of L) { const p1 = Math.max(CFG.bizMin, Math.min(CFG.bizTop, x.price * Math.max(0.7, Math.min(1.3, 1 + (sell ? -1 : 1) * CFG.mkPlayer * CFG.mkImpact[w] * q / (1 + x.price / 100))))); v += q * (x.price + p1) / 2; }
@@ -2996,36 +3098,39 @@ function mkQuote(b, id, n, sell) {
 }
 // Block 2 stage 1: the most shares one "Buy max" can get: what your Money and the caps allow, with the price rising as you buy
 function mkMaxBuy(key, b, id) {
-  const p = world.players[key], X = exMe(p), have = b ? X.held[b.id] || 0 : X.cs[id] || 0, cap = exCap(key, id), used = heldIn(p, id);
-  const fits = n => { const m = mkQuote(b, id, n, false).money; return canPay(p.res, { money: m }) && used + m <= cap && !(on(24) && b && b.owner === key && have * b.price + m > ownCap(b)); };
+  const p = world.players[key], X = exMe(p), have = b ? X.held[b.id] || 0 : X.cs[id] || 0, co = isCo(b), cap = co && b.owner === key ? Infinity : exCap(key, id), used = heldIn(p, id);
+  const fits = n => { const m = mkQuote(b, id, n, false).money; return canPay(p.res, { money: m }) && used + m <= cap && !(on(24) && !co && b && b.owner === key && have * b.price + m > ownCap(b)); };
+  if (co) { let n = coLeft(b); while (n > 0 && !fits(n * CFG.co37.unit)) n--; return n * CFG.co37.unit; }
   let lo = 0, hi = 100000;
   while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1; }
   return lo;
 }
 function mkTrade(key, body, n, sell) {
-  const p = world.players[key], X = exMe(p), E = exch(), b = body.biz ? get(E.biz, String(body.biz)) : null, id = b ? b.planet : String(body.col || '');
+  const p = world.players[key], X = exMe(p), E = exch(), b = body.biz ? get(E.biz, String(body.biz)) : null, id = b ? b.planet : String(body.col || ''), co = isCo(b), U = co ? CFG.co37.unit : 1; // stage 37: n counts company shares
+  n *= U;
   if (!b && !(Object.hasOwn(E.mk.c, id) && colIndex(id) !== null)) return 'Pick a business or a planet ticker.';
   const bag = b ? X.held : X.cs, k = b ? b.id : id, have = bag[k] || 0;
   if (b && b.broke) return `${b.name} is bust: no trading until it is rescued.`;
   if (body.max === true) { // sell: everything not held back by a promise to a CEO. buy: as many as you can
     const q = sell && on(34) && b && X.pitch && X.pitch[k];
     n = sell ? have - (q && q.lock > now() ? Math.min(have, q.n) : 0) : mkMaxBuy(key, b, id);
-    if (n < 1) { if (!sell) return 'You can’t buy any more here: not enough Money, or you are at your cap.'; if (!have) return 'You have no shares there.'; n = 1; } // n = 1 gets the promise message below
+    if (n < 1) { if (!sell && co && !coLeft(b)) return `All ${CFG.co37.shares} shares of ${b.name} are taken. Somebody has to sell first.`; if (!sell) return 'You can’t buy any more here: not enough Money, or you are at your cap.'; if (!have) return 'You have no shares there.'; n = U; } // n = 1 gets the promise message below
   }
   if (sell) {
     if (warFreeze(id)) return 'A price war is on there: nobody can sell until it ends.';
     if (b && X.lock[b.id] > E.day) return `You promised to stand by ${b.name}: no selling until day ${X.lock[b.id]}.`;
-    if (have < n) return `You have ${have} of those shares.`;
-    if (on(34) && b && X.pitch && X.pitch[k]) { const q = X.pitch[k]; if (q.lock > now() && have - n < q.n) return `You promised to hold ${fmtN(q.n)} shares of ${b.name} until ${new Date(q.lock).toUTCString().slice(5, 22)} UTC. You can sell ${fmtN(Math.max(0, have - q.n))} now.`; if (have - n < q.n) delete X.pitch[k]; }
-    const Q = mkQuote(b, id, n, true); Q.go(); gain(p.res, { money: Q.money }); life(X).got += Q.money; bag[k] = have - n; if (b && X.low && X.low[k] > have - n) X.low[k] = have - n;
+    if (have < n) return `You have ${have / U} of those shares.`;
+    if (on(34) && b && X.pitch && X.pitch[k]) { const q = X.pitch[k]; if (q.lock > now() && have - n < q.n) return `You promised to hold ${fmtN(q.n / U)} shares of ${b.name} until ${new Date(q.lock).toUTCString().slice(5, 22)} UTC. You can sell ${fmtN(Math.max(0, have - q.n) / U)} now.`; if (have - n < q.n) delete X.pitch[k]; }
+    const Q = mkQuote(b, id, n, true); Q.go(); gain(p.res, { money: Q.money }); life(X).got += Q.money; bag[k] = have - n; if (co && b.owner !== key) coNote(b, -n / U); if (b && X.low && X.low[k] > have - n) X.low[k] = have - n;
     if (!bag[k]) delete bag[k];
   } else {
     if (on(24) && !b && bizIn(id).some(x => x.broke)) return `A business on ${exName(id)} is bust: no new planet shares until it is rescued.`;
-    const Q = mkQuote(b, id, n, false), cap = exCap(key, id);
-    if (!canPay(p.res, { money: Q.money })) return `${n} shares cost ${amtText({ money: Q.money })}.`;
-    if (on(24) && b && b.owner === key) { const own = ownCap(b); if (have * b.price + Q.money > own) return `You can hold at most ${amtText({ money: own })} in shares of your own business. Let other players back it, and put your Money into theirs.`; }
+    if (co && n > coLeft(b) * U) { const l = coLeft(b); return l ? `Only ${l} of the ${CFG.co37.shares} shares of ${b.name} ${l === 1 ? 'is' : 'are'} left.` : `All ${CFG.co37.shares} shares of ${b.name} are taken. Somebody has to sell first.`; }
+    const Q = mkQuote(b, id, n, false), cap = co && b.owner === key ? Infinity : exCap(key, id);
+    if (!canPay(p.res, { money: Q.money })) return `${n / U} shares cost ${amtText({ money: Q.money })}.`;
+    if (on(24) && !co && b && b.owner === key) { const own = ownCap(b); if (have * b.price + Q.money > own) return `You can hold at most ${amtText({ money: own })} in shares of your own business. Let other players back it, and put your Money into theirs.`; }
     if (heldIn(p, id) + Q.money > cap) return `That passes your ${amtText({ money: cap })} cap on ${exName(id)}.`;
-    pay(p.res, { money: Q.money }); Q.go(); life(X).put += Q.money; bag[k] = have + n;
+    pay(p.res, { money: Q.money }); Q.go(); life(X).put += Q.money; bag[k] = have + n; if (co && b.owner !== key) coNote(b, n / U);
   }
   if (X.traded !== E.day) { X.traded = E.day; X.savvy = Math.min(100, X.savvy + 1); }
   return null;
@@ -3062,13 +3167,14 @@ const bizTakes = (b, due) => { // due = today's payday: only what was held all d
 };
 function mkTake(b) { // a business's takings for the day: the owner, and a cut on top for Partners and Co-owners (from stage 31 for every stake, in proportion to its size)
   const o = world.players[b.owner]; if (!o) return;
-  const v = bizTakes(b, true); gain(o.res, { money: v });
+  const v = bizTakes(b, true), co = isCo(b), per = co ? coDay(b) / CFG.co37.unit : 0; gain(o.res, { money: v }); // per: stage 37, what one of the market's shares pays
+  if (co && o.ex) { const m = Math.round(per * heldDay(o.ex, b.id)); if (m) { gain(o.res, { money: m }); life(o.ex).pay += m; } }
   const mat = on(32) && MAT_OF[b.kind], made = mat && v > 0 ? Math.max(b.lvl || 1, Math.round(v / CFG.matPer32)) : 0; // stage 32: the owner keeps matOwn32 of what it makes, and every stake gets a part on top
   if (made) { const own = Math.max(1, Math.round(made * CFG.matOwn32)); gain(o.res, { [mat]: own }); life(o.ex || exMe(o)).made = (life(o.ex).made || 0) + own; }
   for (const [k, p] of Object.entries(world.players)) if (k !== b.owner && p.ex) {
     if (made) { const w = heldDay(p.ex, b.id) * payPrice(b), m = round(made * CFG.matPart32 * stakePerk(w), 2); if (m > 0) { gain(p.res, { [mat]: m }); life(p.ex).mat = round((life(p.ex).mat || 0) + m, 2); } }
     const boost = on(34) ? 1 + (CFG.ceo34.backerX - 1) * pitchPart(p.ex, b.id, heldDay(p.ex, b.id)) : 1; // stage 34: shares from a CEO's pitch pay backerX
-    const cut = Math.round(boost * (v * (on(24) ? stakeCut(heldDay(p.ex, b.id) * payPrice(b)) * (made ? 1 - CFG.matSwap32 : 1) : CFG.bizCut[tierIn(p, b)]) + (on(24) && v ? bizYield() * heldDay(p.ex, b.id) * payPrice(b) : 0))); if (cut) { gain(p.res, { money: cut }); life(p.ex).pay += cut; }
+    const cut = Math.round(boost * (co ? per * heldDay(p.ex, b.id) : v * (on(24) ? stakeCut(heldDay(p.ex, b.id) * payPrice(b)) * (made ? 1 - CFG.matSwap32 : 1) : CFG.bizCut[tierIn(p, b)]) + (on(24) && v ? bizYield() * heldDay(p.ex, b.id) * payPrice(b) : 0))); if (cut) { gain(p.res, { money: cut }); life(p.ex).pay += cut; }
   }
 }
 const BIZ_GROW = { cantina: { money: 12000, food: 1500 }, yard: { money: 12000, metal: 8000, titanium: 80 }, lab: { money: 12000, science: 2500, crystal: 150 }, post: { money: 12000, minerals: 5000, energy: 5000 } }; // stage 24: every kind grows on something else
@@ -3096,8 +3202,13 @@ function bizGrow(key, id) {
   const need = backNeed(b); if (need) return `Level ${(b.lvl || 1) + 1} needs backers: other players have to hold ${amtText({ money: need })} more in shares of ${b.name}. They earn from it too.`;
   const cost = growCost(b); if (!canPay(p.res, cost)) return `Its next level costs ${amtText(cost)}.`;
   pay(p.res, cost); b.lvl = (b.lvl || 1) + 1;
+  if (isCo(b)) { const f = 1 + CFG.co37.lvlWorth; b.price = clampP(b.price * f); if (b.base) b.base = Math.min(CFG.bizTop, b.base * f); }
   exNews(`🏗️ ${b.name} (${b.tick}) grows to level ${b.lvl}.`, 'good');
   return null;
+}
+const coX = b => (isCo(b) ? CFG.co37.unit : 1); // the page shows company shares and their price
+function coTrend(b) { // what buying by other players is doing to the price: still to come in percent, and in how many hours
+  const L = b.moves || []; return { pct: round(100 * (L.reduce((a, v) => a * v.f ** v.left, 1) - 1), 1), hours: Math.max(0, ...L.map(v => v.left)) * CFG.mkHours, size: L.length ? Math.max(...L.map(v => v.size)) : null, today: b.win ? b.win.n : 0 };
 }
 function mkView(key) { // what the living market adds to the Exchange screen
   const E = exch(), M = E.mk, p = world.players[key], X = exMe(p), ids = Object.keys(M.c), r1 = x => Math.round(x * 10) / 10;
@@ -3105,7 +3216,7 @@ function mkView(key) { // what the living market adds to the Exchange screen
   return { md: M.d, next: mkAt(M.d + 1), start: since(20), traders: M.T.length, worth: Math.round(worth), life: { ...l, profit: Math.round(worth + l.got + l.pay - l.put) },
     cities: Object.fromEntries(ids.map(id => { const c = M.c[id], L = bizIn(id), n = Math.min(...L.map(b => b.h.length)), P = L.reduce((a, b) => a + b.p0, 0);
       return [id, { mood: c.ral ? 'rally' : c.bad ? 'panic' : c.hang > 0 ? 'cooling' : 'steady', wild: c.w, port: !!mkPort(id), type: mkPort(id) ? mkPort(id)[3] : world.planets[id].type, cap: exCap(key, id), hist: Array.from({ length: n }, (_, i) => r1(100 * L.reduce((a, b) => a + b.h[b.h.length - n + i], 0) / P)) }]; })),
-    biz: Object.fromEntries(Object.values(E.biz).map(b => [b.id, { h: b.h.map(r1), usual: r1(mkUsual(b)), lvl: b.lvl || 1, grow: b.owner === key && (b.lvl || 1) < CFG.bizLevels ? growCost(b) : null, bonus: Math.round(100 * bizBonus(b)), ...(on(24) && b.owner ? { need: backNeed(b), out: Math.round(bizOutside(b)) } : {}) }])) };
+    biz: Object.fromEntries(Object.values(E.biz).map(b => [b.id, { h: b.h.map(x => r1(x * coX(b))), usual: r1(mkUsual(b) * coX(b)), lvl: b.lvl || 1, grow: b.owner === key && (b.lvl || 1) < CFG.bizLevels ? growCost(b) : null, bonus: Math.round(100 * bizBonus(b)), ...(on(24) && b.owner ? { need: backNeed(b), out: Math.round(bizOutside(b)) } : {}) }])) };
 }
 function exchView(key) {
   if (!on(17)) return undefined;
@@ -3118,7 +3229,8 @@ function exchView(key) {
   return { day: d, next: exAt(d + 1), savvy: X.savvy, truth: exTruth(X.savvy), talks: CFG.bizTalks - (X.talk[0] === d ? X.talk[1] : 0), round: X.round === d, dbl: X.dbl >= d ? X.dbl : null,
     paper: X.paper === d ? exPaper() : null, rumours: X.rum.slice(0, 6), feed: E.feed.slice(0, on(20) ? 25 : 15), ...(on(20) ? { mk: mkView(key) } : {}),
     biz: Object.values(E.biz).map(b => ({ id: b.id, name: b.name, kind: b.kind, tick: b.tick, planet: b.planet, where: exName(b.planet), owner: (world.players[b.owner] || {}).name, mine: b.owner === key,
-      price: b.price, ch: ch(b, 1), wk: ch(b, 7), hist: b.hist, held: X.held[b.id] || 0, tier: tierIn(p, b), ...(on(31) && b.owner && b.owner !== key && X.held[b.id] ? { cut: round(stakeCut(X.held[b.id] * b.price), 4), part: round(stakePerk(X.held[b.id] * b.price), 3) } : {}), mood: b.mood && b.mood.k, take: b.broke ? 0 : on(20) ? bizTakes(b) : Math.round(CFG.bizTake * b.price / 100),
+      price: round(b.price * coX(b), 2), ch: ch(b, 1), wk: ch(b, 7), hist: isCo(b) ? b.hist.map(x => round(x * coX(b), 2)) : b.hist, held: (X.held[b.id] || 0) / coX(b),
+      ...(isCo(b) ? { co: { left: coLeft(b), ...(b.moves || b.win ? { move: coTrend(b) } : {}), day: round(coDay(b), 2), next: round(CFG.co37.pool / CFG.co37.shares * CFG.co37.lvl, 2) } } : {}), tier: tierIn(p, b), ...(on(31) && b.owner && b.owner !== key && X.held[b.id] ? { cut: round(stakeCut(X.held[b.id] * b.price), 4), part: round(stakePerk(X.held[b.id] * b.price), 3) } : {}), mood: b.mood && b.mood.k, take: b.broke ? 0 : on(20) ? bizTakes(b) : Math.round(CFG.bizTake * b.price / 100),
       broke: b.broke ? { day: b.broke.day, by: b.broke.rescue ? (world.players[b.broke.rescue.by] || {}).name : null, lands: b.broke.rescue ? b.broke.rescue.lands : null, self: b.broke.day + CFG.bizSelfDays } : null,
       lock: X.lock[b.id] > d ? X.lock[b.id] : null, ...(bizLow(b) ? { low: true } : {}), ...(on(36) && b.owner === key ? { holders: holdersOf(b) } : {}) })),
     cols, war: w ? { a: w.a, b: w.b, an: world.planets[w.a].name, bn: world.planets[w.b].name, left: w.left, won: w.won, side: w.back[key] || null, odds: Math.round(100 * warOdds(w)), rallied: key in (w.rally || {}),
@@ -3132,17 +3244,17 @@ function exchView(key) {
 // stage 36: who holds shares in a business, for its owner only. Biggest stake first. part = their share of the business's perk
 function holdersOf(b) {
   return Object.entries(world.players).filter(([k, o]) => k !== b.owner && o.ex && (o.ex.held[b.id] || 0) > 0).map(([, o]) => { const n = o.ex.held[b.id], v = n * b.price;
-    return { name: o.name, n, worth: Math.round(v), tier: tierIn(o, b), part: round(stakePerk(v), 3) }; }).sort((x, y) => y.n - x.n || (x.name < y.name ? -1 : 1));
+    return { name: o.name, ...(isCo(b) ? { back: Math.ceil(CFG.co37.unit * b.price * CFG.co37.back) } : {}), n: n / coX(b), worth: Math.round(v), tier: tierIn(o, b), part: round(stakePerk(v), 3) }; }).sort((x, y) => y.n - x.n || (x.name < y.name ? -1 : 1));
 }
 function ceoView(key) { // stage 34: your businesses' CEOs, your idle Liners, the colonies they can visit, and your boosted stakes
   const p = world.players[key], E = exch(), t = now(), pn = id => (world.planets[id] || {}).name || '?';
   return {
     mine: Object.values(E.biz).filter(b => b.owner === key && !b.broke).map(b => { const c = ceoOf(b), q = c.away && (E.pitch || {})[c.away];
-      return { biz: b.id, name: b.name, ceo: c.name, max: pitchMax(b), away: q ? { to: pn(q.planet), host: (world.players[q.host] || {}).name, money: q.money, lockH: q.lockH, opens: q.opens, ends: q.ends, done: q.done } : null }; }),
+      return { biz: b.id, name: b.name, ceo: c.name, max: pitchMax(b), ...(isCo(b) ? { have: Math.floor((exMe(p).held[b.id] || 0) / CFG.co37.unit), left: coLeft(b) } : {}), away: q ? { to: pn(q.planet), host: (world.players[q.host] || {}).name, money: q.money, ...(q.swap ? { swap: q.swap } : {}), lockH: q.lockH, opens: q.opens, ends: q.ends, done: q.done } : null }; }),
     liners: p.ships.filter(s => s.cls === 'tourist' && !s.mission && s.hp > 0 && world.planets[s.at]).map(s => ({ id: s.id, name: s.name, at: pn(s.at) })),
     to: Object.entries(world.players).filter(([k]) => k !== key).flatMap(([k, o]) => o.colonies.filter(id => world.planets[id] && world.planets[id].colony).map(id => ({ id, name: pn(id), owner: o.name }))),
-    held: Object.entries((p.ex && p.ex.pitch) || {}).filter(([id, q]) => q.until > t && E.biz[id]).map(([id, q]) => ({ biz: id, name: E.biz[id].name, n: q.n, until: q.until, lock: q.lock > t ? q.lock : null })),
-    open: Object.values(E.pitch || {}).filter(q => q.host === key && !q.done && q.opens <= t && q.ends > t && E.biz[q.biz]).map(q => ({ id: q.id, name: E.biz[q.biz].name, ceo: ceoOf(E.biz[q.biz]).name, planet: pn(q.planet), planetId: q.planet })),
+    held: Object.entries((p.ex && p.ex.pitch) || {}).filter(([id, q]) => q.until > t && E.biz[id]).map(([id, q]) => ({ biz: id, name: E.biz[id].name, n: q.n / (isCo(E.biz[id]) ? CFG.co37.unit : 1), until: q.until, lock: q.lock > t ? q.lock : null })),
+    open: Object.values(E.pitch || {}).filter(q => q.host === key && !q.done && q.opens <= t && q.ends > t && E.biz[q.biz]).map(q => ({ id: q.id, name: E.biz[q.biz].name, ceo: ceoOf(E.biz[q.biz]).name, planet: pn(q.planet), planetId: q.planet, ...(on(37) ? { v: visitorsAt(q.planet, key).find(v => v.pitch && v.pitch.id === q.id) } : {}) })),
   };
 }
 function dealsView(key) { // the takeover picker, the cost of a new business, offers and bidding wars
@@ -4164,6 +4276,7 @@ function staticView() {
     S.TIER_COST = TIER_COST.map((x, i) => (x && CFG.techMoney[i] ? { ...x, cost: { ...x.cost, money: CFG.techMoney[i] } } : x));
     S.CFG.upMoney = { ...S.CFG.upMoney, build: CFG.buildMoney24, buildFrom: CFG.buildMoneyFrom24 }; S.CFG.upRare = { from: CFG.buildRareFrom, crystal: CFG.buildCrystal, quantum: CFG.buildQuantum };
     if (on(34)) { S.EXCH.back = { from: CFG.backFrom34, step: CFG.backBoost34, max: CFG.backBoostMax34 }; S.EXCH.ceo = { ...CFG.ceo34 }; S.TOUR34 = { hours: CFG.tourHours34, trips: CFG.tourTrips34 }; }
+    if (on(37)) S.CO = { ...CFG.co37, price: CFG.bizStart * CFG.co37.unit };
     if (on(32)) S.LATE = { top: CFG.top32, from: CFG.maxLevel, upkeep: CFG.upkeep32, matOf: MAT_OF, part: CFG.matPart32, swap: CFG.matSwap32, per: CFG.matPer32, wonders: WONDERS, wonderCost: CFG.wonder32, wonderHours: CFG.wonderHours32, wonderMoney: CFG.wonderMoney32, shipTop: CFG.shipTop32, ships: LATE_SHIPS, mats: LATE_MAT, shipMat: CFG.shipMat32 };
     S.EXCH = { ...S.EXCH, take: CFG.bizTake24, mk: { ...S.EXCH.mk, backMax: CFG.bizBackMax24 }, perks: BIZ_PERK, perkPart: CFG.perkPartner, ...(on(31) ? { stake: { cut: on(34) ? CFG.stakeCut34 : CFG.stakeCut31, perk: CFG.stakePerk31 }, one: { tier: CFG.tiers[CFG.bizTier31].name, hab: CFG.tiers[CFG.bizTier31].min, low: CFG.bizLow31 } } : {}), yield: bizYield(), needs: CFG.bizNeed, sites: Object.fromEntries(Object.entries(BIZ_SITE).map(([k, v]) => [k, v.text])) };
   }
@@ -4875,6 +4988,11 @@ function play(key, name, body) {
     case 'bizceo': case 'bizpitch': { // stage 34: send your business's CEO on a Liner with a pitch: { biz, ship, planet, money, lockH } / answer one: { pitch, yes }
       if (!on(34)) return err('Unknown request.');
       const e = t === 'bizceo' ? ceoSend(key, body) : pitchAnswer(key, body.pitch, !!body.yes); if (e) return err(e);
+      save(); return ok(key, null);
+    }
+    case 'bizback': { // stage 37: the owner buys shares back from a player: { biz, from, n }
+      if (!on(37)) return err('Unknown request.');
+      const e = coBuyBack(key, String(body.biz || ''), body.from, body.n); if (e) return err(e);
       save(); return ok(key, null);
     }
     case 'bizgrow': { // stage 20: spend Money on your business's next level
@@ -5597,4 +5715,4 @@ function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp, petOf: po
   tickTimer.unref();
 }
 
-module.exports = { _mkTake: mkTake, _backBoost: backBoost, _upkeepDay: t => upkeepDay(t), _upCost: upCost, _devOf: devOf, _folk: pl => syncFolk(pl), _shipBase: shipBase, _mods: mods, _bizTakes: bizTakes, _mkStep: mkStep, _exRaid: exRaid, _mkInit: mkInit, _tripCost: tripCost, _goodsPrice: goodsPrice, _buildCost: buildCost, _odds: raidOdds, init, api, flush, summary, colonyNames, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k), _exch: () => exch(), _exSettle: () => exSettle(), _uniqTick: uniqTick, _signal: addSignal, _sets: SETS };
+module.exports = { _coMoves: coMoves, _coDay: coDay, _coLeft: coLeft, _coInit: coInit, _mkTake: mkTake, _backBoost: backBoost, _upkeepDay: t => upkeepDay(t), _upCost: upCost, _devOf: devOf, _folk: pl => syncFolk(pl), _shipBase: shipBase, _mods: mods, _bizTakes: bizTakes, _mkStep: mkStep, _exRaid: exRaid, _mkInit: mkInit, _tripCost: tripCost, _goodsPrice: goodsPrice, _buildCost: buildCost, _odds: raidOdds, init, api, flush, summary, colonyNames, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k), _exch: () => exch(), _exSettle: () => exSettle(), _uniqTick: uniqTick, _signal: addSignal, _sets: SETS };

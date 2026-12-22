@@ -3,6 +3,17 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
+  { // Block 3, stage 37. Not live: set `at` to the send time.
+    id: 'shares37-1', at: Date.parse('2099-01-01T00:00:00Z'), icon: '🎩', title: 'Every business now has 100 shares',
+    points: [
+      'Every player’s business has exactly 100 shares, and each one pays its holder 80 Money a day at level 1. That now includes the owner, on top of the usual takings.',
+      'Shares you already had became whole new shares. Anything that didn’t fit was paid back to you at the price of that moment.',
+      'When other players buy shares, the price rises slowly over 1, 3 or 7 days, depending on how many were bought that day.',
+      'Upgrading a business makes every share pay more and lifts the share price by 10%.',
+      'Owners can always buy shares back at 2.5 times the price, and the player who held them gets that Money.',
+      'A CEO can now also offer some of the owner’s own shares for any resource or Money.',
+    ],
+  },
   { // Block 3. Not live: set `at` to the send time.
     id: 'phonemap-b3', at: Date.parse('2099-01-01T00:00:00Z'), icon: '🗺', title: 'Star Map and Mining on your phone',
     points: [

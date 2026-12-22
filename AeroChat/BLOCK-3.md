@@ -2,5 +2,34 @@
 
 - Phones: typing an amount in Star Colonies keeps the box, its button and its note in view above the keyboard. Number boxes are 16px, so iPhones no longer zoom in; the menus, resources and tabs hide while the keyboard is up.
 - Phones: a Mining menu (the colony panel's Mine tab) and the Star Map. Ten menus in two rows of five.
-- Before sending: set `at` of `phonemap-b3` in `whatsnew.js`.
+
 - Screen test: `ui-mini-test`.
+
+## Stage 37: 100 shares in every player's business (not live)
+Settings: `co37` in `civ.js`. Lowering `CFG.lightStage` to 36 switches it off. Tests: `civ-shares-test`, `ui-shares-test`.
+
+| Rule | Number |
+|---|---|
+| Shares in each player's business | 100, at 10 x the market price: 1,000 Money each at the start |
+| Owning the business | as before (2,500 a day at level 1, x price, level and colony), with or without shares |
+| Each share, to its holder, the owner too | 80 a day at level 1 (8,000 for all 100), +25% of that a level, once held a full day |
+| Owner's limit | all 100 (was a cap in Money) |
+| Other players buying (net, over 24 h, all players together, CEO offers too) | +0.3% a share, slowly: up to 5 shares over 1 day, up to 20 over 3, more over 7. Net selling lowers it the same way |
+| Owner's own trades, buy-backs, bidding wars | don't move the price |
+| Upgrade | takings as before, share price +10% at once |
+| Buy-back | the owner can take shares from any player at 2.5 x today's price. The player gets it all and can't refuse. Not while bust |
+| CEO offer "My shares for..." | the owner's own shares for an amount of any resource or Money; the payment goes to the owner. No lock, no 2x bonus. Late-game materials can't be asked for: they are never traded |
+
+- The share pay replaces the cut of the takings, the 1% a day and the weekly dividend on players' businesses. Perks, materials and the backers' bonus for the owner stay. AI businesses and planet tickers are unchanged.
+- `X.held` still counts the market's small shares, 10 to a company share. `coInit` turns old holdings into whole shares once and pays back what doesn't fit.
+- A bidding war's winner gets back what the shares left didn't cost.
+- Sims (16 galaxies, 28 days, seed 1; `OWN_SHARES=20` makes every owner buy 20 of their own):
+
+| | Colony Money a day | Building levels | Profit from shares | Raids lost |
+|---|---|---|---|---|
+| Stage 36 | 4,680 | 527 | 14,101 | 6.0% |
+| Stage 37 | 4,774 | 544 | 14,344 | 5.5% |
+| Owners buy 20 | 4,399 | 519 | 35,521 | 5.5% |
+| Owners buy 40 | 4,389 | 518 | 44,113 | 5.6% |
+
+- Before sending: set `at` of `shares37-1` and `phonemap-b3` in `whatsnew.js`.

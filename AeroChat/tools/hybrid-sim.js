@@ -407,8 +407,11 @@ function makeBots(G, opt, seed, bubbles, S) {
     const g = mine.filter(z => !z.broke && (z.lvl || 1) < CFG.bizLevels).sort((x, y) => (x.lvl || 1) - (y.lvl || 1))[0];
     if (g && !process.env.NOBIZ && b.pick.biz !== 'none' && cash() > X.growCost(g).money + (s24 ? 2000 : 8000) && (!s24 || can(p, X.growCost(g)) && !X.backNeed(g)) && b.r() < b.k.prep && call(b, 'bizgrow', { biz: g.id })) S.ex.grown = (S.ex.grown || 0) + 1;
     for (const z of mine) if (z.broke && !z.broke.rescue && cash() > CFG.bizRescue.money + 20000 && call(b, 'exrescue', { biz: z.id })) S.ex.rescued++;
-    const held = () => (p.ex || {}).held || {}, sell = z => { const m0 = cash(); if (held()[z.id] > 0 && call(b, 'extrade', { biz: z.id, n: held()[z.id], sell: true })) { S.ex.sold++; S.ex.got += cash() - m0; } };
-    const buy = (z, money) => { let n = Math.floor(Math.min(money, cash() - 10000) / z.price / 1.12); for (let i = 0; i < 3 && n > 0; i++, n = Math.floor(n / 2)) { const m0 = cash(); if (call(b, 'extrade', { biz: z.id, n })) { S.ex.bought++; S.ex.spent += m0 - cash(); return true; } } return false; };
+    const U = z => (CFG.co37 && CFG.lightStage >= 37 && z.owner ? CFG.co37.unit : 1); // stage 37: trades in a player's business count company shares
+    const held = () => (p.ex || {}).held || {}, sell = z => { const m0 = cash(); if (held()[z.id] > 0 && call(b, 'extrade', { biz: z.id, n: held()[z.id] / U(z), sell: true })) { S.ex.sold++; S.ex.got += cash() - m0; } };
+    const buy = (z, money) => { let n = Math.floor(Math.min(money, cash() - 10000) / z.price / U(z) / 1.12); for (let i = 0; i < 3 && n > 0; i++, n = Math.floor(n / 2)) { const m0 = cash(); if (call(b, 'extrade', { biz: z.id, n })) { S.ex.bought++; S.ex.spent += m0 - cash(); return true; } } return false; };
+    // OWN_SHARES=40: every owner buys up to 40 of the 100 shares in each business of their own before anything else (stage 37)
+    if (+process.env.OWN_SHARES && CFG.lightStage >= 37) for (const z of mine) { const want = +process.env.OWN_SHARES - (held()[z.id] || 0) / 10; if (want > 0 && !z.broke) buy(z, Math.min(cash() - 10000, want * z.price * 10 * 1.12)); }
     const late = X.MAT_OF && CFG.lightStage >= 32, short = z => (p.res[X.MAT_OF[z.kind]] || 0); // stage 32: back the kinds whose material you have least of
     if (smart) {
       const T = b.tips = b.tips || [];
@@ -419,7 +422,7 @@ function makeBots(G, opt, seed, bubbles, S) {
         if (cash() > keep + 5000) for (const z of all.filter(z => z.owner && z.owner !== b.key && !z.broke).sort((x, y) => (late ? short(x) - short(y) : 0) || (y.lvl || 1) - (x.lvl || 1))) { if (cash() < keep + 5000) break; buy(z, Math.min(cash() - keep, cash() * 0.4)); }
       }
       if (cash() > 20000) call(b, 'exround');
-      for (const z of all) if (held()[z.id] > 0 && !(s24 && !process.env.OLDBOTS && z.owner && z.owner !== b.key) && !T.some(x => x.biz === z.id) && z.price > 0.98 * X.mkUsual(z)) sell(z);
+      for (const z of all) if (held()[z.id] > 0 && !(U(z) > 1 && z.owner === b.key) && !(s24 && !process.env.OLDBOTS && z.owner && z.owner !== b.key) && !T.some(x => x.biz === z.id) && z.price > 0.98 * X.mkUsual(z)) sell(z);
       const c = all.filter(z => !z.broke && !M.c[z.planet].bad && z.price < 0.88 * X.mkUsual(z)).sort((x, y) => x.price / X.mkUsual(x) - y.price / X.mkUsual(y))[0]; if (c && cash() > (s24 && !process.env.OLDBOTS ? 80000 : 20000)) buy(c, cash() * (s24 ? 0.2 : 0.4));
     } else if (cash() > 25000 && b.r() < b.k.prep + 0.2) { const pool0 = s24 && b.r() < 0.75 ? all.filter(z => z.owner && z.owner !== b.key) : all, few = late && pool0.length && b.r() < 0.5 ? Math.min(...pool0.map(short)) : null, pool = few === null ? pool0 : pool0.filter(z => short(z) === few), z = (pool.length ? pool : all)[Math.floor(b.r() * (pool.length || all.length))]; if (!z.broke) buy(z, 0.3 * cash()); }
     if (cash() < 5000) for (const id in held()) { sell(E.biz[id]); break; }
