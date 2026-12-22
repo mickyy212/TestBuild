@@ -1,4 +1,4 @@
-/* ChrisChat: the phone layout. On when phone.js puts .phone on <html> (a narrow screen, or a touch screen up to tablet width).
+/* ChrisChat: the phone layout. On when phone.js puts .phone on <html> (a phone or tablet: a touch screen up to tablet width, never a PC browser window however narrow).
    One panel at a time (Chat, Rooms, Friends), switched by the tab bar at the bottom; windows open full screen.
    The desktop layout is untouched: every rule here starts with html.phone. */
 html.phone { --tabbar: calc(58px + env(safe-area-inset-bottom)); -webkit-text-size-adjust: 100%; }
