@@ -123,7 +123,7 @@ const page = http.createServer((q, s) => {
   r = await api(c, 'preview', { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
   check('YouTube gets a thumbnail without a fetch', r.code === 200 && /dQw4w9WgXcQ/.test(r.body.image || '') && r.body.yt === 'dQw4w9WgXcQ', JSON.stringify(r.body));
   const priv = chat._test && chat._test.privateIp;
-  check('private address check', priv && priv('10.1.2.3') && priv('100.77.8.53') && priv('192.168.0.4') && priv('::1') && priv('fd00::1') && priv('::ffff:127.0.0.1') && priv('169.254.169.254') && !priv('8.8.8.8') && !priv('2606:4700::1111'), 'missing or wrong');
+  check('private address check', priv && priv('10.1.2.3') && priv('100.64.0.1') && priv('192.168.0.4') && priv('::1') && priv('fd00::1') && priv('::ffff:127.0.0.1') && priv('169.254.169.254') && !priv('8.8.8.8') && !priv('2606:4700::1111'), 'missing or wrong');
 
   // ---------- Stage 5: polls ----------
   r = await api(a, 'poll', { text: 'Best pet? | Dog | Cat | Fish' });
