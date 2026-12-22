@@ -9,3 +9,4 @@
 - Don't waste usage: run long jobs (sims) in the background on a frozen copy of the code while you write the next part; run screen tests side by side (one per core, see DEVELOPING.md).
 - If something runs long, stop and look for a faster way. How: "When something runs long" in AeroChat/DEVELOPING.md.
 - When a stage is done, add what you learned to "Lessons from each stage" in AeroChat/DEVELOPING.md and push it. Read that section before a new stage.
+- Model: use Sonnet 5.6 by default. Say so before starting, and suggest Opus 5.6, for: big redesigns (such as how data is saved), bugs still unsolved after two real attempts, security reviews (sign-in, private rooms, file uploads) and large game-balance changes. A person still approves anything that goes live.
