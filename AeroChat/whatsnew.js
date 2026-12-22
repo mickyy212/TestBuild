@@ -3,8 +3,8 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
-  { // Stage 40: set `at` to the send time.
-    id: 'devices40-1', at: Date.parse('2026-12-22T04:00:00Z'), icon: '📱', title: 'Stay signed on at your desktop and your phone',
+  { // Stage 40, sent live 2026-12-22T03:29:56Z.
+    id: 'devices40-1', at: Date.parse('2026-12-22T03:29:56Z'), icon: '📱', title: 'Stay signed on at your desktop and your phone',
     points: [
       'Signing on from your phone no longer signs you off on your computer. Messages, calls and settings show up on both.',
       'A call rings everywhere, and stops when you answer on one device. Joining voice on a second device moves you there.',
