@@ -171,3 +171,8 @@ html.phone #galaxy.civ .cv-sendbox { flex: 1 0 100%; } html.phone #galaxy.civ .c
 html.phone #galaxy.civ .cv-hangar-mini .cv-row .acts { margin-left: auto; }
 html.phone #galaxy.civ .cv-nav .btn { flex: 1 1 auto; position: relative; } html.phone #galaxy.civ .cv-nav .btn .badge { position: absolute; top: 0; right: 0; margin: 0; }
 html.phone #galaxy.civ .cv-shipcard { position: relative; } html.phone #galaxy.civ .cv-shipcard:has(> .btn.silver) { min-height: 150px; } html.phone #galaxy.civ .cv-shipcard > .btn.silver { position: absolute; left: 14px; bottom: 10px; }
+/* seven Star Colonies menus: icon over name, in one row */
+html.phone #galaxy.civ .cv-nav { gap: 3px !important; } html.phone #galaxy.civ .cv-nav .btn { display: flex; flex-direction: column; align-items: center; line-height: 1.2; font-size: 14px !important; padding: 2px 0 !important; } html.phone #galaxy.civ .cv-nav .lbl { font-size: 10px; letter-spacing: -.2px; }
+html.phone #galaxy.civ .cv-work .tabs, html.phone #galaxy.civ .cv-work .tab { min-height: 40px; } html.phone #galaxy.civ .cv-research .cv-row .acts, html.phone #galaxy.civ .cv-work .cv-row .acts { margin-left: auto; flex-wrap: wrap; }
+html.phone #galaxy.civ .cv-farm .row { flex-wrap: wrap; } html.phone #galaxy.civ .cv-farm .row .btn, html.phone #galaxy.civ .cv-farm select { min-height: 44px; font-size: 16px; flex: 1 1 140px; } html.phone #galaxy.civ .cv-farm .cv-plots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html.phone #galaxy.civ .cv-work .cv-row { flex-wrap: wrap; } html.phone #galaxy.civ .cv-work .cv-row > .grow { flex: 1 1 200px; min-width: 0; } html.phone #galaxy.civ .cv-work .cv-row > .acts { flex: 1 0 100%; justify-content: flex-end; margin-left: 0; }

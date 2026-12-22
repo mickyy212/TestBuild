@@ -679,13 +679,15 @@ window.AeroCiv = function (A) {
         el('button', { class: 'btn cv-g2ask', text: 'Reset Star Colonies…', onclick: e => { e.target.style.display = 'none'; go.style.display = ''; } }), go));
     document.body.appendChild(win);
   }
-  // On a phone the game is only its menus: Home (the check-in), Hub, Hangar and Defense. The planet and the star map need a wide screen.
+  // On a phone the game is only its menus: Home (the check-in), Hub, Build, Farm, Research, Hangar and Defense. The planet and the star map need a wide screen.
   const MINI = () => document.documentElement.classList.contains('phone');
   const ONLY_PC = 'That part of Star Colonies is on the computer version.';
+  let phoneView = 'defense'; // phones: what the colony screen shows: 'defense', 'build' or 'farm'
   function nav(active) {
+    if (MINI() && active === 'colony') active = phoneView === 'defense' ? 'colony' : phoneView;
     const b = (k, label, fn) => { const i = label.indexOf(' '); return el('button', { class: 'btn small galaxy' + (k === active ? ' on' : ''), title: `${label.slice(i + 1)}: ${NAV_TIP[k] || ''}`, onclick: fn }, label.slice(0, i), el('span', { class: 'lbl', text: ' ' + label.slice(i + 1) })); };
     const bar = MINI() ? el('span', { class: 'cv-nav' },
-      b('home', '🏠 Home', () => { stopLive(); current = null; closeGalaxy(); A.openCheckin(); }), b('hub', '🌟 Hub', () => openHub()), b('hangar', '🛸 Hangar', () => openHangar()), b('colony', '🛡️ Defense', () => openColony()))
+      b('home', '🏠 Home', () => { stopLive(); current = null; closeGalaxy(); A.openCheckin(); }), b('hub', '🌟 Hub', () => openHub()), b('build', '🔨 Build', () => openColony(null, 'build')), b('farm', '🌱 Farm', () => openColony(null, 'farm')), b('research', '🧪 Research', () => openResearch()), b('hangar', '🛸 Hangar', () => openHangar()), b('colony', '🛡️ Defense', () => openColony(null, 'defense')))
       : el('span', { class: 'cv-nav' },
       ...(S.galaxyOff ? [] : [b('galaxy', '🪐 My Galaxy', () => { stopLive(); current = null; A.showGalaxy(S.me.name, S.me.eco.galaxy); })]), // hidden while My Galaxy is shelved
       b('map', '🗺 Star Map', () => openMap()),
@@ -1081,7 +1083,8 @@ window.AeroCiv = function (A) {
   }
 
   // ---------- colony ----------
-  async function openColony(id) {
+  async function openColony(id, view) {
+    if (view) phoneView = view; // phones only
     if (!(await ensure())) return;
     id = id || me.home;
     if (!id) return openFound();
@@ -1135,8 +1138,22 @@ window.AeroCiv = function (A) {
     root.insertBefore(box, root.querySelector('.gx-bar'));
     body.scrollTop = sy;
   }
+  // Phones: Build and Farm as their own screens. The same cards and rules as the colony panel's tabs.
+  function drawWork() {
+    const c = colony, keep = document.querySelector('.cv-mini .body'), sy = keep && keep.dataset.work === phoneView + c.planet.id ? keep.scrollTop : 0;
+    if (!c.own) { phoneView = 'defense'; return drawDefense(); } // someone else's colony: nothing to build or farm there
+    const farming = phoneView === 'farm', root = frame('colony', farming ? '🌱 Farm' : '🔨 Build'), body = el('div', { class: 'body', 'data-work': phoneView + c.planet.id });
+    resBar(root);
+    const box = el('div', { class: `win cv-mini cv-work cv-${phoneView}` });
+    if (me.colonies.length > 1 && !mapPlanets.size) loadPlanets().then(() => { if (current === 'colony' && MINI() && phoneView !== 'defense' && mapPlanets.size) drawWork(); }); // their names
+    if (me.colonies.length > 1) box.appendChild(el('div', { class: 'tabs' }, me.colonies.map(id => el('button', { class: 'tab' + (id === c.planet.id ? ' on' : ''), text: planetName(id), onclick: () => openColony(id) }))));
+    (farming ? farm : build)(body, c);
+    box.appendChild(body);
+    root.insertBefore(box, root.querySelector('.gx-bar'));
+    body.scrollTop = sy;
+  }
   function drawColony() {
-    if (MINI()) return drawDefense();
+    if (MINI()) return phoneView === 'defense' ? drawDefense() : drawWork();
     const c = colony, P = c.planet;
     const keepScroll = document.querySelector('.cv-side .body')?.scrollTop || 0;
     const root = frame('colony', c.own ? `🏡 ${P.name}` : `👋 ${c.owner}’s colony`);
@@ -1984,7 +2001,7 @@ window.AeroCiv = function (A) {
   function farm(body, c) {
     const d = c.derived, gotText = (r, x, y) => { const g = Object.fromEntries(Object.entries(r.got).filter(([, v]) => v > 0)); if (Object.keys(g).length) floatText('+' + amtList(g), x, y); };
     if (!c.plots.length) {
-      body.append(el('p', { text: 'You need a Farming Station to grow crops.' }), el('button', { class: 'btn small green', text: '🔨 Go to Build', onclick: () => { colTab = 'build'; drawColony(); } }));
+      body.append(el('p', { text: 'You need a Farming Station to grow crops.' }), el('button', { class: 'btn small green', text: '🔨 Go to Build', onclick: () => { colTab = phoneView = 'build'; drawColony(); } }));
       return;
     }
     const ready = c.plots.filter(p => p.crop && p.ready <= now()).length, empty = c.plots.filter(p => !p.crop).length;
@@ -2004,7 +2021,7 @@ window.AeroCiv = function (A) {
     const plots = el('div', { class: 'cv-plots' });
     c.plots.forEach((p, i) => {
       if (!p.crop) {
-        plots.appendChild(el('div', { class: 'cv-plot empty', title: 'Plant the chosen seed here', onclick: () => act('plant', { plot: i, crop: chosen }) }, el('div', { class: 'crop', style: { opacity: .5 }, text: '🕳️' }), el('b', { text: 'Empty' }), el('span', { text: 'Click to plant' })));
+        plots.appendChild(el('div', { class: 'cv-plot empty', title: 'Plant the chosen seed here', onclick: () => act('plant', { plot: i, crop: chosen }) }, el('div', { class: 'crop', style: { opacity: .5 }, text: '🕳️' }), el('b', { text: 'Empty' }), el('span', { text: MINI() ? 'Tap to plant' : 'Click to plant' })));
         return;
       }
       const cr = ST.CROPS[p.crop], bar = el('i'), left = el('span'), icon = el('div', { class: 'crop', text: cr.icon });
@@ -2254,6 +2271,29 @@ window.AeroCiv = function (A) {
     drawResearch();
   }
   let techSel = null;
+  // Phones: research as a list instead of the wide tree. Ready ones first; same costs and rules.
+  function phoneResearch(root, head) {
+    const keep = document.querySelector('.cv-mini .body'), sy = keep && keep.dataset.research ? keep.scrollTop : 0;
+    const body = el('div', { class: 'body', 'data-research': '1' }, el('div', { class: 'cv-sec cv-rhead' }, head));
+    const all = Object.entries(ST.TECH), shut = t => (t.excludes || []).some(x => me.tech.includes(x) || (me.research && me.research.id === x));
+    const open = all.filter(([id, t]) => !me.tech.includes(id) && !shut(t) && !(me.research && me.research.id === id));
+    const row = ([id, t]) => {
+      const cost = cutCost(ST.TIER_COST[t.t].cost, perkOff('lab')), ms = ST.TIER_COST[t.t].mins * 60000 / ST.CFG.speed / (1 + (me.labHaste || 0));
+      const missing = t.req.filter(x => !me.tech.includes(x)), pair = (t.excludes || [])[0];
+      return el('div', { class: 'cv-row', 'data-tech': id }, el('div', { class: 'ic', text: t.icon }),
+        el('div', { class: 'grow' }, el('b', { text: t.name }), el('div', { text: t.desc }),
+          missing.length ? el('div', { text: `Needs: ${missing.map(x => ST.TECH[x].name).join(', ')}` }) : null,
+          pair ? el('div', { class: 'cv-hint', text: `One or the other: researching this closes ${ST.TECH[pair].name} for good.` }) : null),
+        el('div', { class: 'acts' }, costEl(cost), el('button', { class: 'btn small green', disabled: !!missing.length || !!me.research || !canPay(cost), text: me.research ? 'Scientists busy' : missing.length ? '🔒 Locked' : `🔬 Research · ${fmtDur(ms)}`, onclick: async () => { const x = await api('civ.research', { tech: id }); if (x.ok) { setMe(x.body.me); ding([660, 880, 1100]); drawResearch(); } } })));
+    };
+    const sec = (title, list) => list.length ? el('div', { class: 'cv-sec' }, el('h4', { text: title }), list.map(row)) : null;
+    const ready = open.filter(([, t]) => t.req.every(x => me.tech.includes(x))), later = open.filter(o => !ready.includes(o)), done = all.filter(([id]) => me.tech.includes(id));
+    body.append(...[sec('🔬 Ready to research', ready), sec('🔒 Later', later),
+      done.length ? el('div', { class: 'cv-sec' }, el('h4', { text: `✅ Researched · ${done.length}` }), el('div', { text: done.map(([, t]) => t.name).join(', ') })) : null,
+      ST.ALIEN ? alienBox() : null, ST.DEEP ? deepBox() : null].filter(Boolean));
+    root.insertBefore(el('div', { class: 'win cv-mini cv-research' }, body), root.querySelector('.gx-bar'));
+    body.scrollTop = sy;
+  }
   function drawResearch() {
     const keep = document.querySelector('.cv-tscroll'), sx = keep ? keep.scrollLeft : 0, sy = keep ? keep.scrollTop : 0;
     const root = frame('research', '🧪 Research');
@@ -2267,6 +2307,7 @@ window.AeroCiv = function (A) {
       const upd = () => { const p = Math.min(1, (now() - me.research.started) / (me.research.done - me.research.started)); bar.style.width = p * 100 + '%'; left.textContent = me.research.done > now() ? fmtDur(me.research.done - now()) + ' left' : 'finishing…'; if (me.research.done <= now() - 3000 && !upd.asked) { upd.asked = true; openResearch(); } };
       upd(); live.push(upd);
     } else head.append(el('span', { class: 'ic', text: '🧑‍🔬' }), el('div', { class: 'grow', text: `Pick something to research. Science comes from Research Labs, Moonberries and exploring. You have 🧪 ${fmtN(me.res.science)}.` }));
+    if (MINI()) return phoneResearch(root, [...head.childNodes]);
     const COLW = 150, ROWH = 104, TOP = 46;
     const branches = Object.keys(ST.BRANCHES);
     const W = branches.length * COLW, Ht = TOP + (lit(5) ? 6 : 5) * ROWH;
@@ -2373,7 +2414,7 @@ window.AeroCiv = function (A) {
     resBar(root);
     const grid = el('div', { class: 'cv-hangar' });
     const fleet = el('div', { class: 'body' });
-    if (!me.ships.length) fleet.appendChild(el('p', { style: { fontSize: '13px' }, text: MINI() ? 'No ships yet! Open Build to make your first one. Your colony needs a Spaceport, which you build on the computer version.' : 'No ships yet! Build a Spaceport in your colony, then build an Explorer to discover new planets, or a Defender to guard against aliens.' }));
+    if (!me.ships.length) fleet.appendChild(el('p', { style: { fontSize: '13px' }, text: MINI() ? 'No ships yet! Your colony needs a Spaceport (Build at the top). Then make your first ship in the shipyard tab here.' : 'No ships yet! Build a Spaceport in your colony, then build an Explorer to discover new planets, or a Defender to guard against aliens.' }));
     const myCols = me.colonies.map(id => mapPlanets.get(id)).filter(Boolean);
     for (const s of me.ships) {
       const c = ST.SHIPS[s.cls], st = s.stats, status = el('div', { class: 'sst' });
@@ -4122,5 +4163,5 @@ window.AeroCiv = function (A) {
     if (viewing && (dt.kind === 'colony' || dt.kind === 'crops') && dt.planet === colony.planet.id) openColony(colony.planet.id);
   }
 
-  return { openPeople: () => { colTab = 'people'; return openColony(); }, openMap, openColony, openResearch, openHangar, openHub, openTutorial: openTutMenu, onEvent, reset: () => { stopTutorial(); closeTutMenu(); me = null; colony = null; mapCam = null; current = null; } };
+  return { openPeople: () => { colTab = 'people'; return openColony(); }, openMap, openColony, openResearch, openHangar, openHub, openTutorial: openTutMenu, onEvent, reset: () => { phoneView = 'defense'; stopTutorial(); closeTutMenu(); me = null; colony = null; mapCam = null; current = null; } };
 };

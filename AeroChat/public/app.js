@@ -3535,13 +3535,13 @@
     },
     reset: () => { if (civReal) civReal.reset(); },
   };
-  for (const k of ['openColony', 'openPeople', 'openMap', 'openHub']) civ[k] = (...a) => civReal ? civReal[k](...a) : civTry(c => c[k](...a));
+  for (const k of ['openColony', 'openPeople', 'openMap', 'openHub', 'openHangar']) civ[k] = (...a) => civReal ? civReal[k](...a) : civTry(c => c[k](...a));
   $('coloniesBtn').onpointerenter = () => { if (!document.documentElement.classList.contains('phone')) civLoad().catch(() => {}); }; // a head start
   let checkin = null;
   $('coloniesBtn').onclick = async () => {
     if (!document.documentElement.classList.contains('phone')) return civ.openColony();
     try { await loadScript('/checkin.js'); } catch { return toast('Star Colonies didn’t load. Check your connection and try again.', { err: true }); }
-    checkin = checkin || window.AeroCheckin({ el, api, toast, makeWindow, serverNow, openHub: () => civ.openHub('today'), openHangar: () => civ.openHangar(), openDefense: id => civ.openColony(id) });
+    checkin = checkin || window.AeroCheckin({ el, api, toast, makeWindow, serverNow, openHub: () => civ.openHub('today'), openHangar: () => civ.openHangar(), openDefense: id => civ.openColony(id, 'defense') });
     checkin();
   };
 
