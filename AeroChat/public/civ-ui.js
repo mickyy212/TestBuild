@@ -687,7 +687,7 @@ window.AeroCiv = function (A) {
     if (MINI() && active === 'colony') active = phoneView === 'defense' ? 'colony' : phoneView;
     const b = (k, label, fn) => { const i = label.indexOf(' '); return el('button', { class: 'btn small galaxy' + (k === active ? ' on' : ''), title: `${label.slice(i + 1)}: ${NAV_TIP[k] || ''}`, onclick: fn }, label.slice(0, i), el('span', { class: 'lbl', text: ' ' + label.slice(i + 1) })); };
     const bar = MINI() ? el('span', { class: 'cv-nav' },
-      b('home', '🏠 Home', () => { stopLive(); current = null; closeGalaxy(); A.openCheckin(); }), b('hub', '🌟 Hub', () => openHub()), b('build', '🔨 Build', () => openColony(null, 'build')), b('farm', '🌱 Farm', () => openColony(null, 'farm')), b('research', '🧪 Research', () => openResearch()), b('hangar', '🛸 Hangar', () => openHangar()), b('colony', '🛡️ Defense', () => openColony(null, 'defense')))
+      b('home', '🏠 Home', () => { stopLive(); current = null; closeGalaxy(); A.openCheckin(); }), b('hub', '🌟 Hub', () => openHub()), b('build', '🔨 Build', () => openColony(null, 'build')), b('farm', '🌱 Farm', () => openColony(null, 'farm')), b('research', '🧪 Research', () => openResearch()), b('logi', '📦 Logistics', () => openLogistics()), b('hangar', '🛸 Hangar', () => openHangar()), b('colony', '🛡️ Defense', () => openColony(null, 'defense')))
       : el('span', { class: 'cv-nav' },
       ...(S.galaxyOff ? [] : [b('galaxy', '🪐 My Galaxy', () => { stopLive(); current = null; A.showGalaxy(S.me.name, S.me.eco.galaxy); })]), // hidden while My Galaxy is shelved
       b('map', '🗺 Star Map', () => openMap()),
@@ -3640,6 +3640,20 @@ window.AeroCiv = function (A) {
     const body = el('div', { class: 'body' });
     if (!cols.length) body.appendChild(el('p', { text: 'Found a colony first.' }));
     else {
+      if (MINI()) { // phones: one card per resource instead of the wide table
+        for (const k of keys) {
+          const tot = cols.reduce((a, c) => a + (c.rates[k] || 0), 0);
+          const flow = L.flows.filter(f => f.res === k && f.started).reduce((a, f) => a + (f.out ? -f.perHour : f.perHour), 0);
+          const buf = cols.reduce((a, c) => a + (c.buf[k] || 0), 0), cap = cols.reduce((a, c) => a + (c.caps[k] || 0), 0);
+          const full = cols.some(c => c.caps[k] && (c.buf[k] || 0) >= c.caps[k] - 0.5);
+          body.appendChild(el('div', { class: 'cv-sec cv-lres', 'data-res': k },
+            el('h4', {}, `${R(k).icon} ${R(k).name} `, el('span', { class: tot + flow > 0 ? 'pos' : tot + flow < 0 ? 'neg' : 'dim', text: `${n1(tot + flow)}/h` })),
+            el('div', { text: `Made ${n1(tot)}/h · Contracts ${n1(flow)}/h` }),
+            el('div', { class: full ? 'full' : '', text: `Stored ${fmtN(Math.floor(buf))} / ${fmtN(Math.round(cap))}${full ? ' ⚠ a colony is full: collect it' : ''}` }),
+            cols.length > 1 ? cols.map(c => el('div', { class: 'col', text: `${c.name}: ${n1(c.rates[k] || 0)}/h` })) : null));
+        }
+        if (!keys.length) body.appendChild(el('p', { text: 'Nothing is being produced yet.' }));
+      } else {
       const head = el('tr', {}, el('th', { text: 'Per hour' }), cols.map(c => el('th', { title: `${c.name} · ${c.pop} colonists`, text: c.name })), el('th', { text: 'Total' }), el('th', { text: 'Contracts', title: 'Running contracts: + what you get from others, − what goes to buyers (after the grace time)' }), el('th', { text: 'Net' }), el('th', { text: 'Stored / room', title: 'Waiting in your colonies to be collected' }));
       const tb = el('tbody');
       for (const k of keys) {
@@ -3655,6 +3669,7 @@ window.AeroCiv = function (A) {
           el('td', { class: full ? 'full' : '', title: full ? 'A colony is full: collect it or production is wasted' : '', text: `${fmtN(Math.floor(buf))} / ${fmtN(Math.round(cap))}${full ? ' ⚠' : ''}` })));
       }
       body.appendChild(el('table', {}, el('thead', {}, head), tb));
+      }
       body.appendChild(el('p', { style: { fontSize: '11px', color: '#3d6584' }, text: 'Production per hour from buildings and mines (crops come at harvest). Stored = waiting in your colonies to be collected; ⚠ = a colony is full.' }));
       if (L.flows.length) {
         const fl = el('div', { class: 'cv-sec' }, el('h4', { text: '📜 Running contracts' }));

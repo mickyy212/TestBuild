@@ -3,13 +3,19 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
-  { // Block 2, stage 2. Not live: set `at` to the send time.
+  { // Block 2, logistics on phones. Not live: set `at` to the send time.
+    id: 'phonelogi-b2', at: Date.parse('2026-12-22T06:00:00Z'), icon: '📦', title: 'Logistics on your phone',
+    points: [
+      'Star Colonies on phones has a new Logistics menu: what each resource makes per hour, what is stored, and your running contracts.',
+    ],
+  },
+  { // Block 2, stage 2.
     id: 'phonebuild-b2s2', at: Date.parse('2026-12-22T05:14:09.376Z'), icon: '🔨', title: 'Build and research from your phone',
     points: [
       'Star Colonies on phones has three new menus: Build (construct and upgrade), Farm (plant, harvest, upgrades) and Research.',
     ],
   },
-  { // Block 2, stage 1. Not live: set `at` to the send time.
+  { // Block 2, stage 1.
     id: 'max-b2s1', at: Date.parse('2026-12-22T05:14:09.376Z'), icon: '📈', title: 'Buy max and Sell max on the Exchange',
     points: [
       'Buy max buys as many shares as your Money and your cap allow.',
