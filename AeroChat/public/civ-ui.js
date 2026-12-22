@@ -433,6 +433,9 @@ window.AeroCiv = function (A) {
   .cv-tick.broke { opacity: .75; } .cv-tick .tk { font: 700 11px monospace; margin: 0 4px; padding: 0 4px; background: #1b2033; color: #fff; } .cv-tick .px b { font-size: 14px; }
   .cv-tick .up { color: #2f7d14; } .cv-tick .down { color: #b3301a; } .cv-spark { width: 70px; height: 20px; vertical-align: middle; margin-left: 4px; }
   .cv-tick .act { display: flex; gap: 4px; align-items: center; } .cv-qty { width: 56px; } .cv-tag { font-size: 10px; font-weight: 700; margin-left: 4px; padding: 0 5px; background: #fff6cf; border: 1px solid #d8b23c; }
+  .cv-players { border: 3px solid #d9a11e; background: linear-gradient(#fffbe8, #ffeeb8); padding: 8px 10px; margin: 0 0 12px; box-shadow: 0 0 0 2px #fff6cf, 0 3px 12px rgba(190,130,0,.35); } .cv-players > h4 { margin: 0 0 2px; color: #7a4b00 !important; }
+  .cv-players .cv-tick { background: #fff; border: 1px solid #e3bf5e; border-left: 5px solid #d9a11e; padding: 7px 8px; margin-top: 6px; } .cv-players .cv-tick.mine { border-left-color: #2f7d14; background: #f6fff0; }
+  .cv-owner { display: inline-block; font-size: 11px; font-weight: 700; margin-left: 4px; padding: 0 6px; background: #d9a11e; color: #2b1a00; } .cv-tick.mine .cv-owner { background: #2f7d14; color: #fff; } .cv-upthere { padding: 6px 0; color: #7a4b00; font-size: 12px; }
   .cv-tag.booming { background: #eaffdf; border-color: #3c8f10; } .cv-tag.slow { background: #ffe9df; border-color: #ff9f80; }
   .cv-city { border: 2px solid #1b2033; background: #fff; margin: 6px 0; } .cv-city > .hd { display: flex; align-items: center; gap: 8px; padding: 6px 8px; cursor: pointer; font-size: 12px; flex-wrap: wrap; }
   .cv-city > .hd .gr { flex: 1; min-width: 150px; } .cv-city > .hd b { font-size: 14px; } .cv-city .in { padding: 0 8px 8px; } .cv-city .up { color: #2f7d14; font-weight: 700; } .cv-city .down { color: #b3301a; font-weight: 700; }
@@ -3362,6 +3365,27 @@ window.AeroCiv = function (A) {
       }
       return act;
     };
+    const bizRow = b => {
+      const z = M.biz[b.id], kind = kinds[b.kind] || kinds.post, db = chg(z.h, step), wb = chg(z.h, 42), cheap = 100 * (b.price / z.usual - 1), tags = [b.broke ? '💥 BUST' : '', b.tier ? K.tierNames[b.tier] : '', z.lvl > 1 ? `level ${z.lvl}` : '', b.low ? `below ${K.one.tier}` : ''].filter(Boolean);
+      const r = el('div', { class: 'cv-tick live' + (b.broke ? ' broke' : '') + (b.owner ? ' player' : '') + (b.mine ? ' mine' : ''), 'data-biz': b.id },
+        el('div', { class: 'nm' }, el('b', { text: `${kind.icon} ${b.name}` }), el('span', { class: 'tk', text: b.tick }), el('small', { text: b.owner ? ` ${kind.name} on ${b.where}` : ` ${kind.name}` }), b.owner ? el('span', { class: 'cv-owner', text: b.mine ? '👑 Yours' : `⭐ ${b.owner}` }) : null, ...tags.map(t => el('span', { class: 'cv-tag', text: t }))),
+        el('div', { class: 'px' }, el('b', { text: b.price.toFixed(1) }), el('span', { class: cls(db), text: ` ${pctTxt(db)}` }), el('small', { text: ` · week ${pctTxt(wb)}` }), spark(z.h, wb >= 0)),
+        el('div', { class: 'own' }, el('small', { text: `Usual price ${z.usual.toFixed(1)}${Math.abs(cheap) >= 5 ? ` (now ${Math.abs(cheap).toFixed(0)}% ${cheap < 0 ? 'under' : 'over'})` : ''}${b.held ? ` · you hold ${fmtN(b.held)} (🪙 ${fmtN(Math.round(b.held * b.price))})` : ''}${b.mine ? ` · pays you 🪙 ${fmtN(b.take)} a day${z.bonus ? ` (backers add ${z.bonus}%)` : ''}${X.boost ? ` (your Backer’s bonus adds ${Math.round(X.boost * 100)}%)` : ''}` : b.owner && b.cut ? ` · your cut 🪙 ${fmtN(Math.round(b.take * b.cut * (lateMat(b) ? 1 - ST.LATE.swap : 1)))} a day (${(Math.round(b.cut * 1000) / 10)}% of its takings${lateMat(b) ? `, a quarter of it paid in ${R(lateMat(b)).name}` : ''})${lateMat(b) ? `, about ${R(lateMat(b)).icon} ${fmtN(Math.round(10 * lateMade(b) * ST.LATE.part * b.part) / 10)} ${R(lateMat(b)).name} a day` : ''} and ${Math.round(b.part * 100)}% of its perk` : b.owner && !K.stake && b.tier >= 2 ? ` · your cut 🪙 ${fmtN(Math.round(b.take * K.mk.cut[b.tier]))} a day` : ''}${K.perks && b.owner && !b.mine && b.held ? ` · dividend 🪙 ${fmtN(Math.round(K.yield * b.held * b.price))} a day` : ''}${b.lock ? ` · no selling until day ${b.lock}` : ''}` })));
+      if (b.broke) r.appendChild(el('div', { class: 'act' }, b.broke.by ? el('small', { text: `${b.broke.by} sent help: it lands on day ${b.broke.lands}.` }) : el('button', { class: 'btn tiny rescue', disabled: !canPay(K.rescue), text: `🚀 Rescue it · ${amtList(K.rescue)}`, title: `Help lands in ${K.rescueDays} days. Your dividends double for ${K.rescueBonus} days; you can't sell its shares for ${K.rescueLock} days.`, onclick: () => hubAct('exrescue', { biz: b.id }, () => toast(`🚀 Help is on its way to ${b.name}.`)) })));
+      else {
+        const a = trade({ biz: b.id }, b.id, { tick: b.tick, held: b.held, price: b.price, stop: z.stop });
+        if (b.low && b.mine) a.appendChild(el('small', { class: 'cv-low', text: `${b.where} is below ${K.one.tier}, so ${b.name} takes in ${Math.round(K.one.low * 100)}% of its usual takings. It keeps running, and gets back to full when the colony is ${K.one.tier} again.` }));
+        if (z.grow && z.need) a.appendChild(el('small', { class: 'cv-need', text: `Level ${z.lvl + 1} needs backers: ${amtList({ money: z.need })} more in shares held by other players.` }));
+        else if (z.grow) a.appendChild(el('button', { class: 'btn tiny green grow', disabled: !canPay(z.grow), title: `Adds ${Math.round(K.mk.growTake * 100)}% of its level 1 takings a day, and lets everybody hold more shares here.`, text: `⬆ Level ${z.lvl + 1} · ${amtList(z.grow)}`, onclick: () => hubAct('bizgrow', { biz: b.id }, () => { ding([523, 659, 784]); toast(`🎩 ${b.name} is now level ${z.lvl + 1}!`); }) }));
+        r.appendChild(a);
+        const hb = holdersBox(b, K); if (hb) r.appendChild(hb);
+        const dr = dealRow(b, X, K); if (dr) r.appendChild(dr);
+      }
+      return r;
+    };
+    // Stage 43: what players own comes first, with a gold frame: yours, then the others by price
+    const own = X.biz.filter(b => b.owner && M.biz[b.id]).sort((p, q) => (q.mine ? 1 : 0) - (p.mine ? 1 : 0) || q.price - p.price);
+    if (own.length) sec.prepend(el('div', { class: 'cv-players' }, el('h4', { text: `⭐ Player businesses (${own.length})` }), el('small', { text: 'Owned by people in this chat. Buying their shares helps them grow.' }), ...own.map(bizRow)));
     for (const c of X.cols) {
       const C = M.cities[c.planet]; if (!C) continue;
       const open = exOpen === c.planet, L = X.biz.filter(b => b.planet === c.planet), d = chg(C.hist, step), w = chg(C.hist, 42), last = C.hist[C.hist.length - 1];
@@ -3373,24 +3397,7 @@ window.AeroCiv = function (A) {
         const box = el('div', { class: 'in' }, ...(C.hist.length > 2 ? [bigLine(C.hist), el('small', { text: `The last week: lowest ${Math.min(...C.hist)}, highest ${Math.max(...C.hist)}.` })] : [el('small', { text: 'Its chart starts after a few market days.' })]));
         if (c.tick) box.appendChild(el('div', { class: 'cv-tick live col', 'data-col': c.planet }, el('div', { class: 'nm' }, el('b', { text: 'The whole planet' }), el('span', { class: 'tk', text: c.tick }), el('small', { text: ' a bit of every business · no dividend' })), el('div', { class: 'px' }, el('b', { text: last.toFixed(1) })),
           el('div', { class: 'own' }, el('small', { text: `You hold ${fmtN(c.held)}${c.held ? ` (🪙 ${fmtN(Math.round(c.held * c.index))})` : ''} · your cap here 🪙 ${fmtN(C.cap)}` })), trade({ col: c.planet }, 'c:' + c.planet, { tick: c.tick, held: c.held, price: c.index, stop: C.stop })));
-        for (const b of L) {
-          const z = M.biz[b.id], kind = kinds[b.kind] || kinds.post, db = chg(z.h, step), wb = chg(z.h, 42), cheap = 100 * (b.price / z.usual - 1), tags = [b.broke ? '💥 BUST' : '', b.tier ? K.tierNames[b.tier] : '', z.lvl > 1 ? `level ${z.lvl}` : '', b.mine ? 'yours' : '', b.low ? `below ${K.one.tier}` : ''].filter(Boolean);
-          const r = el('div', { class: 'cv-tick live' + (b.broke ? ' broke' : ''), 'data-biz': b.id },
-            el('div', { class: 'nm' }, el('b', { text: `${kind.icon} ${b.name}` }), el('span', { class: 'tk', text: b.tick }), el('small', { text: ` ${kind.name}${b.owner && !b.mine ? ` · ${b.owner}` : ''}` }), ...tags.map(t => el('span', { class: 'cv-tag', text: t }))),
-            el('div', { class: 'px' }, el('b', { text: b.price.toFixed(1) }), el('span', { class: cls(db), text: ` ${pctTxt(db)}` }), el('small', { text: ` · week ${pctTxt(wb)}` }), spark(z.h, wb >= 0)),
-            el('div', { class: 'own' }, el('small', { text: `Usual price ${z.usual.toFixed(1)}${Math.abs(cheap) >= 5 ? ` (now ${Math.abs(cheap).toFixed(0)}% ${cheap < 0 ? 'under' : 'over'})` : ''}${b.held ? ` · you hold ${fmtN(b.held)} (🪙 ${fmtN(Math.round(b.held * b.price))})` : ''}${b.mine ? ` · pays you 🪙 ${fmtN(b.take)} a day${z.bonus ? ` (backers add ${z.bonus}%)` : ''}${X.boost ? ` (your Backer’s bonus adds ${Math.round(X.boost * 100)}%)` : ''}` : b.owner && b.cut ? ` · your cut 🪙 ${fmtN(Math.round(b.take * b.cut * (lateMat(b) ? 1 - ST.LATE.swap : 1)))} a day (${(Math.round(b.cut * 1000) / 10)}% of its takings${lateMat(b) ? `, a quarter of it paid in ${R(lateMat(b)).name}` : ''})${lateMat(b) ? `, about ${R(lateMat(b)).icon} ${fmtN(Math.round(10 * lateMade(b) * ST.LATE.part * b.part) / 10)} ${R(lateMat(b)).name} a day` : ''} and ${Math.round(b.part * 100)}% of its perk` : b.owner && !K.stake && b.tier >= 2 ? ` · your cut 🪙 ${fmtN(Math.round(b.take * K.mk.cut[b.tier]))} a day` : ''}${K.perks && b.owner && !b.mine && b.held ? ` · dividend 🪙 ${fmtN(Math.round(K.yield * b.held * b.price))} a day` : ''}${b.lock ? ` · no selling until day ${b.lock}` : ''}` })));
-          if (b.broke) r.appendChild(el('div', { class: 'act' }, b.broke.by ? el('small', { text: `${b.broke.by} sent help: it lands on day ${b.broke.lands}.` }) : el('button', { class: 'btn tiny rescue', disabled: !canPay(K.rescue), text: `🚀 Rescue it · ${amtList(K.rescue)}`, title: `Help lands in ${K.rescueDays} days. Your dividends double for ${K.rescueBonus} days; you can't sell its shares for ${K.rescueLock} days.`, onclick: () => hubAct('exrescue', { biz: b.id }, () => toast(`🚀 Help is on its way to ${b.name}.`)) })));
-          else {
-            const a = trade({ biz: b.id }, b.id, { tick: b.tick, held: b.held, price: b.price, stop: z.stop });
-            if (b.low && b.mine) a.appendChild(el('small', { class: 'cv-low', text: `${b.where} is below ${K.one.tier}, so ${b.name} takes in ${Math.round(K.one.low * 100)}% of its usual takings. It keeps running, and gets back to full when the colony is ${K.one.tier} again.` }));
-            if (z.grow && z.need) a.appendChild(el('small', { class: 'cv-need', text: `Level ${z.lvl + 1} needs backers: ${amtList({ money: z.need })} more in shares held by other players.` }));
-            else if (z.grow) a.appendChild(el('button', { class: 'btn tiny green grow', disabled: !canPay(z.grow), title: `Adds ${Math.round(K.mk.growTake * 100)}% of its level 1 takings a day, and lets everybody hold more shares here.`, text: `⬆ Level ${z.lvl + 1} · ${amtList(z.grow)}`, onclick: () => hubAct('bizgrow', { biz: b.id }, () => { ding([523, 659, 784]); toast(`🎩 ${b.name} is now level ${z.lvl + 1}!`); }) }));
-            r.appendChild(a);
-            const hb = holdersBox(b, K); if (hb) r.appendChild(hb);
-            const dr = dealRow(b, X, K); if (dr) r.appendChild(dr);
-          }
-          box.appendChild(r);
-        }
+        for (const b of L) box.appendChild(b.owner ? el('div', { class: 'cv-upthere' }, el('small', { text: `⭐ ${b.name} (${b.tick}) is ${b.mine ? 'yours' : `${b.owner}’s`}: see Player businesses above.` })) : bizRow(b));
         card.appendChild(box);
       }
       sec.appendChild(card);

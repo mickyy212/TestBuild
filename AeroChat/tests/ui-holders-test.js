@@ -70,6 +70,11 @@ app.whenReady().then(async () => {
   await js(`coloniesBtn.click();`); await wait(1500); await hubTab('Exchange');
   await click(`.cv-city[data-city="${home.id}"]:not(.open) .hd`, '', 900);
   check(/Your shareholders/.test(await box()) && (await box()).includes('Nobody holds shares in this business yet. When other players buy shares, you will see them here.'), 'the empty list says nobody holds shares yet');
+  // ---------- Stage 43: player businesses first, highlighted ----------
+  const order = await js(`const P = document.querySelector('.cv-players'), t = [...document.querySelectorAll('.cv-tickers > *')]; return { first: t[0] === P, mine: P.querySelector('.cv-tick').dataset.biz, ai: [...P.querySelectorAll('.cv-tick')].filter(x => !x.classList.contains('player')).length, twice: document.querySelectorAll('.cv-tick[data-biz="${nl.id}"]').length, gold: getComputedStyle(P).borderTopWidth };`);
+  check(order.first && order.mine === nl.id && !order.ai && order.twice === 1 && order.gold === '3px', 'player businesses on top, in gold, listed once ' + JSON.stringify(order));
+  { const o = Object.values(E.biz).find(b => !b.owner), was = o.owner; W.players.orin || civ.api('orin', 'Orin', { type: 'civ.found', ptype: 'ocean', name: 'Orinport' }); o.owner = 'orin'; await hubTab('Exchange');
+    const l = await js(`return [...document.querySelectorAll('.cv-players .cv-tick')].map(x => x.querySelector('.cv-owner').textContent);`); check(l.length === 2 && /Yours/.test(l[0]) && /Orin/.test(l[1]), 'mine first, then other players: ' + l.join()); await show('.cv-players'); await shot('0-players'); o.owner = was; await hubTab('Exchange'); }
   // ---------- two shareholders ----------
   for (const [k, n, worth] of [['orin', 'Orin', 12000], ['vex', 'Vex', 60000]]) {
     civ.api(k, n, { type: 'civ.found', ptype: 'ocean', name: n + 'port' }); civ.api(k, n, { type: 'civ.hub' });

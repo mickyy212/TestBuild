@@ -60,6 +60,8 @@ app.whenReady().then(async () => {
   home.colony.buildings = ['dome', 'farm', 'mine', 'solar', 'storage', 'spaceport', 'oxygen', 'lab', 'turret', 'park'].map((kind, i) => ({ id: 'b' + (i + 1), kind, level: 3, done: null, started: Date.now(), dep: kind === 'mine' ? 0 : null })); home.colony.nextB = 50; home.colony.pop = 30; home.colony.t = Date.now();
   home.colony.buildings[0].done = Date.now() + 65 * 60000;
   Object.assign(pn.res, { metal: 5000, minerals: 5000, food: 5000, energy: 5000, science: 5000, crystal: 500, titanium: 500, quantum: 100, money: 5000 });
+  const E = civ._exch(); E.warNext = 999; pn.res.money = 900000; civ.tick(); const open3 = home.colony.buildings; home.colony.buildings = [['dome', 5], ['solar', 5], ['turret', 2], ['shield', 2], ['farm', 2]].map(([kind, level], i) => ({ id: 'q' + i, kind, level, done: null, started: Date.now(), dep: null }));
+  civ.api('nova', 'Nova', { type: 'civ.bizstart', planet: home.id, name: 'Nova Labs', kind: 'lab', target: Object.values(E.biz).find(b => !b.owner).id }); home.colony.buildings = open3; pn.res.money = 5000; check(Object.values(E.biz).some(b => b.owner === 'nova'), 'Nova runs a business');
   pn.ships.push({ id: 'z1', cls: 'defender', name: 'Buddy', lvl: 1, hp: 40, hpT: Date.now(), at: home.id, owner: 'nova', mission: null, paint: 'aqua' });
   const inv = civ._spawn(home.id, 'crystal'); civ.api('nova', 'Nova', { type: 'civ.state' }); inv.strength = Math.round(civ._defense(inv).total * 1.02);
   await p.js(`coloniesBtn.click();`); check(await p.until(`document.querySelector('.ci-timer.red b')`), 'check-in: the raid has a timer');

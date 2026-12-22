@@ -161,3 +161,5 @@ html.phone #galaxy.civ .cv-mkt .cv-mrow .btn.buy, html.phone #galaxy.civ .cv-mkt
 html.phone #galaxy.civ .gx-bar { flex-wrap: nowrap !important; } html.phone #galaxy.civ .cv-nav, html.phone #galaxy.civ .cv-nav .btn { min-width: 0; } html.phone #galaxy.civ .cv-nav .btn { padding: 0 4px !important; } html.phone #galaxy.civ .cv-back { flex: none; }
 html.phone #galaxy.civ .body select, html.phone #galaxy.civ .body input, html.phone #galaxy.civ .body .btn { max-width: 100%; box-sizing: border-box; }
 html.phone #galaxy.civ .body select { min-width: 0; text-overflow: ellipsis; }
+/* player businesses on a phone: name and price under each other */
+html.phone #galaxy.civ .cv-players { padding: 8px 6px; } html.phone #galaxy.civ .cv-players .cv-tick { grid-template-columns: minmax(0, 1fr); font-size: 13px; }
