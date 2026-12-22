@@ -4,14 +4,23 @@
 //   node tools/sync.js hot        -> copy changed page files (public/*) to the live server: live now, no restart
 //   node tools/sync.js server     -> copy changed page + server files (server.js, civ.js, pet.js, whatsnew.js), back up the data, restart (a few seconds)
 //   node tools/sync.js rollback   -> put back the code from before the last hot/server push and restart
-// The live chat runs on the DigitalOcean server (since 2026-12-17), reached over Tailscale with the key below.
+// The live chat runs on a server (since 2026-12-17); how to reach it is in a private file (see CFG_FILE).
 // The working copy (this folder) is the source of truth.
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), { spawnSync } = require('child_process');
 const SRC = path.join(__dirname, '..');
 const REPO = 'C:/Users/Fekre/ClaudeFiles/OutThereSharedWrecks/AeroChat';
-const KEY = path.join(process.env.USERPROFILE || '', '.ssh', 'aerochat_hetzner');
-const HOST = 'root@100.77.8.53'; // the server's Tailscale address
-const APP = '/opt/aerochat/app';
+// Server details are private: they live in .aerochat-server.json in your user folder, never in this repo.
+// Fields: host (user@address), key (file name in .ssh), root (server folder), service, wrecks.
+const CFG_FILE = path.join(require('os').homedir(), '.aerochat-server.json');
+let CFG = null;
+try { CFG = JSON.parse(fs.readFileSync(CFG_FILE, 'utf8').replace(/^\uFEFF/, '')); } catch {}
+if (CFG && !(CFG.host && CFG.key && CFG.root && CFG.service)) CFG = null;
+if (!CFG && process.argv[2] !== 'repo') { console.error(`Missing or incomplete ${CFG_FILE}: nothing was sent.`); process.exit(1); }
+CFG = CFG || {};
+const KEY = path.join(require('os').homedir(), '.ssh', CFG.key || '');
+const HOST = CFG.host;
+const ROOT = CFG.root, SERVICE = CFG.service;
+const APP = ROOT + '/app';
 const SERVER_FILES = ['server.js', 'civ.js', 'pet.js', 'whatsnew.js']; // changing these needs a restart (server.js loads whatsnew.js)
 const SKIP = /^(node_modules|dist|data-backup|uidata-|testdata-|\.runlogs|.*\.png$|.*\.json$|.*\.exe$)/;
 
@@ -32,10 +41,10 @@ const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('
 function push(list) {
   const t = spawnSync('tar', ['-czf', '-', '-C', SRC, ...list], { maxBuffer: 1 << 28 });
   if (t.status !== 0) throw new Error('tar failed: ' + t.stderr);
-  ssh(`rm -rf ${APP}.prev && cp -a ${APP} ${APP}.prev && tar -xzf - -C ${APP} && chown -R aerochat:aerochat ${APP}`, t.stdout);
+  ssh(`rm -rf ${APP}.prev && cp -a ${APP} ${APP}.prev && tar -xzf - -C ${APP} && chown -R ${SERVICE}:${SERVICE} ${APP}`, t.stdout);
 }
 function restart() {
-  console.log(ssh('systemctl restart aerochat && sleep 3 && systemctl is-active aerochat && curl -s -o /dev/null -w "page %{http_code}\\n" http://127.0.0.1:8790/').trim());
+  console.log(ssh(`systemctl restart ${SERVICE} && sleep 3 && systemctl is-active ${SERVICE} && curl -s -o /dev/null -w "page %{http_code}\\n" http://127.0.0.1:8790/`).trim());
 }
 
 function walk(dir, rel = '') {
@@ -81,8 +90,8 @@ if (mode === 'rollback') {
   if (mode === 'server') {
     if (!liveDiff.length) { console.log('nothing to send'); process.exit(0); }
     const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16);
-    ssh(`mkdir -p /opt/aerochat/backups && cp -a /opt/aerochat/data /opt/aerochat/backups/${stamp} && ls -1d /opt/aerochat/backups/* | head -n -20 | xargs -r rm -rf`);
-    console.log(`backed up the server's data to /opt/aerochat/backups/${stamp}`);
+    ssh(`mkdir -p ${ROOT}/backups && cp -a ${ROOT}/data ${ROOT}/backups/${stamp} && ls -1d ${ROOT}/backups/* | head -n -20 | xargs -r rm -rf`);
+    console.log(`backed up the server's data to ${ROOT}/backups/${stamp}`);
     push(liveDiff);
     console.log(`sent ${liveDiff.length} file(s); restarting`);
     restart();
