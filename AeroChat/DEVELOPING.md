@@ -37,19 +37,18 @@ How AeroChat is built and what went wrong before. These are notes, not rules. Th
 5. Full suite once at the end: `node tests/run.js all` (tests run side by side: ~5 min on 2 cores, less on the PC). "2nd try" on a line = it only passed on its own; fix it if it keeps happening.
    A new screen test needs a port no other test uses, or it has to wait for its neighbour.
 6. `node tools/sync.js` shows what differs; `node tools/sync.js repo` copies into the repo folder; then commit, ask the user, and push the `aerochat` branch from `Downloads\OutThereSharedWrecks`.
-7. Going live (since 2026-12-17 the live chat runs on the DigitalOcean server, not this PC; see "Live server" below):
+7. Going live (since 2026-12-17 the live chat runs on the server, not this PC; see "Live server" below):
    - **Page-only change** (public/*, incl. new art PNGs): `node tools/sync.js hot` -> copied to the server, live, no restart (Joey dislikes the left/entered spam).
    - **civ.js / server.js / pet.js changed**: `node tools/sync.js server`: backs up the server's data, sends the files, restarts (a few seconds). No installer rebuild.
    - Something broke: `node tools/sync.js rollback` puts back the code from before the last push and restarts.
    - Check https://laptop-4cpp5lrv.tail93f07d.ts.net after.
 
 ## Live server (since 2026-12-17)
-- DigitalOcean droplet "aerochat", Ubuntu 24.04, Node 26. Public IP 107.170.79.214 (SSH only, firewall on); Tailscale IP 100.77.8.53. Key: `%USERPROFILE%\.ssh\aerochat_hetzner` (`ssh -i ... root@100.77.8.53`).
+- Address, SSH login, key name, server folders and service commands are private: see your own server notes and `.aerochat-server.json` in your user folder. `tools/sync.js` and `tools/backup-from-server.ps1` read that file.
 - Its Tailscale name is **laptop-4cpp5lrv** (taken over from the PC so friends' apps kept the same link); the PC is now **aerochat-pc**. Funnel runs on the server (`tailscale funnel --bg 8790`).
-- Code in /opt/aerochat/app (app.prev = before last push), data in /opt/aerochat/data, server-side data backups in /opt/aerochat/backups (last 20). Service: `systemctl status|restart aerochat`, logs `journalctl -u aerochat`. Started by /opt/aerochat/run.js.
 - The PC has user env `AEROCHAT_SERVER=https://laptop-4cpp5lrv.tail93f07d.ts.net`, so the desktop app never hosts. Remove it only to host on the PC again.
 - Backups to the PC: scheduled task "AeroChat Backup" (log on + every 15 min) runs tools/backup-from-server.ps1 -> `%USERPROFILE%\AeroChat-Backups\latest` + one dated folder per day (30 days); log in backup.log there.
-- To edit the live world by hand: `systemctl stop aerochat`, edit /opt/aerochat/data/world.json, `systemctl start aerochat`.
+- To edit the live world by hand: stop the service, edit world.json, start the service.
 - Pre-move PC data: `%APPDATA%\AeroChat` and data-backup-2026-12-17-preserver (frozen, no longer live).
 
 ## Gotchas that cost time before
