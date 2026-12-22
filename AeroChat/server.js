@@ -376,8 +376,8 @@ function friendsView(acc) {
 }
 const groupView = (g, acc) => ({ id: g.id, name: g.name || '', members: g.members.map(nameOf), owner: nameOf(g.owner), unread: (acc && acc.dmUnread && acc.dmUnread[g.id]) || 0 });
 function pushFriends(key, note) {
-  const s = sessionOf(key), a = accounts.get(key);
-  if (s && a) send(s, 'friends', { ...friendsView(a), note: note || null });
+  const a = accounts.get(key);
+  if (a) tell(key, 'friends', { ...friendsView(a), note: note || null });
 }
 function dmPush(fromAcc, toKey, m) {
   const fk = lower(fromAcc.name);
@@ -399,7 +399,7 @@ function convOf(s, target) {
 }
 // what each member calls the conversation: the group id, or the other friend's name
 const convWith = (c, k) => c.group ? c.key : nameOf(c.members.find(x => x !== k) || k);
-function convTell(c, ev, d) { for (const k of c.members) { const x = sessionOf(k); if (x) send(x, ev, { with: convWith(c, k), ...d }); } }
+function convTell(c, ev, d) { for (const k of c.members) tell(k, ev, { with: convWith(c, k), ...d }); }
 function convPush(c, fromAcc, m) {
   const fk = lower(fromAcc.name), arr = dms.get(c.key) || [];
   arr.push(m);
@@ -702,7 +702,7 @@ function pushSend(acc, sub, data) {
   } catch (e) { console.log('push failed: ' + e.message); }
 }
 // a session that never reports (the desktop app, a PC browser) counts as looking while connected; a phone reports every 30 s while visible
-const looking = x => x.res && (x.lookAt === undefined || now() - x.lookAt < 70000);
+const looking = x => x.res && !x.idleSince && (x.lookAt === undefined || now() - x.lookAt < 70000);
 function pushTo(key, data) {
   const a = accounts.get(key);
   if (!a || !(a.push || []).length || online().some(x => x.key === key && looking(x))) return false;
@@ -711,7 +711,23 @@ function pushTo(key, data) {
 }
 
 const online = () => [...sessions.values()].filter(s => s.res);
-const sessionOf = key => online().find(s => s.key === key);
+// Stage 40: one person can be signed on from several devices at once. A session is one device (own room, own voice seat);
+// status, away text and rate limits belong to the person (PERSON fields below), and personal news goes to every device (tell).
+const devices = key => online().filter(s => s.key === key);
+const best = list => list.reduce((a, b) => !!a.idleSince !== !!b.idleSince ? (a.idleSince ? b : a) : (b.usedAt || 0) > (a.usedAt || 0) ? b : a); // the device in use
+const sessionOf = key => { const l = devices(key); return l.length ? best(l) : undefined; };
+const onePer = list => { const by = new Map(); for (const s of list) by.set(s.key, [...(by.get(s.key) || []), s]); return [...by.values()].map(best); };
+const tell = (key, event, data, but = null) => { for (const x of devices(key)) if (x !== but) send(x, event, data); };
+const DEVICES_MAX = 6;
+const PERSON = ['status', 'away', 'mood', 'imFrom', 'autoSent', 'msgTimes', 'callRings', 'petTimes', 'picTimes', 'prevTimes', 'ecoSig'];
+const persons = new Map(); // key -> the shared fields
+function shareFields(s) {
+  let p = persons.get(s.key);
+  if (!p) persons.set(s.key, p = { imFrom: new Map(), autoSent: new Map(), msgTimes: [] });
+  if (!devices(s.key).length) Object.assign(p, { status: 'available', away: '', mood: '' });
+  for (const f of PERSON) Object.defineProperty(s, f, { get: () => p[f], set: v => { p[f] = v; }, enumerable: true });
+  return s;
+}
 const visible = s => s.status !== 'invisible';
 
 function personInfo(s) {
@@ -721,14 +737,15 @@ function personInfo(s) {
     warn: warnLevel(s.acc), room: r && !r.private ? r.name : null, icon: iconDesc(s.acc),
   };
 }
-const everyoneFor = viewer => online().filter(s => visible(s) || s === viewer).map(personInfo);
+const everyoneFor = viewer => onePer(online().filter(s => visible(s) || s.key === viewer.key)).map(personInfo);
 const petOfPerson = s => {
   const v = petLife.chatView(petLife.tick(eco(s.acc).pet));
   if (v && petLife.on(23)) { const best = petPals(s.acc, eco(s.acc).pet).find(x => x.tier === 'best'); if (best) v.best = best.owner; } // best friends sit together
   return v;
 };
-const peopleIn = (room, viewer) => online().filter(s => s.room === room && (visible(s) || s === viewer)).map(s => ({ ...personInfo(s), pet: petOfPerson(s) }));
-const countIn = room => online().filter(s => s.room === room).length;
+const peopleIn = (room, viewer) => onePer(online().filter(s => s.room === room && (visible(s) || s.key === viewer.key))).map(s => ({ ...personInfo(s), pet: petOfPerson(s) }));
+const countIn = room => onePer(online().filter(s => s.room === room)).length;
+const inRoom = (key, room) => devices(key).some(x => x.room === room);
 // Stage 39: what someone hasn't read. acc.roomSeen: room -> when they were last in it; before that, seenBase (their last visit before this existed)
 const seenAt = (acc, room) => (acc.roomSeen && acc.roomSeen[room]) || acc.seenBase || acc.created || 0;
 function unreadIn(acc, r) {
@@ -761,7 +778,7 @@ const roomMode = (acc, room) => (acc.settings && acc.settings.roomNotify && acc.
 function tellRoom(r, msg) {
   if (r.private) return;
   const from = lower(msg.from);
-  for (const x of online()) if (x.room !== r.name && !blocks(x.acc, from)) send(x, 'unread', { room: r.name });
+  for (const x of online()) if (!inRoom(x.key, r.name) && !blocks(x.acc, from)) send(x, 'unread', { room: r.name });
   const named = new Set((msg.mentions || []).map(lower));
   for (const [k, a] of accounts) {
     if (k === from || named.has(k) || !(a.push || []).length || roomMode(a, r.name) !== 'phone' || a.banned || blocks(a, from)) continue;
@@ -774,8 +791,8 @@ function roomsFor(viewer) {
   return [...rooms.values()].filter(r => !r.private || viewer.room === r.name).map(r => ({
     name: r.name, topic: r.topic, private: r.private,
     mine: r.owner === viewer.key || undefined, mentions: (viewer.acc.mentions && viewer.acc.mentions[r.name]) || undefined,
-    unread: r.name !== viewer.room && !r.private && unreadIn(viewer.acc, r).length || undefined,
-    count: online().filter(s => s.room === r.name && visible(s)).length, cap: ROOM_CAP, voice: voiceIn(r.name).length || undefined,
+    unread: !inRoom(viewer.key, r.name) && !r.private && unreadIn(viewer.acc, r).length || undefined,
+    count: onePer(online().filter(s => s.room === r.name && visible(s))).length, cap: ROOM_CAP, voice: voiceIn(r.name).length || undefined,
     pending: r.name === REQ_ROOM && viewer.key === ADMIN ? (r.messages.filter(m => m.req === 'open').length || undefined) : undefined,
   }));
 }
@@ -851,7 +868,7 @@ function petsMeet(list) {
     petLife.meet(pa, a.key, pb, b.key, now());
     for (const [x, px, y, py] of [[a, pa, b, pb], [b, pb, a, pa]]) { // a friend's pet may bring something
       const g = petLife.giftFrom(px, x.key, px.name, py, y.key, { t: now() });
-      if (g) { petEvent(y, { do: 'gift', by: x.acc.name, pet: px.name, icon: g.icon, sticker: g.name }, x); send(y, 'eco', ecoView(y.acc)); }
+      if (g) { petEvent(y, { do: 'gift', by: x.acc.name, pet: px.name, icon: g.icon, sticker: g.name }, x); tell(y.key, 'eco', ecoView(y.acc)); }
     }
     petLooks(a); petLooks(b);
   }
@@ -862,22 +879,22 @@ function petsMeet(list) {
 function petEvent(s, data, by = null) {
   if (!s.room) return;
   for (const x of online()) {
-    if (x.room !== s.room || !(visible(s) || x === s)) continue;
-    if (x !== s && blocks(x.acc, s.key)) continue;
-    if (by && x !== by && (blocks(x.acc, by.key) || !(visible(by) || x === s))) continue;
+    if (x.room !== s.room || !(visible(s) || x.key === s.key)) continue;
+    if (x.key !== s.key && blocks(x.acc, s.key)) continue;
+    if (by && x.key !== by.key && (blocks(x.acc, by.key) || !(visible(by) || x.key === s.key))) continue;
     send(x, 'pet', { room: s.room, name: s.acc.name, ...data });
   }
 }
 function petLooks(s) { // tell the room when the pet looks different (mood, hat, name, asleep)
   if (!petLife.on(22)) return;
   const pet = petOfPerson(s), sig = JSON.stringify(pet);
-  if (s.petLook !== sig) petEvent(s, { do: 'look', pet });
+  for (const x of devices(s.key)) if (x.petLook !== sig) { x.petLook = sig; petEvent(x, { do: 'look', pet }); }
   s.petLook = sig;
 }
-const petActive = s => s.status !== 'away' && !s.idleSince;
+const petActive = s => s.status !== 'away' && (!s.idleSince || devices(s.key).some(x => !x.idleSince));
 function petGreets(s) { // someone came in: the pets they pat most say hello, and their own pet greets its best friend here
   if (!petLife.on(22) || !visible(s)) return;
-  const here = online().filter(x => x !== s && x.room === s.room && visible(x));
+  const here = onePer(online().filter(x => x.key !== s.key && x.room === s.room && visible(x)));
   const hello = (x, who) => {
     const pet = eco(x.acc).pet;
     if (!petActive(x) || !petLife.canTalk(pet) || now() - (x.petGreet || 0) < 5 * 60000) return;
@@ -891,18 +908,20 @@ function petGreets(s) { // someone came in: the pets they pat most say hello, an
   if (friend) hello(s, friend);
 }
 function petMinute() { // once a minute: needs, the one note a day, and now and then a line from one pet per room
-  const talk = new Map(), rooms22 = new Map();
+  const talk = new Map(), rooms22 = new Map(), notes = new Map();
+  const add = (map, s) => { const l = map.get(s.room) || []; if (!l.some(x => x.key === s.key)) map.set(s.room, [...l, s]); }; // a pet counts once per room
   for (const s of online()) {
     const e = eco(s.acc);
     if (petActive(s)) petLife.up(e.pet, now(), 6 * 60000); // awake while its person is here, also in the evening
     petLife.tick(e.pet);
-    const fresh = petLife.on(22) && petActive(s) ? petLife.notice(e.pet) : null;
+    if (!notes.has(s.key)) notes.set(s.key, petLife.on(22) && petActive(s) ? petLife.notice(e.pet) : null);
+    const fresh = notes.get(s.key);
     const v = petLife.view(e.pet), sig = [v.mood, v.stage, v.alerts.join(','), !!v.dead, v.poops, v.surprise, !!v.trip, v.back].join('|');
     if (fresh || (s.petSig !== undefined && s.petSig !== sig)) send(s, 'eco', ecoView(s.acc));
     s.petSig = sig;
     petLooks(s);
-    if (petLife.on(23) && s.room && visible(s) && petActive(s) && !v.trip && !v.dead && v.stage !== 'egg') rooms22.set(s.room, [...(rooms22.get(s.room) || []), s]);
-    if (s.room && visible(s) && petActive(s) && petLife.canTalk(e.pet)) talk.set(s.room, [...(talk.get(s.room) || []), s]);
+    if (petLife.on(23) && s.room && visible(s) && petActive(s) && !v.trip && !v.dead && v.stage !== 'egg') add(rooms22, s);
+    if (s.room && visible(s) && petActive(s) && petLife.canTalk(e.pet)) add(talk, s);
   }
   for (const list of rooms22.values()) petsMeet(list);
   for (const list of talk.values()) if (Math.random() < 0.25) { const s = pick(list); petEvent(s, { do: 'say', line: petLife.sayLine(eco(s.acc).pet) }); }
@@ -920,7 +939,7 @@ function roomPetSend(extra = {}, only = null) {
 }
 function roomPetMinute() {
   if (!petLife.on(24)) return;
-  const R = roomPetGet(), here = online().filter(x => x.room === PET_ROOM && visible(x) && petActive(x)), was = [R.sick, R.food < 30, R.fun < 30, R.page.length].join();
+  const R = roomPetGet(), here = onePer(online().filter(x => x.room === PET_ROOM && visible(x) && petActive(x))), was = [R.sick, R.food < 30, R.fun < 30, R.page.length].join();
   for (const x of here) petLife.roomSeen(R, x.key);
   const line = here.length && Math.random() < .15 ? petLife.roomLine(R, here.map(x => ({ key: x.key, name: x.acc.name }))) : '';
   if (line || was !== [R.sick, R.food < 30, R.fun < 30, R.page.length].join()) roomPetSend(line ? { say: line } : {});
@@ -963,7 +982,7 @@ function raceCmd(s, cmd, rest) { // returns '' or why not; nothing goes into the
 function raceStart(room) {
   const R = races.get(room); if (!R) return;
   const C = petLife.CFG.race;
-  R.racers = R.racers.filter(k => { const x = sessionOf(k); return x && x.room === room && !petLife.canRace(petLife.tick(eco(x.acc).pet), now()); });
+  R.racers = R.racers.filter(k => { const x = sessionOf(k); return x && inRoom(k, room) && !petLife.canRace(petLife.tick(eco(x.acc).pet), now()); });
   if (R.racers.length < C.min) { races.delete(room); return raceSend(room, { phase: 'off', text: 'Not enough pets came to the start line. Type /race to try again!' }); }
   R.run = true;
   const res = petLife.race(R.racers.map(k => ({ k, pet: eco(accounts.get(k)).pet, cheers: (R.cheers.get(k) || new Set()).size })));
@@ -975,7 +994,7 @@ function raceStart(room) {
   setTimeout(() => {
     races.delete(room);
     raceSend(room, { phase: 'done', winner: order[0].name, pet: order[0].pet ? order[0].pet.name : '', prize, order: order.map(o => o.name) });
-    for (const r of res) { const x = sessionOf(r.k); if (x) { send(x, 'eco', ecoView(x.acc)); petLooks(x); } }
+    for (const r of res) { const x = sessionOf(r.k); if (x) { tell(r.k, 'eco', ecoView(x.acc)); petLooks(x); } }
   }, C.runSec * 1000 + 1500).unref();
 }
 function pushMsg(roomName, msg) {
@@ -1223,10 +1242,7 @@ function login(req, res) {
     }
 
     const token = rand();
-    sessions.set(token, {
-      token, key, acc, res: null, room: null, status: 'available', away: '', mood: '', idleSince: null,
-      signOnAt: 0, msgTimes: [], imFrom: new Map(), autoSent: new Map(), made: now(),
-    });
+    sessions.set(token, shareFields({ token, key, acc, res: null, room: null, idleSince: null, signOnAt: 0, made: now(), usedAt: now() }));
     let remember = null;
     if (body.remember) {
       remember = rand();
@@ -1245,23 +1261,23 @@ function events(req, res, url) {
 
   if (s.res) { const old = s.res; s.res = null; old.end(); } // same session reconnecting
   clearTimeout(s.voiceDropT); s.voiceDropT = null;
-  for (const other of online()) {                           // same screen name elsewhere: bump it off
-    if (other !== s && other.key === s.key) {
-      send(other, 'kicked', { reason: 'You signed on from another location.' });
-      const old = other.res;
-      other.kicked = true;
-      other.res = null;
-      old.end();
-      leaveVoice(other, true);
-      leaveRoom(other);
-      sessions.delete(other.token);
-    }
+  const others = devices(s.key).sort((a, b) => b.usedAt - a.usedAt);
+  s.usedAt = now();
+  for (const other of others.slice(DEVICES_MAX - 1)) {     // more than DEVICES_MAX devices: the one not used for longest goes
+    send(other, 'kicked', { reason: `You signed on from more than ${DEVICES_MAX} devices, so this one was signed off.` });
+    const old = other.res;
+    other.kicked = true;
+    other.res = null;
+    old.end();
+    leaveVoice(other, true);
+    leaveRoom(other);
+    sessions.delete(other.token);
   }
   s.res = res;
   if (!s.signOnAt) s.signOnAt = now();
   const acc = s.acc;
   if (!acc.seenBase) acc.seenBase = acc.lastSeen || now();
-  const missed = missedFor(acc); // before entering a room marks it as read
+  const missed = others.length ? null : missedFor(acc); // before entering a room marks it as read
   galaxyRefund(acc); // Stage 35: before the What's new list, so the note can say how much
   petLife.up(petLife.tick(eco(acc).pet), now(), 6 * 60000); // its person is here
   send(s, 'hello', {
@@ -1277,6 +1293,7 @@ function events(req, res, url) {
     galaxyOff: shelf.galaxy,
     cats: catsView(),
     missed, nights: nightsFor(s.key),
+    mine: { status: s.status, away: s.away, mood: s.mood, others: others.length },
   });
   if ((acc.offline || []).length) { acc.offline = []; save('accounts'); }
   const target = s.room && rooms.has(s.room) && countIn(s.room) < ROOM_CAP && !kickedFrom(s, rooms.get(s.room)) ? s.room : pickLobby(s);
@@ -1299,12 +1316,18 @@ function events(req, res, url) {
   });
 }
 
+const ECO_API = /^(?!civ\.|say$|typing$|im$|imtyping$|dm$|dmhist$|dmread$|idle$|push$|room$|call$|voice$|info$|directory$|status$|settings$|preview$)/;
+const calls = new Map(); // call id -> { person: the device they are using for this call }
 function api(req, res) {
   readBody(req, res, async body => {
     const s = body && sessions.get(body.s);
     if (!s || (!s.res && body.type !== 'signoff')) return fail(res, 401, 'You are signed off.');
     const acc = s.acc;
     const ok = () => { res.writeHead(204); res.end(); };
+    if (!['idle', 'push', 'dmread', 'signoff'].includes(body.type)) s.usedAt = now();
+    if (ECO_API.test(body.type)) res.on('finish', () => { // points and pet changed here: the person's other devices show it too
+      const sig = JSON.stringify(eco(acc)); if (s.ecoSig !== sig) { s.ecoSig = sig; tell(s.key, 'eco', ecoView(acc), s); }
+    });
 
     const rateOk = () => {
       const lvl = warnLevel(acc);
@@ -1407,7 +1430,7 @@ function api(req, res) {
       }
       case 'typing': {
         if (!visible(s)) return ok();
-        for (const x of online()) if (x.room === s.room && x !== s) send(x, 'typing', { room: s.room, name: acc.name });
+        for (const x of online()) if (x.room === s.room && x.key !== s.key) send(x, 'typing', { room: s.room, name: acc.name });
         return ok();
       }
       case 'im': {
@@ -1425,14 +1448,15 @@ function api(req, res) {
           save('accounts');
           return json(res, 202, { offline: true });
         }
-        send(t, 'im', m);
-        if (t !== s) send(s, 'im', m);
+        const mineToo = im => { send(s, 'im', im); tell(s.key, 'im', { ...im, echo: true }, s); }; // echo: an open window shows it, but none opens for it
+        if (key !== s.key) tell(key, 'im', m);
+        mineToo(m);
         t.imFrom.set(s.key, now());
         if (t.status === 'away' && t.away && now() - (t.autoSent.get(s.key) || 0) > 5 * 60000) {
           t.autoSent.set(s.key, now());
           const auto = { from: tacc.name, to: acc.name, text: t.away, ts: now(), auto: true };
-          send(s, 'im', auto);
-          send(t, 'im', auto);
+          mineToo(auto);
+          if (key !== s.key) tell(key, 'im', auto);
         }
         return ok();
       }
@@ -1442,7 +1466,7 @@ function api(req, res) {
         const t = sessionOf(lower(body.to));
         const id = String(body.id || '').slice(0, 40);
         if (!id) return fail(res, 400, 'Missing call id.');
-        if (!t || t === s || (kind === 'ring' && !visible(t))) return fail(res, 404, `${clean(body.to, 20)} is offline, so you can't call them right now.`);
+        if (!t || t.key === s.key || (kind === 'ring' && !visible(t))) return fail(res, 404, `${clean(body.to, 20)} is offline, so you can't call them right now.`);
         if (blocks(t.acc, s.key) || blocks(acc, t.key)) return fail(res, 404, `${t.acc.name} is not available right now.`);
         if (kind === 'ring') {
           s.callRings = (s.callRings || []).filter(x => now() - x < 60000);
@@ -1454,7 +1478,18 @@ function api(req, res) {
           data = body.data;
           if (!data || typeof data !== 'object' || JSON.stringify(data).length > 20000) return fail(res, 400, 'Bad call data.');
         }
-        send(t, 'call', { from: acc.name, kind, id, data });
+        // Every device of the person rings. The first one that answers has the call; the rest stop ringing.
+        const C = calls.get(id) || {}, using = k => { const x = sessions.get(C[k]); return x && x.res && x.key === k ? x : null; };
+        const siblings = devices(s.key).filter(x => x !== s), had = using(s.key), stop = { from: t.acc.name, kind: 'hangup', id, data: { elsewhere: true } };
+        if (had && had !== s) { if (kind === 'accept') send(s, 'call', stop); return ok(); }
+        if (!had && kind === 'hangup' && siblings.length) return ok(); // a ringing device that closed its page: the others keep ringing
+        if (!had) {
+          C[s.key] = s.token; calls.set(id, C);
+          if (calls.size > 500) calls.delete(calls.keys().next().value);
+          if (kind !== 'ring') for (const x of siblings) send(x, 'call', stop);
+        }
+        const at = using(t.key);
+        for (const x of at ? [at] : devices(t.key)) send(x, 'call', { from: acc.name, kind, id, data });
         return ok();
       }
       case 'voice': { // voice rooms: join / leave / state / sig (WebRTC steps to one person in the same voice room)
@@ -1462,8 +1497,9 @@ function api(req, res) {
         if (kind === 'join') {
           const r = rooms.get(String(body.room || ''));
           if (!r || s.room !== r.name) return fail(res, 404, 'Go into that room first.');
-          if (s.voice !== r.name && voiceIn(r.name).length >= VOICE_CAP) return fail(res, 409, `Voice in "${r.name}" is full (${VOICE_CAP} people).`);
+          if (voiceIn(r.name).filter(x => x.key !== s.key).length >= VOICE_CAP) return fail(res, 409, `Voice in "${r.name}" is full (${VOICE_CAP} people).`);
           if (s.voice && s.voice !== r.name) leaveVoice(s, true);
+          for (const x of [...sessions.values()]) if (x.key === s.key && x !== s && x.voice) { leaveVoice(x, true); send(x, 'toast', { text: 'Voice chat moved to your other device.' }); } // one voice seat per person
           s.voice = r.name; s.vmuted = !!body.muted; s.vscreen = false;
           voiceTell(r.name); refresh();
           return json(res, 200, { room: r.name, list: voiceView(r.name), ice: iceServers(s) });
@@ -1490,17 +1526,20 @@ function api(req, res) {
         const r = rooms.get(s.room);
         const t = online().find(x => x.key === lower(body.name) && x.room === s.room);
         if (!r || !t) return fail(res, 404, `${clean(body.name, 20)} isn’t in this room.`);
-        if (t === s) return fail(res, 400, 'You can’t remove yourself.');
+        if (t.key === s.key) return fail(res, 400, 'You can’t remove yourself.');
         if (roleOf(t.key) === 'admin' || (roleOf(t.key) === 'mod' && s.key !== ADMIN)) return fail(res, 403, 'Only the admin can remove a mod.');
         r.kicked = r.kicked || {};
         for (const k of Object.keys(r.kicked)) if (r.kicked[k] <= now()) delete r.kicked[k];
         r.kicked[t.key] = now() + 60000;
-        if (t.voice === r.name) leaveVoice(t, true);
+        const there = devices(t.key).filter(x => x.room === r.name);
+        for (const x of devices(t.key)) if (x.voice === r.name) leaveVoice(x, true);
         pushMsg(r.name, { sys: 'kick', from: acc.name, text: `${t.acc.name} was removed from the room by ${acc.name}.`, ts: now() });
-        send(t, 'toast', { text: `${acc.name} removed you from "${r.name}". You can come back in a minute.` });
-        const to = pickLobby(t);
-        t.room = null; // no "has left" line: the kick line says it
-        enterRoom(t, to);
+        for (const x of there) { // every device they had in the room
+          send(x, 'toast', { text: `${acc.name} removed you from "${r.name}". You can come back in a minute.` });
+          const to = pickLobby(x);
+          x.room = null; // no "has left" line: the kick line says it
+          enterRoom(x, to);
+        }
         return json(res, 200, { done: `${t.acc.name} was removed from "${r.name}".` });
       }
       case 'reqlist': { // stage 35: the Requests window, open from any room
@@ -1526,8 +1565,7 @@ function api(req, res) {
           const short = m.text.length > 300 ? m.text.slice(0, 300) + '…' : m.text;
           if (author !== s.key && accounts.has(author)) {
             dmPush(acc, author, { id: rand(8), from: acc.name, text: act === 'approve' ? `✅ Change approved: "${short}"` : `❌ Change declined: "${short}"`, ts: now() });
-            const t = sessionOf(author);
-            if (t) send(t, 'toast', { text: act === 'approve' ? `✅ ${acc.name} approved your change request.` : `❌ ${acc.name} declined your change request.` });
+            tell(author, 'toast', { text: act === 'approve' ? `✅ ${acc.name} approved your change request.` : `❌ ${acc.name} declined your change request.` });
           }
         }
         for (const x of online()) if (x.key === ADMIN) send(x, 'rooms', { list: roomsFor(x) });
@@ -1545,7 +1583,7 @@ function api(req, res) {
       }
       case 'imtyping': {
         const t = sessionOf(lower(body.to));
-        if (t && !blocks(t.acc, s.key)) send(t, 'imtyping', { from: acc.name });
+        if (t && !blocks(t.acc, s.key)) tell(t.key, 'imtyping', { from: acc.name });
         return ok();
       }
       case 'status': {
@@ -1554,10 +1592,11 @@ function api(req, res) {
           const wasVisible = visible(s);
           s.status = body.status;
           if (s.status !== 'away') s.autoSent.clear();
-          if (s.room && s.room !== REQ_ROOM && wasVisible !== visible(s)) pushMsg(s.room, { sys: visible(s) ? 'join' : 'leave', from: acc.name, ts: now() });
+          if (wasVisible !== visible(s)) for (const room of new Set(devices(s.key).map(x => x.room))) if (room && room !== REQ_ROOM) pushMsg(room, { sys: visible(s) ? 'join' : 'leave', from: acc.name, ts: now() });
         }
         if (body.away !== undefined) s.away = cleanML(body.away, 300).trim();
         if (body.mood !== undefined) s.mood = clean(body.mood, 80);
+        tell(s.key, 'mystatus', { status: s.status, away: s.away, mood: s.mood }, s);
         refresh();
         return ok();
       }
@@ -1639,13 +1678,14 @@ function api(req, res) {
         if (!st || typeof st !== 'object' || Array.isArray(st)) return fail(res, 400, 'Bad settings.');
         acc.settings = st;
         save('accounts');
+        tell(s.key, 'settings', { settings: st }, s);
         return ok();
       }
       case 'info': {
         const t = accounts.get(lower(body.name));
         if (!t) return fail(res, 404, 'No member by that name.');
         const ts = sessionOf(lower(body.name));
-        const on = ts && (visible(ts) || ts === s) && !blocks(t, s.key);
+        const on = ts && (visible(ts) || ts.key === s.key) && !blocks(t, s.key);
         return json(res, 200, {
           name: t.name, role: roleOf(lower(t.name)), created: t.created, lastSeen: t.lastSeen, profile: t.profile, icon: iconDesc(t), warn: warnLevel(t),
           online: !!on, status: on ? ts.status : 'offline', away: on ? ts.away : '', mood: on ? ts.mood : '',
@@ -1656,7 +1696,7 @@ function api(req, res) {
       case 'directory': {
         const list = [...accounts.values()].map(t => {
           const ts = sessionOf(lower(t.name));
-          const on = !!ts && (visible(ts) || ts === s);
+          const on = !!ts && (visible(ts) || ts.key === s.key);
           return { name: t.name, online: on, status: on ? ts.status : 'offline', mood: on ? ts.mood : '', icon: iconDesc(t), profile: (t.profile || '').slice(0, 160), lastSeen: t.lastSeen };
         }).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
         return json(res, 200, { list });
@@ -1671,8 +1711,7 @@ function api(req, res) {
         const level = Math.min(100, warnLevel(t) + (body.anon ? 3 : 10));
         t.warn = level; t.warnTs = now();
         save('accounts');
-        const ts = sessionOf(key);
-        if (ts) send(ts, 'warned', { by: body.anon ? null : acc.name, level });
+        tell(key, 'warned', { by: body.anon ? null : acc.name, level });
         refresh();
         return json(res, 200, { level });
       }
@@ -1683,8 +1722,8 @@ function api(req, res) {
         let sent = 0;
         for (const key of names) {
           const t = sessionOf(key);
-          if (!t || t === s || blocks(t.acc, s.key)) continue;
-          send(t, 'invite', { from: acc.name, room: r.name, private: r.private, message: clean(body.message, 140) });
+          if (!t || t.key === s.key || blocks(t.acc, s.key)) continue;
+          tell(key, 'invite', { from: acc.name, room: r.name, private: r.private, message: clean(body.message, 140) });
           sent++;
         }
         return json(res, 200, { sent });
@@ -1775,10 +1814,10 @@ function api(req, res) {
           spend: n => { const paid = Math.min(e.points, n); e.points -= paid; return paid; },
         });
         if (friend && r.trip) { // the friend's pet is out for just as long and finds something of its own
-          const fp = eco(friend).pet, T = e.pet.life.trip, fs = sessionOf(trip.pal.k);
+          const fp = eco(friend).pet, T = e.pet.life.trip, fs = sessionOf(trip.pal.k); // any of their devices
           petLife.setOff(fp, now(), { place: T.place, h: T.h, planet: T.planet, pal: { k: s.key, owner: acc.name, pet: e.pet.name }, guest: true });
           petLife.meet(e.pet, s.key, fp, trip.pal.k, now(), true);
-          if (fs) { petLooks(fs); send(fs, 'eco', ecoView(friend)); }
+          if (fs) { petLooks(fs); tell(fs.key, 'eco', ecoView(friend)); }
         }
         if (r.ok && r.find && r.find.kind === 'hat' && !e.owned.includes('hat:' + r.find.key)) e.owned.push('hat:' + r.find.key);
         save('accounts');
@@ -1810,7 +1849,7 @@ function api(req, res) {
         else if (what === 'stop') { petLife.setAlong(mine, k, false); petLife.setAlong(theirs, s.key, false); msg = `${mine.name} and ${theirs.name} travel on their own now.`; }
         else return fail(res, 400, 'Unknown action.');
         save('accounts');
-        const ts = sessionOf(k); if (ts && what !== 'no') send(ts, 'eco', ecoView(t));
+        if (what !== 'no') tell(k, 'eco', ecoView(t));
         return json(res, 200, { ok: true, msg, eco: ecoView(acc) });
       }
       case 'roompet': { // the Lobby's pet: view, feed, play, cure
@@ -1826,7 +1865,7 @@ function api(req, res) {
       case 'petegg': { // two best friends' pets have an egg: one asks, the other says yes, and each owner gets one
         const k = lower(clean(body.name, 20)), t = accounts.get(k), what = String(body.do || '');
         if (!petLife.on(24) || !t || !petsMeetOk(acc, s.key, t, k)) return fail(res, 404, 'You can only ask a best friend’s pet.');
-        const mine = petLife.tick(eco(acc).pet), theirs = petLife.tick(eco(t).pet), ts = sessionOf(k);
+        const mine = petLife.tick(eco(acc).pet), theirs = petLife.tick(eco(t).pet);
         if (what === 'no') { petLife.eggDrop(mine, k); save('accounts'); return json(res, 200, { ok: true, msg: '', eco: ecoView(acc) }); }
         if (petLife.palOf(mine, s.key, theirs, k) !== 'best') return fail(res, 400, `${mine.name} and ${theirs.name} need to be best friends first.`);
         const why = petLife.canEgg(mine, now()) || petLife.canEgg(theirs, now()).replace(/^There is no room/, `${t.name} has no room`);
@@ -1839,15 +1878,15 @@ function api(req, res) {
           petLife.eggDrop(mine, k); petLife.eggDrop(theirs, s.key);
           const a = petLife.makeEgg(mine, theirs, now()), b = petLife.makeEgg(theirs, mine, now());
           msg = `An egg! ${a.name} is waiting with your other pets. Switch to it on the card when you’re ready.`;
-          if (ts) send(ts, 'toast', { text: `${mine.name} and ${theirs.name} have an egg! ${b.name} is waiting on your pet card.` });
+          tell(k, 'toast', { text: `${mine.name} and ${theirs.name} have an egg! ${b.name} is waiting on your pet card.` });
         }
         save('accounts');
-        if (ts) send(ts, 'eco', ecoView(t));
+        tell(k, 'eco', ecoView(t));
         return json(res, 200, { ok: true, msg, eco: ecoView(acc) });
       }
       case 'petdo': { // pat a pet in this room, or throw it a snack
-        const t = sessionOf(lower(body.to)), kind = body.do === 'snack' ? 'snack' : 'pat';
-        if (!t || t === s || !s.room || t.room !== s.room || !visible(t) || blocks(t.acc, s.key) || blocks(acc, t.key)) return fail(res, 404, 'That pet isn’t here right now.');
+        const t = devices(lower(body.to)).find(x => x.room === s.room), kind = body.do === 'snack' ? 'snack' : 'pat';
+        if (!t || t.key === s.key || !s.room || !visible(t) || blocks(t.acc, s.key) || blocks(acc, t.key)) return fail(res, 404, 'That pet isn’t here right now.');
         s.petTimes = (s.petTimes || []).filter(x => now() - x < 10000);
         if (s.petTimes.length >= 8) return fail(res, 429, 'Slow down a little!');
         s.petTimes.push(now());
@@ -1857,7 +1896,7 @@ function api(req, res) {
           if (petLife.on(23) && kind === 'pat') petLife.meet(petLife.tick(eco(acc).pet), s.key, eco(t.acc).pet, t.key, now());
           save('accounts');
           petEvent(t, { do: r.did, by: acc.name, food: r.food, taste: r.taste }, s);
-          send(t, 'eco', ecoView(t.acc));
+          tell(t.key, 'eco', ecoView(t.acc));
           petLooks(t);
         }
         return json(res, 200, { ok: true, msg: r.msg || '' });
@@ -1914,7 +1953,7 @@ function api(req, res) {
         let end = arr.length;
         if (body.before) { const i = arr.findIndex(m => m.id === body.before); if (i >= 0) end = i; }
         const start = Math.max(0, end - 100);
-        if (!body.before && acc.dmUnread && acc.dmUnread[uk]) { delete acc.dmUnread[uk]; save('accounts'); }
+        if (!body.before && acc.dmUnread && acc.dmUnread[uk]) { delete acc.dmUnread[uk]; save('accounts'); tell(s.key, 'friends', { ...friendsView(acc), note: null }, s); }
         return json(res, 200, { list: arr.slice(start, end), more: start > 0, friend: c.member, group: c.group ? groupView(c.group, acc) : undefined });
       }
       case 'thread': { // Stage 33: a thread on a message in the room you are in (action 'get' or 'say')
@@ -2001,7 +2040,7 @@ function api(req, res) {
       }
       case 'dmread': {
         const tk = isGroupId(body.with) ? body.with : lower(clean(body.with, 20));
-        if (acc.dmUnread && acc.dmUnread[tk]) { delete acc.dmUnread[tk]; save('accounts'); }
+        if (acc.dmUnread && acc.dmUnread[tk]) { delete acc.dmUnread[tk]; save('accounts'); tell(s.key, 'friends', { ...friendsView(acc), note: null }, s); }
         return ok();
       }
       case 'pin': { // Stage 3: room owner or admin pins/unpins a room message
@@ -2415,7 +2454,7 @@ function start({ dataDir, log = console.log } = {}) {
   findPublicHost();
   civ.init({
     dataDir: DATA_DIR, store,
-    notify: (key, event, data) => { const s = sessionOf(key); if (s) send(s, event, data); },
+    notify: tell,
     // game news goes only to its own room (Joey: it was spam in the normal rooms), tagged with the player it's about
     broadcast: (text, who) => pushMsg(GALAXY_ROOM, { sys: 'galaxy', who: who || 'Galaxy', text, ts: now() }),
     award: (key, n) => {
@@ -2423,16 +2462,14 @@ function start({ dataDir, log = console.log } = {}) {
       if (!acc) return;
       eco(acc).points += n;
       save('accounts');
-      const s = sessionOf(key);
-      if (s) send(s, 'eco', ecoView(acc));
+      if (sessionOf(key)) tell(key, 'eco', ecoView(acc));
     },
     spend: (key, n) => {
       const acc = accounts.get(key);
       if (!acc || eco(acc).points < n) return false;
       eco(acc).points -= n;
       save('accounts');
-      const s = sessionOf(key);
-      if (s) send(s, 'eco', ecoView(acc));
+      if (sessionOf(key)) tell(key, 'eco', ecoView(acc));
       return eco(acc).points;
     },
     petOf: key => { // the pet helps at one colony: civ.js only gets this snapshot
@@ -2465,7 +2502,7 @@ function start({ dataDir, log = console.log } = {}) {
     port: PORT,
     bound: results.filter(r => !r.error).map(r => r.host),
     failed: results.filter(r => r.error),
-    online: () => online().length,
+    online: () => onePer(online()).length,
     stop: () => { flush(true); civ.flush(true); servers.forEach(srv => srv.close()); },
   }));
 }

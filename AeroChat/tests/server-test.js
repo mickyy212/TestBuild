@@ -153,12 +153,12 @@ function stream(session) {
   r = await api(bSess, 'directory');
   check('directory', r.body.list.length === 3);
 
-  // same name signs on elsewhere -> kicked
+  // same name signs on from a second device: both stay on
   r = await post('/login', { name: 'Alice', rememberToken: aRemember });
   check('remember-me sign on', r.status === 200);
   const A2 = stream(r.body.session);
   await wait(300);
-  check('old session kicked', A.got('kicked').length === 1 && A.closed);
+  check('first device stays on', A.got('kicked').length === 0 && !A.closed);
   check('new session online', A2.got('hello').length === 1);
 
   // sign off forgets the remember token

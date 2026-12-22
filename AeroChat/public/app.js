@@ -622,6 +622,14 @@
       r.unread = Math.min(99, (r.unread || 0) + 1); renderRooms(S.roomList);
     });
     on('eco', e => { if (S.me) setEco(e); });
+    on('mystatus', myStatus);
+    on('settings', d => { // changed on another device of mine
+      clearTimeout(saveT);
+      S.settings = mergeSettings(d.settings);
+      document.body.classList.toggle('nots', !S.settings.prefs.timestamps);
+      setMuteIcon(); drawFmt(); renderBuddies();
+      if (window.AeroDC) AeroDC.theme(S.settings.prefs.theme);
+    });
     on('warned', d => {
       S.me.warn = d.level; drawMe();
       sfx('alert');
@@ -659,6 +667,11 @@
     saveT = setTimeout(() => api('settings', { settings: S.settings }, { quiet: true }), 500);
   }
 
+  function myStatus(d) { // status, away text and mood are shared by all my devices
+    S.status = d.status; S.away = d.away; S.mood = d.mood;
+    $('statusSel').value = S.status; $('moodIn').value = S.mood;
+    drawMe();
+  }
   function onHello(d) {
     const first = !S.me || S.me.name !== d.me.name;
     S.me = d.me;
@@ -681,13 +694,14 @@
     claimDaily();
     if (first) {
       S.status = 'available'; S.away = ''; S.mood = ''; S.idle = false;
-      $('statusSel').value = 'available'; $('moodIn').value = '';
+      myStatus(d.mine || S);
       sfx('welcome');
       if (S.justCreated) {
         S.justCreated = false;
         toast(`Welcome to AeroChat, ${d.me.name}! Click your buddy icon to set up your profile.`, { ms: 7000 });
       }
-    } else if (S.status !== 'available' || S.mood) {
+    } else if (d.mine && d.mine.others) myStatus(d.mine); // another device of mine is on: it knows best
+    else if (S.status !== 'available' || S.mood) {
       api('status', { status: S.status, away: S.away, mood: S.mood }, { quiet: true }); // restore after reconnect
     }
     extras.nights(d.nights || []);
@@ -2104,13 +2118,16 @@
       if (window.aero) window.aero.notify('im', m.from, m.file ? `sent a file: ${m.file.name}` : m.pic ? 'sent a picture' : m.text);
       return;
     }
+    if (mine && !dmWins.has(lower(m.with))) return; // sent from another device of mine: no window pops up here
     const w = openDM(m.with);
     w.add(m);
     if (!mine) {
       sfx('im'); flashWin(w.el);
       if (document.hidden) bumpTitle();
       if (window.aero) window.aero.notify('im', m.from, m.file ? `sent a file: ${m.file.name}` : m.pic ? 'sent a picture' : m.text);
-      clearTimeout(dmReadT); dmReadT = setTimeout(() => api('dmread', { with: m.with }, { quiet: true }), 800);
+      const read = () => api('dmread', { with: m.with }, { quiet: true });
+      if (document.hidden) document.addEventListener('visibilitychange', read, { once: true }); // not seen yet: it stays unread on my other devices
+      else { clearTimeout(dmReadT); dmReadT = setTimeout(read, 800); }
     }
   }
   window.AeroDCHooks = { S, api, renderRooms, renderPeople, richText, fmtTime, isFriendN, openDM, openIM, openInfo, dmWins, iconEl, stateOf, subLine, groupOf, groupTitle, isGroupN, lower, fmtDate }; // Stage 33: what dc.js needs from the page
@@ -2136,6 +2153,7 @@
   function onIM(m) {
     const other = m.from === S.me.name ? m.to : m.from;
     if (m.from !== S.me.name && blocked(m.from)) return;
+    if (m.echo && !ims.has(lower(other))) return; // written on another device of mine
     const w = openIM(other);
     addIMLine(w, m);
     if (m.from !== S.me.name && !m.auto) {

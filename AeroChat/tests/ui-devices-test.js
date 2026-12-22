@@ -1,0 +1,48 @@
+// Stage 40 on screen: Nova on a desktop and a phone at the same time. Port 8874.
+process.env.PORT = '8874'; process.env.AEROCHAT_TEST_SIGNUP = '1'; process.env.AEROCHAT_ADMIN = 'boss';
+const { app, BrowserWindow, session } = require('electron');
+const fs = require('fs'), path = require('path'), http = require('http');
+const OUT = process.env.SHOTS || path.join(__dirname, '..'), DATA = path.join(__dirname, 'testdata-uidevices'); fs.rmSync(DATA, { recursive: true, force: true });
+app.commandLine.appendSwitch('use-fake-device-for-media-stream');
+const chat = require('../server.js'), B = 'http://127.0.0.1:8874', errors = [];
+let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; }, wait = ms => new Promise(r => setTimeout(r, ms));
+process.on('unhandledRejection', e => { console.log('CRASH ' + e.stack); app.exit(1); });
+const post = async (p, b) => { const r = await fetch(B + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return r.status === 204 ? {} : r.json(); };
+app.whenReady().then(async () => {
+  await chat.start({ dataDir: DATA, log() {} });
+  const open = async (part, size, ua) => {
+    const ses = session.fromPartition(part); ses.setPermissionRequestHandler((_w, _p, cb) => cb(true));
+    const w = new BrowserWindow({ ...size, show: false, webPreferences: { offscreen: true, backgroundThrottling: false, partition: part } });
+    if (ua) w.webContents.setUserAgent(ua);
+    w.webContents.on('console-message', e => { if (e.level === 'error') errors.push(`${e.message} (${e.sourceId}:${e.lineNumber})`); });
+    const js = c => w.webContents.executeJavaScript(`(async () => { try { ${c} } catch (e) { return 'STEPERR: ' + e.message; } })()`, true).then(r => { if (String(r).startsWith('STEPERR')) console.log(r); return r; });
+    const until = async (c, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await js(`return !!(${c});`) === true) return true; await wait(100); } return false; };
+    const shot = async n => { await wait(500); fs.writeFileSync(path.join(OUT, `s40-${n}.png`), (await w.webContents.capturePage()).toPNG()); };
+    await w.loadURL(B + '/?quiet'); await until(`document.getElementById('signonBtn')`);
+    return { w, js, until, shot };
+  };
+  const signUp = (p, n) => p.js(`modeBtn.click(); nameIn.value='${n}'; pwIn.value='bubbles1'; pw2In.value='bubbles1'; signonBtn.click();`).then(() => p.until(`app.classList.contains('on') && document.querySelector('#rooms li')`));
+  const closeAll = p => p.js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
+  const d = await open('p40a', { width: 1200, height: 800 }), p = await open('p40b', { width: 392, height: 850 }, 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148');
+  check(await signUp(d, 'Nova'), 'desktop signs on');
+  await p.js(`nameIn.value='Nova'; pwIn.value='bubbles1'; signonBtn.click();`);
+  check(await p.until(`app.classList.contains('on') && document.querySelector('#rooms li')`), 'phone signs on'); await wait(1200); await closeAll(d); await closeAll(p);
+  const on = q => q.js(`return app.classList.contains('on') && signon.style.display === 'none';`);
+  check(await on(d) && await on(p), 'both stay signed on');
+  await d.js(`moodIn.value='in space'; moodIn.onchange();`); check(await p.until(`moodIn.value === 'in space'`), 'mood follows to the phone');
+  await d.js(`muteBtn.click();`); await wait(900);
+  check(await d.js(`return muteBtn.innerHTML + muteBtn.title;`) === await p.js(`return muteBtn.innerHTML + muteBtn.title;`), 'sound setting follows to the phone');
+  const bolt = (await post('/login', { name: 'Bolt', password: 'bubbles1', create: true })).session; http.get(`${B}/events?s=${bolt}`, r => r.resume()); await wait(300);
+  const ims = q => q.js(`return [...document.querySelectorAll('.float')].filter(x => /Bolt/.test(x.innerText)).length;`);
+  await d.js(`await window.aeroApi('im', { to: 'Bolt', text: 'from the desk' });`); await wait(400); check(await ims(p) === 0, 'what I write on the desktop opens nothing on the phone');
+  await post('/api', { s: bolt, type: 'im', to: 'Nova', text: 'hello nova' }); await wait(500); check(await ims(d) >= 1 && await ims(p) >= 1, 'Bolt’s message shows on both');
+  await d.js(`await window.aeroApi('im', { to: 'Bolt', text: 'second line' });`); check(await p.until(`/second line/.test(document.body.innerText)`), 'with the chat open, my answer shows on the phone too');
+  await post('/api', { s: bolt, type: 'call', to: 'Nova', kind: 'ring', id: 'k1' });
+  const ringing = `[...document.querySelectorAll('.float .btn')].some(b => b.textContent === 'Decline')`;
+  check(await d.until(ringing) && await p.until(ringing), 'a call rings on both');
+  await d.js(`[...document.querySelectorAll('.float .btn')].find(b => b.textContent === 'Decline').click();`);
+  check(await p.until('!' + ringing) && /Taken on your other device/.test(await p.js(`return document.body.innerText;`)), 'declined on the desktop: the phone stops ringing');
+  await d.shot('desk'); await p.shot('phone');
+  check(!errors.length, 'no console errors ' + errors.slice(0, 3).join(' | '));
+  console.log(fails ? fails + ' FAILED' : 'ALL PASS'); app.exit(fails ? 1 : 0);
+});

@@ -5,6 +5,8 @@ How AeroChat is built and what went wrong before. These are notes, not rules. Th
 
 **Stage 39 changed the basics: read `STAGE-39-PLAN.md`.** Tests load the code of their own folder (no more path swapping), `tools/sync.js` sends the current git commit from any worktree, data files go through `store.js`, and the page's script is `public/app.js` (not inline in `index.html`).
 
+**Stage 40: one person, several devices.** A session is one device. Use `tell(key, event, data)` for news to a person (all their devices), `send(session, ...)` only for one device, `onePer(list)` when counting people, and compare `.key`, not sessions, to ask "is this me?".
+
 ## Where things live
 | What | File | Notes |
 |---|---|---|

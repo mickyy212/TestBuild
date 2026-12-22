@@ -638,7 +638,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       }
       case 'decline': return finish(`${c.name} declined the call`);
       case 'busy': return finish(`${c.name} is on another call`);
-      case 'hangup': return finish(c.state === 'live' ? 'Call ended · ' + fmt(Date.now() - c.liveAt) : c.state === 'in' ? `Missed call from ${c.name}` : `${c.name} hung up`);
+      case 'hangup': return finish(d.data && d.data.elsewhere ? 'Taken on your other device' : c.state === 'live' ? 'Call ended · ' + fmt(Date.now() - c.liveAt) : c.state === 'in' ? `Missed call from ${c.name}` : `${c.name} hung up`);
     }
   }
 
