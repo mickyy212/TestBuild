@@ -1,6 +1,6 @@
 # Developing AeroChat: the short way
 
-Read this before changing anything. It is the process that has worked, plus the mistakes that cost time.
+How AeroChat is built and what went wrong before. These are notes, not rules. The only rule: ask the user before pushing to GitHub.
 (Desktop only: no phone layouts or phone tests.)
 
 ## Where things live
@@ -28,14 +28,14 @@ Read this before changing anything. It is the process that has worked, plus the 
 6. **Tests**: one node test `tests/civ-<feature>-test.js` (copy the header of `civ-visit-test.js`: own port, throwaway data dir) and one screen test `tests/ui-<feature>-test.js` (copy `ui-visit-test.js`). Add both to the lists in `tests/run.js`.
    The ui test must end with the "no console errors" check.
 
-## The loop (do it in this order, it is the cheap way)
+## The loop
 1. Edit in `C:\Users\Fekre\aero-chat` (the working copy is the source of truth).
 2. Syntax check right away (catches most breakage for free):
    `node -e "new Function(require('fs').readFileSync('public/civ-ui.js','utf8'))"` and `node -e "require('./civ.js')"`
 3. Run only the new tests: `node tests/run.js visit` (any word in the test name).
 4. Look at one or two screenshots (`vi-*.png` etc.) for layout problems: overlaps with the nav bar or the side panel are the usual ones.
 5. Full suite once at the end: `node tests/run.js` (~6-8 min). `node tests/run.js node` is ~1 min.
-6. `node tools/sync.js` shows what differs; `node tools/sync.js repo` copies into the repo folder; then commit + push the `aerochat` branch from `Downloads\OutThereSharedWrecks`.
+6. `node tools/sync.js` shows what differs; `node tools/sync.js repo` copies into the repo folder; then commit, ask the user, and push the `aerochat` branch from `Downloads\OutThereSharedWrecks`.
 7. Going live:
    - **Page-only change** (public/*): `node tools/sync.js hot` -> live, no restart (Joey dislikes the left/entered spam).
    - **civ.js / server.js / pet.js changed**: back up `%APPDATA%\AeroChat` (json + Local Storage) to `data-backup-<date>-<name>`, rebuild the installer
@@ -49,10 +49,3 @@ Read this before changing anything. It is the process that has worked, plus the 
 - In a **visitor's** colony scene the ground spans the full width, but the side panel still covers the right part: clamp anything that walks to the left of `.cv-side`.
 - Timing checks on the news TV: lines rotate every 4.5 s, so check within ~0.5 s of the action.
 - Older test scripts need `AEROCHAT_TEST_SIGNUP=1` (invite codes); `invite-test` must run without it.
-- When Joey sends a change mid-task, stop running tests that test the old behaviour before editing (they read the files live).
-- Ask before installing (it restarts the chat for everyone). Pushing the aerochat branch is pre-approved.
-
-## Cost habits
-- Batch edits into one python/heredoc step per file group; don't re-read files you just wrote.
-- grep for the exact function first (`grep -n "function name" file`), read only that range.
-- One full-suite run per change set, not after every small fix.
