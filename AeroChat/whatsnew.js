@@ -4,13 +4,13 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   { // Block 2, stage 2. Not live: set `at` to the send time.
-    id: 'phonebuild-b2s2', at: Date.parse('2026-12-22T05:30:00Z'), icon: '🔨', title: 'Build and research from your phone',
+    id: 'phonebuild-b2s2', at: Date.parse('2026-12-22T05:14:09.376Z'), icon: '🔨', title: 'Build and research from your phone',
     points: [
       'Star Colonies on phones has three new menus: Build (construct and upgrade), Farm (plant, harvest, upgrades) and Research.',
     ],
   },
   { // Block 2, stage 1. Not live: set `at` to the send time.
-    id: 'max-b2s1', at: Date.parse('2026-12-22T05:00:00Z'), icon: '📈', title: 'Buy max and Sell max on the Exchange',
+    id: 'max-b2s1', at: Date.parse('2026-12-22T05:14:09.376Z'), icon: '📈', title: 'Buy max and Sell max on the Exchange',
     points: [
       'Buy max buys as many shares as your Money and your cap allow.',
       'Sell max sells all your shares there, except any you promised to hold.',
