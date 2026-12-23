@@ -406,19 +406,19 @@ function convPush(c, fromAcc, m) {
   if (arr.length > DM_KEEP) dropPicsOf(arr.splice(0, arr.length - DM_KEEP));
   dms.set(c.key, arr);
   save('dms');
-  if (!m.sys) for (const k of c.members) {
+  if (!m.sys && !(m.call && !m.call.missed)) for (const k of c.members) { // of the calls, only a missed one counts as unread
     const a = accounts.get(k);
     if (!a || k === fk) continue;
     const u = c.group ? c.key : fk;
     a.dmUnread = a.dmUnread || {};
     a.dmUnread[u] = (a.dmUnread[u] || 0) + 1;
-    pushTo(k, { title: c.group ? `${fromAcc.name} in ${(groups.get(c.key) || {}).name || 'a group'}` : fromAcc.name, body: m.pic ? 'sent a picture' : m.file ? 'sent a file' : 'sent you a message', tag: 'dm:' + u, dm: convWith(c, k) });
+    pushTo(k, { title: c.group ? `${fromAcc.name} in ${(groups.get(c.key) || {}).name || 'a group'}` : fromAcc.name, body: m.call ? 'Missed voice call' : m.pic ? 'sent a picture' : m.file ? 'sent a file' : 'sent you a message', tag: 'dm:' + u, dm: convWith(c, k) });
   }
   save('accounts');
   convTell(c, 'dm', m);
 }
 // a short quote of a message, stored on replies (so the quote still shows if the original is gone)
-const quoteOf = m => ({ id: m.id, from: m.from, text: m.file ? '📎 ' + m.file.name : m.pic ? '🖼 Picture' : String(m.text || '').slice(0, 100) });
+const quoteOf = m => ({ id: m.id, from: m.from, text: m.call ? '📞 Voice call' : m.file ? '📎 ' + m.file.name : m.pic ? '🖼 Picture' : String(m.text || '').slice(0, 100) });
 // Stage 2: @mentions. Longest names first, so "@Bob Smith" doesn't also count as "@Bob".
 function findMentions(text) {
   let low = lower(String(text || ''));
@@ -1330,6 +1330,7 @@ function events(req, res, url) {
   const target = s.room && rooms.has(s.room) && countIn(s.room) < ROOM_CAP && !kickedFrom(s, rooms.get(s.room)) ? s.room : pickLobby(s);
   s.room = null;
   enterRoom(s, target);
+  for (const [id, C] of callLog) if (C.to === s.key && !C.live && now() - C.at < CALL_RING - 5000 && sessionOf(C.from)) send(s, 'call', { from: nameOf(C.from), kind: 'ring', id }); // somebody is calling right now
 
   const ping = setInterval(() => res.write(': ping\n\n'), 20000);
   res.on('close', () => {
@@ -1348,6 +1349,16 @@ function events(req, res, url) {
 }
 
 const ECO_API = /^(?!civ\.|say$|typing$|im$|imtyping$|dm$|dmhist$|dmread$|idle$|push$|room$|call$|voice$|info$|directory$|status$|settings$|preview$)/;
+// Calls between friends are kept in their DMs, and a friend whose app is closed is rung by a notification: opening the app in time shows the call
+const callLog = new Map(); // call id -> { from, to (lower names), at: when it rang, live: when it was answered }
+const CALL_RING = 45000;
+function logCall(id, end) { // end: 'missed', 'declined' or 'ended'. One line per call, the first ending counts
+  const C = callLog.get(id); if (!C) return; callLog.delete(id);
+  const a = accounts.get(C.from); if (!a || !accounts.has(C.to) || !isFriend(a, C.to)) return;
+  const c = convOf({ key: C.from, acc: a }, C.to); if (!c || c.blocked || !c.member) return;
+  convPush(c, a, { id: rand(8), from: a.name, text: '', ts: now(), call: C.live ? { secs: Math.max(1, Math.round((now() - C.live) / 1000)) } : { [end === 'declined' ? 'declined' : 'missed']: true } });
+}
+setInterval(() => { for (const [id, C] of callLog) if (!C.live && now() - C.at > CALL_RING + 15000) logCall(id, 'missed'); else if (C.live && now() - C.live > 86400000) callLog.delete(id); }, 15000).unref();
 const calls = new Map(); // call id -> { person: the device they are using for this call }
 function api(req, res) {
   readBody(req, res, async body => {
@@ -1497,12 +1508,24 @@ function api(req, res) {
         const t = sessionOf(lower(body.to));
         const id = String(body.id || '').slice(0, 40);
         if (!id) return fail(res, 400, 'Missing call id.');
+        const away = !t || !visible(t), tk = lower(clean(body.to, 20)), C0 = callLog.get(id), mineC = C0 && (C0.from === s.key ? C0.to : C0.to === s.key ? C0.from : '') === tk;
+        if (away && kind === 'ring' && tk !== s.key && isFriend(acc, tk) && accounts.has(tk) && !blocks(accounts.get(tk), s.key) && !blocks(acc, tk)) { // a friend who isn't on: their phone gets a notification, and it rings if they open the app in time
+          s.callRings = (s.callRings || []).filter(x => now() - x < 60000);
+          if (s.callRings.length >= 6) return fail(res, 429, 'Too many calls. Wait a minute.');
+          s.callRings.push(now());
+          callLog.set(id, { from: s.key, to: tk, at: now(), wait: true }); calls.set(id, { [s.key]: s.token });
+          if (!t) pushTo(tk, { title: `📞 ${acc.name}`, body: 'is calling you', tag: 'call:' + s.key, dm: acc.name });
+          return json(res, 200, { waiting: true });
+        }
+        if (!t && kind === 'hangup' && mineC) { logCall(id, 'missed'); return ok(); }
         if (!t || t.key === s.key || (kind === 'ring' && !visible(t))) return fail(res, 404, `${clean(body.to, 20)} is offline, so you can't call them right now.`);
         if (blocks(t.acc, s.key) || blocks(acc, t.key)) return fail(res, 404, `${t.acc.name} is not available right now.`);
         if (kind === 'ring') {
           s.callRings = (s.callRings || []).filter(x => now() - x < 60000);
           if (s.callRings.length >= 6) return fail(res, 429, 'Too many calls. Wait a minute.');
           s.callRings.push(now());
+          callLog.set(id, { from: s.key, to: t.key, at: now() });
+          pushTo(t.key, { title: `📞 ${acc.name}`, body: 'is calling you', tag: 'call:' + s.key, dm: acc.name });
         }
         let data;
         if (kind === 'offer' || kind === 'answer' || kind === 'ice' || kind === 'screen') {
@@ -1519,6 +1542,8 @@ function api(req, res) {
           if (calls.size > 500) calls.delete(calls.keys().next().value);
           if (kind !== 'ring') for (const x of siblings) send(x, 'call', stop);
         }
+        if (mineC && kind === 'accept' && C0.to === s.key) C0.live = now();
+        if (mineC && ['decline', 'busy', 'hangup'].includes(kind)) { if (body.swap) callLog.delete(id); else logCall(id, kind === 'decline' ? 'declined' : 'missed'); } // swap: both called at once, the other call goes on
         const at = using(t.key);
         for (const x of at ? [at] : devices(t.key)) send(x, 'call', { from: acc.name, kind, id, data });
         return ok();
@@ -2039,7 +2064,7 @@ function api(req, res) {
           if (!Object.keys(m.re).length) delete m.re;
           tell('msgupd', { id, re: m.re || {} });
         } else if (act === 'edit') {
-          if (!mine || m.file || m.pic || m.poll) return fail(res, 403, m.poll ? 'Polls can’t be edited.' : m.pic ? 'Pictures can’t be edited.' : 'You can only edit your own messages.');
+          if (!mine || m.file || m.pic || m.poll || m.call) return fail(res, 403, m.poll ? 'Polls can’t be edited.' : m.pic ? 'Pictures can’t be edited.' : 'You can only edit your own messages.');
           const text = store === 'dms' ? cleanML(body.text, 2000).trim() : cleanML(body.text, 2000).trim().split('\n').slice(0, 40).join('\n');
           if (!text) return fail(res, 400, 'Type something, or delete the message instead.');
           if (text !== m.text) {

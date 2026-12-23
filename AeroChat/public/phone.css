@@ -47,11 +47,28 @@ html.phone .win.float.dm form { padding-bottom: 4px; }
 html.phone .win.float.dm form .fbtn { min-width: 36px; min-height: 36px; font-size: 18px; }
 html.phone .win.float.dm form input[type="text"] { min-height: 38px; }
 
-/* voice: a panel above the tabs instead of a full screen, so you can chat while you talk (closing it leaves the voice room) */
-html.phone .win.float.vc { top: auto !important; bottom: calc(100dvh - var(--appH, 100dvh) + var(--tabbar) + 6px) !important; left: 6px !important; width: calc(100vw - 12px) !important; height: auto !important; max-height: 45vh !important; border-radius: 12px !important; padding: 0; overflow-y: auto; }
-html.phone .win.float.vc .vc-btns { display: flex; gap: 8px; } html.phone .win.float.vc .vc-btns .btn { flex: 1; min-height: 44px; font-size: 15px; }
-html.phone .win.float.vc .vr-list li { min-height: 36px; }
-html.phone .win.float.vc .vc-dev label:nth-child(2) { display: none; } /* phones pick the speaker themselves */
+/* voice: always on top. A voice room, or a call made small, is a bar at the top; everything else starts under it (--callH, set by voice.js), so it never covers a chat or its message box */
+html.phone .win.float.vc { z-index: 2147480000 !important; top: var(--appTop, 0px) !important; left: 0 !important; width: 100vw !important; height: auto !important; max-height: 40vh !important; border-radius: 0 !important; padding: env(safe-area-inset-top) 0 0; overflow: hidden; background: linear-gradient(#1f9d57, #157a42) !important; color: #fff; border: 0 !important; flex-direction: row; align-items: center; }
+html.phone .win.float.vc > .titlebar, html.phone .win.float.vc > .vc-dev { display: none !important; }
+html.phone .win.float.vc .vc-body { flex: 1 1 auto; min-width: 0; padding: 6px 4px 6px 10px; gap: 8px; } html.phone .win.float.vc .vc-body, html.phone .win.float.vc .vc-body span, html.phone .win.float.vc .vr-list li span { color: #fff !important; }
+html.phone .win.float.vc .vc-bars { display: none; } html.phone .win.float.vc .vc-name { font-size: 15px; }
+html.phone .win.float.vc .vc-btns { flex: none; flex-wrap: nowrap; padding: 6px 8px 6px 4px; gap: 6px; } html.phone .win.float.vc .vc-btns .btn { flex: none; min-height: 40px; font-size: 14px; }
+html.phone .win.float.vc.vr .vr-list { flex: 1 1 auto; min-width: 0; flex-direction: row; overflow-x: auto; padding: 6px 4px 6px 8px; gap: 8px; } html.phone .win.float.vc .vr-list li { flex: none; min-height: 36px; max-width: 130px; padding: 0; }
+html.phone .win.float.vc { min-height: 0 !important; }
+html.phone[data-tab] body .win.float.vc.vc.vc > .vc-body, html.phone[data-tab] body .win.float.vc.vc.vc > .vc-btns, html.phone[data-tab] body .win.float.vc.vc.vc > .vr-list, html.phone[data-tab] body .win.float.vc.vc.vc .vr-list li { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+html.phone[data-tab] body .win.float.vc.vc.vc .vc-name, html.phone[data-tab] body .win.float.vc.vc.vc .vc-state, html.phone[data-tab] body .win.float.vc.vc.vc .vr-list span { color: #fff !important; opacity: 1; text-shadow: none !important; }
+html.phone .win.float.vc:not(.full) .vc-mini { display: none !important; }
+/* a call: the whole screen */
+html.phone .win.float.vc.full { height: var(--appH, 100dvh) !important; max-height: none !important; flex-direction: column; align-items: stretch; background: linear-gradient(#0f5f8f, #0b7a6b 60%, #0a5a45) !important; padding-bottom: env(safe-area-inset-bottom); }
+html.phone .win.float.vc.full .vc-body { flex: 1; flex-direction: column; justify-content: center; gap: 14px; padding: 60px 16px 16px; position: relative; text-align: center; }
+html.phone .win.float.vc.full .vc-body .ico { zoom: 2.6; } html.phone .win.float.vc.full .vc-who { align-items: center; gap: 6px; max-width: 100%; } html.phone .win.float.vc.full .vc-name { font-size: 26px; max-width: 90vw; } html.phone .win.float.vc.full .vc-state { font-size: 17px; }
+html.phone .win.float.vc.full .vc-bars { display: flex; margin: 0; } html.phone .win.float.vc.full .vc-bars i { background: #d9ffe6; }
+html.phone .win.float.vc.full .vc-mini { display: block; position: absolute; top: 10px; left: 10px; min-height: 42px; font-size: 15px; } html.phone .win.float.vc.full.ringing .vc-mini { display: none; }
+html.phone .win.float.vc.full .vc-btns { padding: 10px 20px 36px; gap: 16px; } html.phone .win.float.vc.full .vc-btns .btn { flex: 1; min-height: 58px; font-size: 18px; border-radius: 29px !important; }
+html.phone.incall #app.on, html.phone.incall #galaxy.civ.on, html.phone.incall .win.float:not(.vc) { top: calc(var(--appTop, 0px) + var(--callH, 0px)) !important; height: calc(var(--appH, 100dvh) - var(--callH, 0px)) !important; padding-top: 0 !important; }
+html.phone.incall #galaxy.civ.on { padding-top: 6px !important; }
+html.phone.incall #app > .col, html.phone.incall #app > .stack { top: 6px !important; }
+html.phone:has(.win.vc) #toasts { z-index: 2147480001 !important; } html.phone.incall #toasts { top: calc(var(--appTop, 0px) + var(--callH, 0px) + 8px) !important; }
 html.phone #rooms li, html.phone #buddies li, html.phone #people li { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 
 /* bigger tap targets in the lists */

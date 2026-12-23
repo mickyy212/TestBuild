@@ -2,7 +2,7 @@
 // The chat server only relays the call steps (api type 'call', live event 'call');
 // the sound itself goes straight between the two PCs. There is no relay (TURN) server,
 // so a few strict networks can't connect: the call then ends with a clear note.
-window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, openIM, ims, iconEl, lower, onChange }) {
+window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, openIM, ims, openDM, dmWins, isFriendN, iconEl, lower, onChange }) {
   // STUN, plus the chat server's TURN relay when it has one (sent with 'hello'), for strict networks.
   const ice = () => (S.ice && S.ice.length ? S.ice : [{ urls: 'stun:stun.l.google.com:19302' }]);
   const RING_MS = 40000;        // give up on an unanswered call
@@ -32,6 +32,9 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     .vc .vc-dev label { display: flex; align-items: center; gap: 6px; }
     .vc .vc-dev label b { width: 18px; text-align: center; font-weight: 400; }
     .vc .vc-dev select { flex: 1; min-width: 0; font-size: 12px; }
+    .vc .vc-mini { display: none; }
+    .dm .dm-call, .dc-dmpart .dm-call { display: inline-flex; gap: 6px; align-items: center; background: rgba(255,255,255,.9); border: 1px solid rgba(0,60,110,.2); border-radius: 6px; padding: 3px 8px; color: #1e5a34; }
+    .dm .dm-call.missed, .dc-dmpart .dm-call.missed { color: #b3261e; }
     .im-tools .fbtn.vc-call.live { background: #c8f7cf; border-radius: 3px; }
     .vc .vc-btns { flex-wrap: wrap; }
     .vc .vc-btns .btn { min-width: 0; flex: 1; }
@@ -73,6 +76,15 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     w.log.appendChild(el('div', { class: 'note', text: '📞 ' + text }));
     w.log.scrollTop = w.log.scrollHeight;
   }
+  // ---------- phones: a call fills the screen; made small it is a bar at the top, and the rest of the app moves down under it ----------
+  const html = document.documentElement, onPhone = () => html.classList.contains('phone');
+  const sized = window.ResizeObserver ? new ResizeObserver(() => dock()) : null;
+  function dock() {
+    const w = [call, vr].map(x => x && x.ui && x.ui.w).find(Boolean), bar = w && onPhone() && !w.classList.contains('full');
+    html.classList.toggle('incall', !!bar);
+    if (bar) html.style.setProperty('--callH', Math.ceil(w.getBoundingClientRect().height) + 'px'); else html.style.removeProperty('--callH');
+  }
+  function full(on) { const c = call; if (!c || !c.ui) return; c.ui.w.classList.toggle('full', on); if (on && document.activeElement && onPhone()) document.activeElement.blur(); dock(); }
   function soundsOff() { const p = S.settings && S.settings.prefs; return !p || p.muted; }
   function ringLoop(kind) {
     stopRing();
@@ -84,7 +96,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
   }
   function stopRing() { if (call && call.ring) { clearInterval(call.ring); call.ring = null; } }
   function markButtons() {
-    for (const [k, w] of ims) {
+    for (const [k, w] of [...ims, ...dmWins]) {
       const b = w.el.querySelector('.vc-call');
       if (b) b.classList.toggle('live', !!call && call.peer === k);
     }
@@ -108,7 +120,11 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       el('label', {}, el('b', { text: '🎤' }), micSel),
       el('label', {}, el('b', { text: '🔊' }), spkSel));
     w.append(body, btns, dev);
+    body.append(el('button', { class: 'btn small silver vc-mini', text: '⌄ Chat', title: 'Make the call small', onclick: e => { e.stopPropagation(); full(false); if (isFriendN(c.name)) openDM(c.name); } }));
+    body.onclick = () => { if (onPhone() && !w.classList.contains('full')) full(true); };
     c.ui = { w, state, bars, btns, micSel, spkSel };
+    if (sized) sized.observe(w);
+    full(true);
     fillDevices();
     drawState();
   }
@@ -117,7 +133,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     const { w, state, btns } = c.ui;
     w.classList.toggle('ringing', c.state === 'in');
     w.classList.toggle('off', c.muted);
-    state.textContent = { out: 'Calling…', in: 'is calling you…', connecting: 'Connecting…', live: (c.muted ? '🔇 Muted · ' : '🎤 ') + fmt(Date.now() - c.liveAt) }[c.state];
+    state.textContent = { out: c.rings ? 'Ringing…' : 'Calling…', in: 'is calling you…', connecting: 'Connecting…', live: (c.muted ? '🔇 Muted · ' : '🎤 ') + fmt(Date.now() - c.liveAt) }[c.state];
     btns.innerHTML = '';
     if (c.state === 'in') {
       btns.append(el('button', { class: 'btn small green', text: '📞 Answer', onclick: answer }),
@@ -144,7 +160,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       const ds = list.filter(d => d.kind === kind);
       const want = saved(key);
       sel.innerHTML = '';
-      if (!ds.some(d => d.deviceId === 'default')) sel.appendChild(el('option', { value: 'default', text: 'Windows default' }));
+      if (!ds.some(d => d.deviceId === 'default')) sel.appendChild(el('option', { value: 'default', text: onPhone() ? 'Phone microphone' : 'Windows default' }));
       ds.forEach((d, i) => sel.appendChild(el('option', { value: d.deviceId, text: d.deviceId === 'default' ? 'Windows default' + (d.label ? ' (' + d.label.replace(/^Default - /, '') + ')' : '') : d.label || `${word} ${i + 1}` })));
       sel.value = [...sel.options].some(o => o.value === want) ? want : 'default';
     };
@@ -188,10 +204,13 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       }
       return await navigator.mediaDevices.getUserMedia({ audio: base, video: false });
     } catch (e) {
-      toast(e && e.name === 'NotAllowedError' ? 'AeroChat isn’t allowed to use your microphone. Check Windows Settings › Privacy › Microphone.' : 'No microphone was found.', { err: true, ms: 6000 });
+      toast(e && e.name === 'NotAllowedError' ? onPhone() ? 'AeroChat isn’t allowed to use your microphone. Allow it in your phone’s settings for this app or browser, then call again.' : 'AeroChat isn’t allowed to use your microphone. Check Windows Settings › Privacy › Microphone.' : 'No microphone was found.', { err: true, ms: 6000 });
       return null;
     }
   }
+  // iPhones only play a voice reliably from a player that is in the page; if they still refuse, the next tap starts it
+  function player() { const a = el('audio', { class: 'vc-audio' }); a.autoplay = true; a.setAttribute('playsinline', ''); a.style.display = 'none'; document.body.appendChild(a); return a; }
+  function playNow(a) { a.play().catch(() => { document.addEventListener('pointerup', () => { if (a.isConnected) a.play().catch(() => {}); }, { once: true }); }); }
   function makePeer() {
     const c = call;
     const pc = c.pc = new RTCPeerConnection({ iceServers: ice() });
@@ -199,9 +218,9 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     pc.onicecandidate = e => { if (e.candidate && call === c) step('ice', e.candidate.toJSON()); };
     pc.ontrack = e => {
       if (e.track.kind === 'video') { c.vtrack = e.track; if (c.theirScreen) watch('call', `${c.name}’s screen`, c.vtrack); return; }
-      if (!c.audio) { c.audio = new Audio(); c.audio.autoplay = true; useSpeaker(c.audio, saved(SPK_KEY)); }
+      if (!c.audio) { c.audio = player(); useSpeaker(c.audio, saved(SPK_KEY)); }
       c.audio.srcObject = e.streams[0] || new MediaStream([e.track]);
-      c.audio.play().catch(() => {});
+      playNow(c.audio);
       meter(e.streams[0] || new MediaStream([e.track]));
     };
     pc.onconnectionstatechange = () => {
@@ -211,9 +230,9 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
         clearTimeout(c.dropT); c.dropT = null;
         if (c.state !== 'live') { c.state = 'live'; c.liveAt = Date.now(); c.tick = setInterval(drawState, 1000); note(c.name, 'Call started'); drawState(); }
       } else if (st === 'failed') {
-        finish(c.state === 'live' ? 'Call dropped' : 'Couldn’t connect the call. A network or firewall may be blocking it.', true);
+        step('hangup'); finish(c.state === 'live' ? 'Call dropped' : 'Couldn’t connect the call. A network or firewall may be blocking it.', true);
       } else if (st === 'disconnected' && !c.dropT) {
-        c.dropT = setTimeout(() => { if (call === c && pc.connectionState !== 'connected') finish('Call dropped', true); }, DROP_MS);
+        c.dropT = setTimeout(() => { if (call === c && pc.connectionState !== 'connected') { step('hangup'); finish('Call dropped', true); } }, DROP_MS);
       }
     };
     return pc;
@@ -260,6 +279,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     const r = await api('call', { to: name, kind: 'ring', id: c.id });
     if (call !== c) return;
     if (!r.ok) return finish(null);
+    c.rings = !(r.body && r.body.waiting); drawState(); // waiting: they aren't on, their phone got a notification
     note(name, `Calling ${name}…`);
     ringLoop('out');
     c.giveUp = setTimeout(() => { if (call === c && c.state === 'out') { step('hangup'); finish('No answer'); } }, RING_MS);
@@ -292,9 +312,10 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     if (c.screen) c.screen.getTracks().forEach(t => t.stop());
     unwatch('call');
     if (c.pc) { try { c.pc.close(); } catch { /* closed */ } }
-    if (c.audio) { c.audio.srcObject = null; }
+    if (c.audio) { c.audio.srcObject = null; c.audio.remove(); }
     if (c.meterCtx) c.meterCtx.close().catch(() => {});
     if (c.ui) c.ui.w.close();
+    dock();
     if (text) { note(c.name, text); if (err) toast(text, { err: true, ms: 6000 }); }
     if (text && !err && c.state === 'out') tone([480, 360], { gap: .2, dur: .25, type: 'triangle', vol: .06 });
     markButtons();
@@ -416,8 +437,8 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       if (vr !== v) return;
       if (e.track.kind === 'video') { p.vtrack = e.track; vDraw(); return; }
       const st = e.streams[0] || new MediaStream([e.track]);
-      if (!p.audio) { p.audio = new Audio(); p.audio.autoplay = true; useSpeaker(p.audio, saved(SPK_KEY)); }
-      p.audio.srcObject = st; p.audio.play().catch(() => {});
+      if (!p.audio) { p.audio = player(); useSpeaker(p.audio, saved(SPK_KEY)); }
+      p.audio.srcObject = st; playNow(p.audio);
       p.level = levelOf(st);
     };
     pc.onconnectionstatechange = () => { if (vr === v && v.peers.get(key) === p) { p.bad = pc.connectionState === 'failed'; vDraw(); } };
@@ -489,6 +510,8 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       const dev = el('div', { class: 'vc-dev' }, el('label', {}, el('b', { text: '🎤' }), micSel), el('label', {}, el('b', { text: '🔊' }), spkSel));
       w.append(list, btns, dev);
       v.ui = { w, list, btns, micSel, spkSel, rows: new Map() };
+      if (sized) sized.observe(w);
+      dock();
       fillDevices();
     }
     const { list, btns, rows } = v.ui;
@@ -562,11 +585,12 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     const v = vr; if (!v) return;
     v.ending = true; vr = null;
     clearInterval(v.t);
-    for (const k of [...v.peers.keys()]) { const p = v.peers.get(k); try { p.pc.close(); } catch { /* closed */ } if (p.audio) p.audio.srcObject = null; unwatch('v:' + k); }
+    for (const k of [...v.peers.keys()]) { const p = v.peers.get(k); try { p.pc.close(); } catch { /* closed */ } if (p.audio) { p.audio.srcObject = null; p.audio.remove(); } unwatch('v:' + k); }
     v.mic.getTracks().forEach(t => t.stop());
     if (v.screen) v.screen.getTracks().forEach(t => t.stop());
     if (v.ctx) v.ctx.close().catch(() => {});
     if (v.ui) v.ui.w.close();
+    dock();
     if (onChange) onChange();
   }
 
@@ -574,23 +598,30 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
   async function onSignal(d) {
     const from = lower(d.from);
     if (d.kind === 'ring') {
-      if (call && call.peer === from && call.state === 'out' && call.mic) {
+      if (call && call.peer === from && call.state === 'out') {
         // We called each other at the same moment: the name later in the alphabet gives way.
         if (lower(S.me.name) < from) return;
         const mine = call.id;
-        api('call', { to: d.from, kind: 'hangup', id: mine }, { quiet: true });
+        api('call', { to: d.from, kind: 'hangup', id: mine, swap: true }, { quiet: true });
         call.ending = true; const old = call; call = null;
         clearInterval(old.ring); clearTimeout(old.giveUp);
         if (old.ui) old.ui.w.close();
         call = { id: d.id, peer: from, name: d.from, state: 'in', role: 'callee', mic: old.mic };
         drawWindow(); markButtons();
         call.state = 'connecting'; drawState();
+        const now = call;
+        if (!now.mic) { // the microphone was still being opened
+          const mic = await getMic(); if (call !== now) { if (mic) mic.getTracks().forEach(t => t.stop()); return; }
+          if (!mic) { step('decline'); return finish('Missed call: no microphone'); }
+          now.mic = mic;
+        }
         makePeer(); step('accept');
         return;
       }
+      if (call && call.id === d.id) return; // the same call again, after a reconnect
       if (call || vr) { api('call', { to: d.from, kind: 'busy', id: d.id }, { quiet: true }); note(d.from, `Missed call from ${d.from} (you were on another call)`); return; }
       call = { id: d.id, peer: from, name: d.from, state: 'in', role: 'callee' };
-      openIM(d.from);
+      if (!isFriendN(d.from)) openIM(d.from); // a friend's call is kept in the DMs: nothing opens over what you are doing
       note(d.from, `${d.from} is calling…`);
       drawWindow(); markButtons();
       ringLoop('in');
@@ -667,7 +698,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       return n;
     },
     button(name) {
-      const b = el('button', { class: 'fbtn vc-call', title: 'Voice call', text: '📞', onclick: () => start(name) });
+      const b = el('button', { class: 'fbtn vc-call', title: 'Call: start a voice call', text: '📞', onclick: () => start(name) });
       if (call && call.peer === lower(name)) b.classList.add('live');
       return b;
     },

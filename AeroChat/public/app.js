@@ -1310,7 +1310,7 @@
     const inG = S.settings.groups.find(g => g.members.map(lower).includes(lower(name)));
     const items = [
       { icon: '💬', label: 'Send TC', click: () => openIM(name).input.focus() },
-      ...(isFriendN(name) ? [{ icon: '✉️', label: 'Open DMs', click: () => openDM(name).input.focus() }, { icon: '👥', label: 'Start a group chat with…', click: () => newGroup(name) }] : []),
+      ...(isFriendN(name) ? [{ icon: '✉️', label: 'Open DMs', click: () => openDM(name).input.focus() }, ...(voice ? [{ icon: '📞', label: 'Voice call', click: () => voice.start(name) }] : []), { icon: '👥', label: 'Start a group chat with…', click: () => newGroup(name) }] : []),
       { icon: 'ℹ️', label: 'Get Info', click: () => openInfo(name) },
       { icon: '✉', label: `Invite to ${S.room}`, disabled: !S.online.has(lower(name)), click: () => api('invite', { to: [name] }).then(r => r.ok && toast(`Invited ${name} to ${S.room}.`)) },
       '-',
@@ -1901,11 +1901,18 @@
       ...(Date.now() - m.ts > 86400000 ? [el('span', { class: 'sz file-gone', text: 'removed after 24 hours' })] : [
         /\.pdf$/i.test(m.file.name) ? el('button', { class: 'btn tiny silver', text: 'View', title: 'Open this PDF here', onclick: () => viewPdf(m.file) }) : '',
         el('button', { class: 'btn tiny silver', text: 'Save', title: 'Download this file. The server keeps it for 24 hours', onclick: () => saveDmFile(m.file) })])));
+    else if (m.call) div.appendChild(callLine(m, mine, withName));
     else if (m.pic) div.appendChild(picEl(m.pic));
     else if (m.poll) div.appendChild(pollBox(m, withName));
     else { const body = el('span', { class: 'msg-body' }); applyStyle(body, m.style); richText(body, m.text); div.appendChild(body); linkCards(div, m.text); }
     if (m.id) msgDecor(div, m, withName);
     return div;
+  }
+  // a call in the DM's history: how long it was, or that it was missed, with a button to call (back)
+  const callText = (m, mine) => m.call.missed ? (mine ? 'Voice call · no answer' : 'Missed voice call') : m.call.declined ? 'Voice call · declined' : `Voice call · ${m.call.secs < 60 ? `${m.call.secs} sec` : `${Math.floor(m.call.secs / 60)} min`}`;
+  function callLine(m, mine, withName) {
+    return el('span', { class: 'dm-call' + (m.call.missed && !mine ? ' missed' : '') }, '📞', el('b', { text: callText(m, mine) }),
+      voice && withName && isFriendN(withName) ? el('button', { class: 'btn tiny green', text: mine ? 'Call again' : 'Call back', onclick: () => voice.start(withName) }) : '');
   }
   const dayLine = ts => el('div', { class: 'dm-day' }, el('span', { text: fmtDate(ts) }));
   // ---------- ChrisChat: pictures in rooms, DMs and groups (POST /pic, GET /pic/<id>) ----------
@@ -2050,6 +2057,7 @@
             el('span', { class: 'nm' }, el('span', { class: 'st ' + stateOf(p), style: { display: 'inline-block', marginRight: '6px' } }), name),
             el('span', { class: 'sub ' + sub.cls, text: fr ? (p ? sub.text || 'Available' : 'Offline: they’ll see it when they sign on') : 'Not friends: history only' })),
           el('div', { class: 'im-tools', style: { marginLeft: 'auto' } },
+            voice && fr && !blocked(name) ? voice.button(name) : null,
             el('button', { class: 'fbtn', title: 'Search: find messages in this chat', text: '🔍', onclick: () => openSearch(name) }),
             el('button', { class: 'fbtn', title: 'TC', text: '💬', onclick: () => openIM(name).input.focus() }),
             el('button', { class: 'fbtn', title: 'Get Info', text: 'ℹ️', onclick: () => openInfo(name) })));
@@ -2111,21 +2119,22 @@
   function onDM(m) {
     const mine = lower(m.from) === lower(S.me.name);
     if (!mine && blocked(m.from)) return;
-    if (window.AeroDC && AeroDC.on && !dmWins.has(lower(m.with))) { // Stage 33: the new layout counts it in the Direct Messages list instead
+    if (window.AeroDC && AeroDC.on && !(m.call && !m.call.missed) && !dmWins.has(lower(m.with))) { // Stage 33: the new layout counts it in the Direct Messages list instead
       if (mine) return;
       if (isGroupN(m.with)) { const g = groupOf(m.with); if (g) g.unread = (g.unread || 0) + 1; } else S.friends.unread[m.with] = (S.friends.unread[m.with] || 0) + 1;
       sfx('im'); renderBuddies();
       if (document.hidden) bumpTitle();
-      if (window.aero) window.aero.notify('im', m.from, m.file ? `sent a file: ${m.file.name}` : m.pic ? 'sent a picture' : m.text);
+      if (window.aero) window.aero.notify('im', m.from, m.call ? 'Missed voice call' : m.file ? `sent a file: ${m.file.name}` : m.pic ? 'sent a picture' : m.text);
       return;
     }
+    if (m.call && !m.call.missed) { const w = dmWins.get(lower(m.with)); if (w) w.add(m); return; } // a call that was answered: just a line in the chat
     if (mine && !dmWins.has(lower(m.with))) return; // sent from another device of mine: no window pops up here
     const w = openDM(m.with);
     w.add(m);
     if (!mine) {
       sfx('im'); flashWin(w.el);
       if (document.hidden) bumpTitle();
-      if (window.aero) window.aero.notify('im', m.from, m.file ? `sent a file: ${m.file.name}` : m.pic ? 'sent a picture' : m.text);
+      if (window.aero) window.aero.notify('im', m.from, m.call ? 'Missed voice call' : m.file ? `sent a file: ${m.file.name}` : m.pic ? 'sent a picture' : m.text);
       const read = () => api('dmread', { with: m.with }, { quiet: true });
       if (document.hidden) document.addEventListener('visibilitychange', read, { once: true }); // not seen yet: it stays unread on my other devices
       else { clearTimeout(dmReadT); dmReadT = setTimeout(read, 800); }
@@ -3547,7 +3556,7 @@
   };
 
   // ---------- voice calls (voice.js; 1-on-1, peer-to-peer) ----------
-  const voice = window.AeroVoice ? window.AeroVoice({ api, el, S, toast, tone, makeWindow, openIM, ims, iconEl, lower, onChange: () => drawVoiceBtn() }) : null;
+  const voice = window.AeroVoice ? window.AeroVoice({ api, el, S, toast, tone, makeWindow, openIM, ims, openDM, dmWins, isFriendN, iconEl, lower, onChange: () => drawVoiceBtn() }) : null;
   // ---------- voice rooms: the 🎧 titlebar button joins this room's voice chat ----------
   function drawVoiceBtn() {
     const b = $('voiceBtn'); if (!b) return;

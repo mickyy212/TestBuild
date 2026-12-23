@@ -5,7 +5,7 @@ const { app, BrowserWindow, session } = require('electron');
 app.commandLine.appendSwitch('use-fake-device-for-media-stream');
 app.commandLine.appendSwitch('use-fake-ui-for-media-stream');
 const fs = require('fs'), path = require('path');
-const OUT = process.env.SHOTS, DATA = process.env.DATA;
+const OUT = process.env.SHOTS || path.join(__dirname, '..'), DATA = process.env.DATA || path.join(__dirname, 'testdata-uivoice');
 fs.rmSync(DATA, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 const chat = require('../server.js');

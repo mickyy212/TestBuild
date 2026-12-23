@@ -96,6 +96,7 @@
     const b1 = el('button', 'btn small', 'Send a TC'); b1.onclick = () => h.openIM(key).input.focus();
     const b2 = el('button', 'btn small silver', 'Get Info'); b2.onclick = () => h.openInfo(key);
     btns.append(b1, b2);
+    if (window.aeroVoice && h.isFriendN(key)) { const b3 = el('button', 'btn small green dc-call', '📞 Voice call'); b3.onclick = () => window.aeroVoice.start(key); btns.prepend(b3); }
     box.append(el('div', 'dc-pbanner'), av, el('div', 'dc-pname', key), st, el('div', 'dc-plab', 'About me'), about, el('div', 'dc-plab', 'Member since'), since, btns);
     h.api('info', { name: key }, { quiet: true }).then(r => {
       if (!r.ok || !box.isConnected) return;
