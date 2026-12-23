@@ -96,7 +96,7 @@
     const soap = []; for (let i = 0; i < (RM ? 0 : 16); i++) { const s = 12 + Math.random() * 44; soap.push(mk('span', 'ph-bub', { style: { left: Math.random() * 100 + '%', width: s + 'px', height: s + 'px', animationDuration: (14 + Math.random() * 14) + 's, ' + (2.5 + Math.random() * 2) + 's', animationDelay: (-Math.random() * 24) + 's, ' + (-Math.random() * 3) + 's' } })); }
     L('front', 40, soap);
     const card = mk('div', 'gcard');
-    const globe = mk('div', 'gglobe'); globe.appendChild(pic('a84', ''));
+    const globe = mk('div', 'gglobe'); globe.appendChild(pic('a84', '')); if (document.documentElement.classList.contains('px')) globe.firstChild.src = '/art/px-big-logo.png';
     const title = mk('div', 'gtitle'); title.innerHTML = 'Aero<b>Chat</b>';
     const tag = mk('div', 'gtag', { text: 'Chat rooms, buddies, pets and Star Colonies.' });
     const enter = mk('button', 'genter', { text: 'Enter', onclick: () => go() });

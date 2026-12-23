@@ -98,7 +98,7 @@
     const s = M() && M().state(), p = P(), on = !!(s && s.playing);
     $('.mp-pp').textContent = on ? '❚❚' : '▶'; $('.mp-pp').title = on ? 'Pause' : 'Play';
     const muted = !!(s && (s.muted || s.vol == 0));
-    $('.mp-mute').textContent = muted ? '🔇' : '🔊'; $('.mp-mute').title = s && s.muted ? 'Unmute' : 'Mute';
+    $('.mp-mute').textContent = muted ? '🔇' : '🔊'; $('.mp-mute').classList.toggle('off', !!muted); $('.mp-mute').title = s && s.muted ? 'Unmute' : 'Mute';
     if (s && document.activeElement !== $('.mp-vol')) { $('.mp-vol').value = s.vol; bar.style.setProperty('--v', s.vol + '%'); }
     const st = s && s.failed ? 'Error' : on ? 'Playing' : ok(p) && p.getPlayerState() === 3 ? 'Buffering' : ok(p) && p.getPlayerState() === 2 ? 'Paused' : 'Stopped';
     $('.mp-st').textContent = st;

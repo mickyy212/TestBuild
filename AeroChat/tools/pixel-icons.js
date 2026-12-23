@@ -163,4 +163,4 @@ if (require.main === module) {
   fs.writeFileSync(path.join(__dirname, 'icon-sheet.png'), png(sheet));
   console.log(names.length, 'icons,', Object.keys(ICON_MAP).length, 'emoji');
 }
-module.exports = { ICON_MAP };
+module.exports = { ICON_MAP, IC };

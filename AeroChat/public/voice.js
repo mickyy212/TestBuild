@@ -78,6 +78,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     screen: 'M21 3H3c-1.100 0-2 .9-2 2v11c0 1.100.9 2 2 2h7l-1 3h6l-1-3h7c1.100 0 2-.9 2-2V5c0-1.100-.9-2-2-2zm0 13H3V5h18z',
   };
   function svg(name, off) {
+    if (document.documentElement.classList.contains('px')) return el('em', { class: `px-call ${name}${off ? ' off' : ''}`, 'aria-hidden': 'true' }); // pixel look: drawn by tools/pixel-more.js, placed in pixel.css
     const n = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); n.setAttribute('viewBox', '0 0 24 24'); n.setAttribute('aria-hidden', 'true');
     const add = (d, a) => { const p = document.createElementNS(n.namespaceURI, 'path'); p.setAttribute('d', d); for (const k in a) p.setAttribute(k, a[k]); n.appendChild(p); };
     add(ICON[name], { fill: 'currentColor' }); if (off) add('M3 3l18 18', { stroke: 'currentColor', 'stroke-width': 2.4 });

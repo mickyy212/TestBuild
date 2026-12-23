@@ -163,9 +163,10 @@ html.px #galaxy.pxbg-wall { background: #3a92ee url(/art/px-wall.png) center bot
 html.px .cvp.pxp { background: none !important; box-shadow: none; }
 html.px .cvp.pxp > img { position: absolute; inset: 0; }
 html.px .cvp.pxp.unknown { opacity: .8; }
-html.px .pxring { position: absolute; left: 50%; top: 50%; border-radius: 50%; border-style: solid; border-color: #ffe6a0; transform: translate(-50%, -50%) rotate(-16deg); pointer-events: none; box-shadow: 0 0 0 1px #8a5a10; }
+html.px .cvp.pxp, html.px .gplanet.pxgp { isolation: isolate; }
+html.px .pxring, html.px .cvp.pxp > img.pxring { position: absolute; inset: auto; left: 50%; top: 50%; max-width: none; transform: translate(-50%, -50%); pointer-events: none; image-rendering: pixelated; }
+html.px .pxring.back { z-index: -1; }
 html.px .gplanet.pxgp { background: none !important; box-shadow: none !important; position: relative; }
-html.px .gplanet.pxgp .pxring { position: absolute; }
 /* colony scene */
 html.px .cv-scene.pxsc { background: #57aaf5; }
 html.px .cv-scene .px-sky { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; pointer-events: none; }
@@ -195,6 +196,133 @@ html.px img.sunb { box-shadow: none !important; border: 0 !important; background
 html.px .px-ic { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.22em; overflow: hidden; text-indent: 3em; white-space: nowrap;
   color: transparent; background: center / contain no-repeat; image-rendering: pixelated; line-height: 1; font-style: normal; }
 html.px .px-ic::selection { color: transparent; }
+/* ---- pixel stage 6: the parts that were still normal emoji, photos or glossy (pictures from tools/pixel-more.js) ---- */
+/* pictures: written by tools/pixel-more.js */
+html.px {
+  --px-player-play: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAZElEQVR42mNgoBWQ9p/5Hxcm2gB8gKBBMAOuvfqNE+M1CN0AEJ8kg7C5ABYGRBuEzxBcBvXvuEOaIdgMIssQdIMGxiUUhwmu2MEwhNR0gtUAUlIsXgPQDQIpxoZJyoQU5WJyAABk+T8tHBQQZgAAAABJRU5ErkJggg==);
+  --px-player-pause: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAVElEQVR42mNgoBWQ9p/5Hxcm2gB8gKBBMAOuvfqNE+M1iBgD8BqEbgDM/8ga0cUwDCLHkP4dd0YNoYshpKYTrAaQYhBeA9ANAinGhknKhBTlYnIAABoROgVF42FEAAAAAElFTkSuQmCC);
+  --px-player-stop: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAVklEQVR42mNgoBWQ9p/5Hxcm2gB8gKBBMAOuvfqNE+M1iBgD8BpEigE4DcJmCLZARZbv33Fn1BByDCGEMQwh1SCsBpBiEF4D0A0CKcaGScqEFOVicgAA7nk/LXZOfLUAAAAASUVORK5CYII=);
+  --px-player-next: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAZ0lEQVR42mNgoBWQ9p/5Hxcm2gB8gKBBMAOuvfqNE+M1iBgD8BqEbgCIj64RFiY4DcJmCLpB6GL9O+4QZwiyJooMgWkcWJdQHCaEYgfDEFLTCVYDSDEIrwHoBoEUY8MkZUKKcjE5AAA99zaVKzi4mgAAAABJRU5ErkJggg==);
+  --px-player-prev: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAZklEQVR42mNgoBWQ9p/5Hxcm2gB8gKBBMAOuvfqNE+M1iBgD8BqEbgDM/+iakcUwDCLGEHSx/h13SDMEOXbIMgQ9igfOJVQLE2yxg2EIqekEqwGkGITXAHSDQIqxYZIyIUW5mBwAADA3NpUPNO/dAAAAAElFTkSuQmCC);
+  --px-player-volume: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAZ0lEQVR42mNgoBWQ9p/5Hxcm2gB8gKBBMAOuvfqNE+M1CJcBIHGiDMJnADZDsBqEzRDkwISJmbRcgbP7d9zBbQi2GBnChlAlTIiNHQxDSE0nWA0gJcXiNQDdIJBibJikTEhRLiYHAAC4MTXS87oxfwAAAABJRU5ErkJggg==);
+  --px-player-muted: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAcUlEQVR42mNgoBWQ9p/5Hxcm2gB8gKBBMAOuvfqNE+M1CJcBIHGiDMJnADZDsBqEzRDkwATxHzjrwOVA7P4dd3Abgi1GkDXDDCPbEGQX0d4lVAkTYmMHwxBS0wlWA0hJsXgNQDcIpBgbJikTUpSLyQEAamku8cDYAbAAAAAASUVORK5CYII=);
+  --px-player-shuffle: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAbklEQVR42mNgoBWQ9p/5Hxcm2gB8gKBBMAOuvfqNE+M1iJABIHm8BiEbgKwY3RAYxmoQuiuwGYQu1r/jDn5D0DVhM5QoQ5C9gM179HEJxWFCbOxgGEJqOsFqACkpFq8B6AaBFGPDJGVCinIxOQAA48pHxYqotLQAAAAASUVORK5CYII=);
+  --px-dots-available: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAQUlEQVR42mNgoBSo5on9R8YEFV77vwMF49QIU5x/yQsFwzQRpRiG7VdooWoahBrwacKqGDlYQQqQMdHxQVAhsQAAmFa5Nb6ZugUAAAAASUVORK5CYII=);
+  --px-dots-away: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAQElEQVR42mNgoBR0RQn8R8YEFf7/vAMF49QIV3zeHhVDNRGnGIofL1JB1TQINeDThFUxcrCCFCBjouODoEJiAQDTIdhAuPvXBgAAAABJRU5ErkJggg==);
+  --px-dots-busy: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAQUlEQVR42mNgoBR0yQj9R8YEFf4/tgMF49QIU/whwQsFwzQRpRiGT1ipoWoahBrwacKqGDlYQQqQMdHxQVAhsQAAZLC82OIlz74AAAAASUVORK5CYII=);
+  --px-dots-idle: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAQUlEQVR42mNgoBTYhxT8R8YEFb77+h8F49QIU7xy7zUUDNNElGIYrp+2BVXTINSATxNWxcjBClKAjImOD4IKiQUAnn7jTNjQWmQAAAAASUVORK5CYII=);
+  --px-dots-invisible: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAALUlEQVR42mNgoBSYtFz5j4yJVkhQI0wCHWDVgEsxTk2DUAPJniYrWEmOOGIBAG3W+ZHst/ciAAAAAElFTkSuQmCC);
+  --px-dots-offline: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAALUlEQVR42mNgoBTUds35j4yJVkhQI0wCHWDVgEsxTk2DUAPJniYrWEmOOGIBAHxZ/eF/cvz+AAAAAElFTkSuQmCC);
+  --px-dots-info: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAVElEQVR42mNgoBaQ9p/5HxsmqKn/wg+sGKdmmKb4DR/AGAZgfKya0TVh04hVMzaN2LBJyxX8GpEBSRpxOXUQaETXjA5wakLXDFKEjolKPSQnOVIAADU1WWV3XX8DAAAAAElFTkSuQmCC);
+  --px-dots-error: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAATUlEQVR42mNgoBbokhH6jw0T1PR/VgdWjFMzTNOHBC8whgE4H5tmdE3YNGLVTKzGE1Zqg1EjNkw9G4mJDqya0DWDFKFjolIPyUmOFAAA9ngzA7Up1z0AAAAASUVORK5CYII=);
+  --px-dots-bubbles: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAc0lEQVR42mNgoCWYo5P8H4ZJ0vT/2F04JkozXBMI4NMsXtD1Hxmj24ZVI0zxsnc/wJgojcga0DFeP8I0ggC6RpjNWEMVn40gOZyhR4xGe+UJ/0GYJI0gDSBw7cR/7JrRQxXZNpAmrBqxxSNMnKBGfADdjwCTUEMZ7RHShgAAAABJRU5ErkJggg==);
+  --px-dots-starblue: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAa0lEQVR42mNgIABOvvn/n4FSQBVDKAbS/jP/wzDZmkFegWGSDAMpRAbxGz6AMbJhZBsCwiYtVwgbAvMCskZ0jNUgmDPJMQRZL+UuIcVLRBmAbAhIA7oBRBuCnE5gGmGaKUp0ZGmmOqBbUQAAkMIUeyaLvTYAAAAASUVORK5CYII=);
+  --px-dots-stargold: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAa0lEQVR42mNgIAD+f97xn4FSQBVDKAZdUQL/YZhszSCvwDBJhoE1I4Pz9hCMZBj5hpy3//94kQphQ+BeQNKIjrEaBHMmOYYg66XcJaR4iSgDkA0BaUA3gGhDkNMJTCNMM0WJjizNVAd0KwoAwa4VPnkwGcEAAAAASUVORK5CYII=);
+  --px-dots-starpink: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAbElEQVR42mNgIAD+P3j3n4FSQBVDKAZzdJL/wzDZmkFegWGSDANrRgb9+yEYyTDyDenf//9F7CzChsC9gKQRHWM1COZMcgxB1ku5S0jxElEGIBsC0oBuANGGIKcTmEaYZooSHVmaqQ7oVhQAAKRVKIohHFACAAAAAElFTkSuQmCC);
+  --px-dots-ufo: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAAKCAYAAABSfLWiAAAAUklEQVR42mNgoCUQa4v6j45JNuD9/x8YmCSDYIbYX5yCgkk2BBfGq9FeecJ/UjGGAY9u/CcZoxgEM+T/efv/RRE3CGKYOqyuQcYghfj4GAZQCgD9ztIhdHSh3AAAAABJRU5ErkJggg==);
+  --px-dots-starmint: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAbklEQVR42mNgIACu/X/zn4FSQBVDKAZibVH/YZhsze///4BjkgwDKUQG/R+OgDGyYWQbAsL2F6cQNgTmBWSN6BirQaAohEUjqYYg66XcJaR4iSgDkA0BaUA3gGhDkNMJTCNMM0WJjizNVAd0KwoAiNofe48hQroAAAAASUVORK5CYII=);
+  --px-pocket-feed: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAALCAYAAACprHcmAAAANElEQVR42mNgQAP6Vkr/YZgBH0BWiFcDNoU4NRCtGJ9CDA1EKybkGRR52ilGFsCnmIFUAABN9F9tnRHJzgAAAABJRU5ErkJggg==);
+  --px-pocket-light: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAALCAYAAACprHcmAAAAOklEQVR42mNgQAL6Vkr/0TEDNoBLAkMcWQDGxiaGVTG6E3AqJoaP01qCnsTmbqyKiQo6kgHJJuNTCAAYUjp9I9wWeQAAAABJRU5ErkJggg==);
+  --px-pocket-play: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAALCAYAAACprHcmAAAANklEQVR42mNgIBXoWyn9h2G84sgChDADsk6sCpDEGQhZTZnJJLuZUGhgKCYqWHEpRNZAcuQBABA+ajNyb8yIAAAAAElFTkSuQmCC);
+  --px-pocket-medicine: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAALCAYAAACprHcmAAAAOklEQVR42mNgwAP0rZT+wzADIYX4+BgmElSMbDWyAgzF6ApxuhkmQLRCgqGAy5c4PUSUQpLCk9SYAgDUxDwH6g98wwAAAABJRU5ErkJggg==);
+  --px-pocket-clean: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAALCAYAAACprHcmAAAAPElEQVR42mNgwAP0rZT+gzBWCVx8FDkYB5cCDNOxWYfTGUQDmAn4MIZV6JIYGnCZgo1P0DScTiGokBQAAId0WUVXAs6dAAAAAElFTkSuQmCC);
+  --px-pocket-bed: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAALCAYAAACprHcmAAAAKklEQVR42mPQt1L6z0AsIEsxiCaoEaaIEMZwBkENxJpMnmKiA4IkxTQDAKmATPWoF770AAAAAElFTkSuQmCC);
+  --px-pocket-stats: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAALCAYAAACprHcmAAAAI0lEQVR42mNgIAD0rZT+wzAD/RSjS9JJMSGTBkAxIcxACgAAz6RkCx+acKgAAAAASUVORK5CYII=);
+  --px-pocket-scold: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAALCAYAAACprHcmAAAAMUlEQVR42mNgwAP0rZT+gzADMYqQFaNoQleAVTE+RXRUTJKbsQUTSYoJhjNREUAKAADv/WWV5FEmFQAAAABJRU5ErkJggg==);
+  --px-pocket-friends: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAALCAYAAACprHcmAAAAOUlEQVR42mNgYGBg0LdS+g/DDEgAQxxZAFkCqzg2QVyYhopxuQ+rQmw+x6sQnwYGfIBohcgaGCgFAHyPceUlIoJ3AAAAAElFTkSuQmCC);
+  --px-pocket-call: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAALCAYAAACprHcmAAAAK0lEQVR42mNgwAL0rZT+MxACIEXomGiFODUMNcX4FKJoIEYh3mAkGuAzCQBXlmKBVN4hMAAAAABJRU5ErkJggg==);
+  --px-big-player: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAjCAYAAAD8BaggAAABTUlEQVR42u2WsQ3CQAxFvQcbUNPT0zACI7AES7ABdKxBQYPoWSBFFkBBiXSS4/M5tu8ghwTSF0qK88uzLzl4tq+upsAf6OeAzrdmdGPu63pb5n2yxfYYJWc9lyFc/Np0USica4a0/xRid2mjUDjL+mA1k4II2d83EZzFFFjN0B8HhEOhihjCZiQgCpOCyjLEmZHapYUSDUlbsiTQ6vAY1pPqfdVQAFLPECWXdhXdTSmo9Wk5RILC9UVDFCj15BxUAMEwXNvEGUq1S9MOGg5G0za1IQlIMkXvFTPkscRFZSgk3MTXkqXQFiuMVA+mXuccEB5YL5Bqhjhyrm2pHWRtF1cPLB9WuoM8dqbqjWZISgrKMztSwHM401qxmDEboqb6Qn1SECFaMy5D3MEeF8cQ3IH/I4Y4YzQ564H0kprjOttQ6UAtZqKWVWPoDzSRN8d5a4Z3Cn1fAAAAAElFTkSuQmCC);
+  --px-buttons-mic: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAXUlEQVR42mNgoAWwDyn4jw2TZMC7r/9RMMkG1E/bgoLJcsHKvdfAmCwDBsYF0grG/5ENwOYCmBqCBuCKRqIMIMaVOCXxKSAkj1cRUZrRFaNjkvMEWRpx2U62KwgBAHcepzIFh8mPAAAAAElFTkSuQmCC);
+  --px-buttons-micoff: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPokhH6D8IM5AKQ5v/HdqAYYh9S8B8bJtoQkOJ3X/+jYLwGoBsCUlw/bQsKJmgAuiEgW1fuvQbGRBuAbgjJLsBmCEkukFYwhgciuktgBsDUEDQA3RCSDMAXxQQNIGQIXgOINYSowMSGSTIEl2sIZj5ctuPyGsUAAC/+3V4ktYsCAAAAAElFTkSuQmCC);
+  --px-buttons-cam: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAXklEQVR42mNgGAUM0v4z/xOLsekFEyff/CeI0Q2AGwozIH7DB5zYpOUKigEwPRgGeGVNQsHYDICph4uhGwAD2AxAVovTAHwuIGgAMWGA0wsgAXwYPRBRYoGidDD0AQDdFkkp/iFEngAAAABJRU5ErkJggg==);
+  --px-buttons-camoff: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAiklEQVR42mPokhH6D8IM5AKQ5v/HdgxlQ6T9Z/6HYWRDkMVhGJteMHHyzX84RjYEWRzdALihMAPiN3yAY2RDQHyTlisoBsD0YBjglTUJjpENQTYAph4uhm4ADKAbAnMyTC1OA5AxuncIGoALYzMEwwCQAD6MK4oZsMU3Loye2LClDaJSLEVJnuoAAAMSagKb0SfBAAAAAElFTkSuQmCC);
+  --px-buttons-call: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAATklEQVR42mNgGDRANU/sPwiTrTn/khcYk2UISNO1/zvIN4RiA6jmDYoMwGcI0TGEbADMEGxiJBkCwqAAJimQsRlCcviQ5Xx8BpEdMzQHAH6mk6vXCYlzAAAAAElFTkSuQmCC);
+  --px-buttons-hangup: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAXElEQVR42mNgGAW0A10yQv+RMcma/h/bgYLxGoZN04cELxSMzTC4ZnRNJ6zUsGJ0w8CGwAxA1ozufxhGdhFMHYoBcEE8YYShFiYIcyYxBqCoxeZUYqOW6Ogd3AAAFB/PVLZYAXkAAAAASUVORK5CYII=);
+  --px-buttons-screen: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAcklEQVR42mNgoBQISOj8pwSDDcipmUMWRjEgfsMHDOyVNQmrOAirGXjgNwCkGQRwGYLXAJjmTz/+4zQEpwEgxTAMMuDYjTdwPkleQDaMrDCgvwEgAVIx3ACKUiIukF3W8R8Zk5xHyDbAPqTgPz7MQG0AAJ1zsj3rVuY3AAAAAElFTkSuQmCC);
+  --px-buttons-flip: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAT0lEQVR42mNgGB7APqTgPzkYxYB3X/+ThLEasHLvNaJw/bQt+A2QVjDGiYk2AN1Wkgyg2AsUGYDsVHQvkGQArgDEawBIgliMYQBFKXFAAQAkGJoa4gBpKQAAAABJRU5ErkJggg==);
+}
+/* end of pictures */
+/* outside Star Colonies an icon is a whole number of its 16 pixels, so none gets squeezed */
+html.px body .px-ic { --s: 16px; }
+html.px :where(#log, .imlog, .float, .fmt, #habitat, #app, .toast, .dc-card) .px-ic { width: 16px; height: 16px; width: max(16px, round(1.1em, 16px)); height: max(16px, round(1.1em, 16px)); vertical-align: -3px; }
+html.px :is(.care-thing .ic, .book-st, .hab-prop, .emoji-grid button) .px-ic { width: 32px; height: 32px; vertical-align: middle; }
+html.px .care-story .big .px-ic { width: 48px; height: 48px; }
+/* status dots: 12 x 12, as drawn */
+html.px .st { width: 12px; height: 12px; border: 0 !important; border-radius: 0; box-shadow: none; background: var(--px-dots-offline) center / 12px 12px no-repeat !important; image-rendering: pixelated; }
+html.px .st:is(.available, .online) { background-image: var(--px-dots-available) !important; }
+html.px .st.away { background-image: var(--px-dots-away) !important; }
+html.px .st.busy { background-image: var(--px-dots-busy) !important; }
+html.px .st.idle { background-image: var(--px-dots-idle) !important; }
+html.px .st.invisible { background-image: var(--px-dots-invisible) !important; }
+/* the picture on a notice */
+html.px .toast .t-orb { width: 28px; height: 28px; border: 0; border-radius: 0; box-shadow: none; font-size: 0; background: var(--px-dots-info) center / 28px 28px no-repeat; image-rendering: pixelated; }
+html.px .toast .t-orb::before, html.px .toast .t-orb::after, html.px .toast .t-orb:not(.own) > * { display: none; }
+html.px .toast.err .t-orb { background-image: var(--px-dots-error); }
+html.px .toast.bubbles .t-orb { background-image: var(--px-dots-bubbles); }
+html.px .toast.ok .t-orb { background: url(/art/px-ic-check.png) center / 32px 32px no-repeat; }
+html.px .toast .t-orb.own { background: none; font-size: 24px; }
+/* profile banner, welcome picture, music disc */
+html.px .info-banner.px-ban { background: #1f9fb8 50% 40% / max(396px, 100%) auto no-repeat; image-rendering: pixelated; border-bottom: 2px solid #1d4f8f; }
+html.px .ph-gate .gglobe { width: 104px !important; height: 104px !important; box-sizing: border-box !important; }
+html.px .ph-gate .gglobe img { width: 96px; height: 96px; object-fit: fill; animation: none; image-rendering: pixelated; border-radius: 0 !important; }
+html.px .ph-music .disc { background: url(/art/px-e-cd.png) center / contain no-repeat; border-radius: 0; box-shadow: none; image-rendering: pixelated; }
+/* Star Map suns and the raid saucer */
+html.px .cv-sys .star { border-radius: 0; box-shadow: none; background: var(--px-dots-stargold) center / 34px 34px no-repeat; image-rendering: pixelated; filter: drop-shadow(0 0 10px rgba(255, 200, 80, .7)); }
+html.px .cv-sys .star.blue { background-image: var(--px-dots-starblue); filter: drop-shadow(0 0 10px rgba(120, 200, 255, .7)); }
+html.px .cv-sys .star.pink { background-image: var(--px-dots-starpink); filter: drop-shadow(0 0 10px rgba(255, 140, 200, .7)); }
+html.px .cv-sys .star.mint { background-image: var(--px-dots-starmint); filter: drop-shadow(0 0 10px rgba(120, 240, 190, .7)); }
+html.px .ufo-mini { width: 34px; height: 20px; border-radius: 0; background: var(--px-dots-ufo) center / 34px 20px no-repeat; image-rendering: pixelated; }
+html.px .ph-lanes line, html.px .ph-lanes path, html.px .cv-lines path { shape-rendering: crispEdges; stroke-linecap: butt; }
+/* call buttons */
+html.px .px-call { display: block; width: 32px; height: 32px; background: var(--px-buttons-call) center / 32px 32px no-repeat; image-rendering: pixelated; }
+html.px .px-call.video { background-image: var(--px-buttons-cam); }
+html.px .px-call.video.off { background-image: var(--px-buttons-camoff); }
+html.px .px-call.mic { background-image: var(--px-buttons-mic); }
+html.px .px-call.mic.off { background-image: var(--px-buttons-micoff); }
+html.px .px-call.flip { background-image: var(--px-buttons-flip); }
+html.px .px-call.screen { background-image: var(--px-buttons-screen); }
+html.px .vc-r.red .px-call.phone { background-image: var(--px-buttons-hangup); }
+html.px body .vc .vc-r i { border-radius: 0 !important; box-sizing: border-box; border: 2px solid #1d4f8f !important; background: #e8f6ff !important; }
+html.px body .vc .vc-r.on i { background: #9edcf9 !important; }
+html.px body .vc .vc-r.red i { border-color: #8a1c12 !important; background: #ffd9d0 !important; }
+html.px body .vc .vc-r.green i { border-color: #256e16 !important; background: #d6ffb8 !important; }
+/* Bubble Pocket's icon row: 11 x 11 drawings at double size */
+html.px #ccPocket .cc-icons { height: 22px; }
+html.px #ccPocket .cc-icons button { width: 22px; height: 22px; font-size: 0; border-radius: 0; filter: none; background: center / 22px 22px no-repeat; image-rendering: pixelated; }
+html.px #ccPocket .cc-menu { top: 25px; bottom: 25px; }
+html.px #ccPocket .cc-icons [data-k=feed] { background-image: var(--px-pocket-feed); }
+html.px #ccPocket .cc-icons [data-k=light] { background-image: var(--px-pocket-light); }
+html.px #ccPocket .cc-icons [data-k=play] { background-image: var(--px-pocket-play); }
+html.px #ccPocket .cc-icons [data-k=med] { background-image: var(--px-pocket-medicine); }
+html.px #ccPocket .cc-icons [data-k=bed] { background-image: var(--px-pocket-bed); }
+html.px #ccPocket .cc-icons [data-k=clean] { background-image: var(--px-pocket-clean); }
+html.px #ccPocket .cc-icons [data-k=stats] { background-image: var(--px-pocket-stats); }
+html.px #ccPocket .cc-icons [data-k=scold] { background-image: var(--px-pocket-scold); }
+html.px #ccPocket .cc-icons [data-k=visit] { background-image: var(--px-pocket-friends); }
+html.px #ccPocket .cc-icons [data-k=bell] { background-image: var(--px-pocket-call); }
+/* the media player bar */
+html.px #ccPlayer { border-radius: 0; border: 2px solid #1b4f99; box-shadow: none; background: linear-gradient(#e4f2fd 0 34%, #cfe5f7 34% 68%, #b4d4ee 68%); }
+html.px #ccPlayer .cc-dragbar { width: 72px; border-right: 2px solid #1b4f99; background: var(--px-big-player) center / 72px 70px; image-rendering: pixelated; }
+html.px #ccPlayer .cc-orb { display: none; }
+html.px #ccPlayer .mp-main { padding-bottom: 0; gap: 1px; }
+html.px #ccPlayer .mp-lcd { border-radius: 0; }
+html.px #ccPlayer .mp-ctl button { width: 34px; height: 34px; flex: none; border: 0; border-radius: 0; box-shadow: none; font-size: 0; background: center / 34px 34px no-repeat; image-rendering: pixelated; }
+html.px #ccPlayer .mp-pill { border: 0; border-radius: 0; box-shadow: none; gap: 5px; }
+html.px #ccPlayer .mp-ctl .mp-pp { background-image: var(--px-player-play); }
+html.px #ccPlayer .mp-ctl .mp-pp[title="Pause"] { background-image: var(--px-player-pause); }
+html.px #ccPlayer .mp-ctl .mp-stop { background-image: var(--px-player-stop); }
+html.px #ccPlayer .mp-ctl .mp-prev { background-image: var(--px-player-prev); }
+html.px #ccPlayer .mp-ctl .mp-next { background-image: var(--px-player-next); }
+html.px #ccPlayer .mp-ctl .mp-mute { background-image: var(--px-player-volume); }
+html.px #ccPlayer .mp-ctl .mp-mute.off { background-image: var(--px-player-muted); }
+html.px #ccPlayer .mp-ctl .mp-shuf { background-image: var(--px-player-shuffle); }
+html.px #ccPlayer .mp-ctl .mp-shuf.on { outline: 2px solid #3fa82a; outline-offset: -1px; }
+html.px #ccPlayer .cc-tbslot .cc-tb button { width: 19px; height: 19px; font-size: 11px; background: #2f6fd8; }
+html.px #ccPlayer .cc-tbslot .cc-tb button.x { background: #d84a2a; }
+html.px #ccPlayer .mp-seekrow button { border-radius: 0; box-shadow: none; border: 2px solid #1b4f99; background: #dff0fd; }
+html.px #ccPlayer input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 0; border: 2px solid #1b4f99; background: #fff; box-shadow: none; }
+html.px #ccPlayer .mp-vol::-webkit-slider-runnable-track { background: linear-gradient(90deg, #6fd24a var(--v, 40%), #fff var(--v, 40%)); }
+html.px #ccPlayer input[type=range]::-webkit-slider-thumb { width: 10px; height: 14px; margin-top: -6px; border-radius: 0; border: 2px solid #256e16; background: #6fd24a; box-shadow: inset 1px 1px #d6ffb8, inset -1px -1px #3fa82a; }
 
 /* ---------- Stage 1 message extras: hover tools, reactions, quotes in the pixel look ---------- */
 html.px .msg-tools { border-radius: 0; border: 2px solid #1b2033; box-shadow: 2px 2px 0 #1b2033; background: #fff; }

@@ -1,5 +1,10 @@
-// DRAFTS (not used by the page yet): pixel art for what still isn't pixel style on the live version.
-// Drawn from code like the rest (helpers in pixel-art.js). Run: node tools/pixel-drafts.js <folder>  -> <folder>/<group>-<name>.png and drafts.json
+// Pixel art for the parts that used normal emoji, photos or glossy shapes: My Pet, stickers, chat emoji, the media player, call buttons,
+// status dots, banners, Star Map stars and signals. Drawn from code like the rest (helpers in pixel-art.js).
+// Run: node tools/pixel-more.js. It writes
+//   public/art/px-more.png   every emoji icon (these and the ones from pixel-icons.js) in one sheet, so a window full of them is one small download
+//   public/pixel.css         the small pictures (buttons, dots...) as --px-<group>-<name>, between the "pictures" marks, so they never pop in late
+//   public/art/px-banner-*.png, px-big-*.png   the bigger ones
+// Browsers keep a picture for a day: when the sheet changes, give it a new file name here and in pixel.js (SHEET).
 'use strict';
 const fs = require('fs'), path = require('path');
 const { C, M, shade, png, bay, gradient, cloud, outline, PAL, NAVY } = require('./pixel-art.js');
@@ -207,15 +212,51 @@ G.banner = Object.fromEntries(Object.entries(SKY).map(([k, p]) => { const f = c 
   D(c, { o: p[3], b: p[3], hi: '#ffffff', sh: night ? '#b8c4e0' : '#ffd04a' }, 16, 8, night ? 4 : 5); if (!night) { cloud(c, 40, 9, 5); cloud(c, 104, 6, 4); cloud(c, 118, 13, 5); }
   const sea = night ? ['#123a6a', '#1c5a8a', '#6fb0d8'] : ['#1f9fb8', '#3cc0c4', '#e8fffb']; for (let y = hz; y < c.h; y++) for (let x = 0; x < c.w; x++) c.set(x, y, bay(x, y) < (y - hz) / 12 ? sea[1] : sea[0]); for (let i = 0; i < 16; i++) c.rect((i * 29 + 5) % c.w, hz + 2 + (i * 5) % 9, 4, 1, sea[2]);
   sh(c, 'tan', m => { oval(m, 82, 28, 25, 4); }); sh(c, 'green', m => { oval(m, 76, 26, 13, 6); oval(m, 91, 27, 10, 4.4); m.rect(0, 29, c.w, 9, 0); }); for (let i = 0; i < 14; i++) { const x = Math.round(80 + i * i / 40); c.rect(x, 24 - i, 2, 1, i % 3 ? '#b8743a' : '#8a5226'); } for (const [dx, dr] of [[-9, 5], [-7, 0], [-3, -5], [4, -5], [8, 0], [9, 5]]) for (let t = 0; t <= 1; t += .05) { const x = Math.round(85 + dx * t), y = Math.round(10 + dr * t * t - Math.sin(t * 3.14) * 2.2); c.set(x, y, '#6fd24a'); c.set(x, y + 1, '#2f9e4a'); if (t > .15 && t < .8) c.set(x, y + 2, '#1f7a38'); } dots(c, '#6b3a14', [84, 12], [86, 12], [85, 13]); }; f.size = [132, 36]; return [k, f]; }));
-// the media player bar, whole (each art pixel is 2 screen pixels): shows how the pieces fit
-G.big.playerbar = c => { const w = c.w, h = c.h; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) c.set(x, y, y < 2 ? '#ffffff' : bay(x, y) < y / h ? '#a9cdec' : '#dff0fd'); for (const [a, b, d, e] of [[0, 0, w, 1], [0, h - 1, w, 1], [0, 0, 1, h], [w - 1, 0, 1, h]]) c.rect(a, b, d, e, '#1b4f99'); for (const [x, y] of [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]]) c.clear(x, y); c.rect(36, 1, 1, h - 2, '#7fb0dc');
-  D(c, 'blue', 18, 17, 11); flat(c, '#6fd24a', [10, 17], [15, 15], [18, 19], [16, 25], [12, 23]); flat(c, '#6fd24a', [20, 9], [25, 11], [27, 16], [23, 19], [19, 14]); flat(c, '#3fa82a', [13, 21], [17, 20], [16, 25], [13, 24]); flat(c, '#3fa82a', [22, 16], [27, 15], [23, 19]); c.rect(12, 10, 4, 2, W); c.rect(10, 12, 3, 3, W); c.rect(41, 3, w - 45, 8, '#10182c'); c.rect(41, 11, w - 45, 1, '#ffffff'); const put = (n, x, y) => { const s = new C(17, 17); G.player[n](s); for (let j = 0; j < 17; j++) for (let i = 0; i < 17; i++) if (s.alpha(i, j)) { const k = (j * 17 + i) * 4; c.set(x + i, y + j, '#' + [0, 1, 2].map(q => s.d[k + q].toString(16).padStart(2, '0')).join('')); } };
-  c.rect(43, 13, w - 49, 2, '#1b4f99'); c.rect(43, 14, w - 49, 1, '#6fd24a'); c.rect(110, 14, w - 116, 1, '#ffffff'); R(c, 'green', 107, 11, 5, 6); ['play', 'stop', 'prev', 'next', 'volume'].forEach((n, i) => put(n, 41 + i * 18, 17)); c.rect(134, 25, 44, 2, '#1b4f99'); c.rect(134, 26, 44, 1, '#ffffff'); R(c, 'green', 150, 22, 5, 7); put('shuffle', w - 21, 17); }; G.big.playerbar.size = [300, 35];
-// the colony road and the star lanes as stepped lines instead of smooth ones
-G.big.road = c => { for (let x = 0; x < c.w; x++) { const y = Math.round(14 + Math.sin(x / 13) * 7); for (let j = -3; j <= 3; j++) c.set(x, y + j, Math.abs(j) === 3 ? '#5a4a3a' : bay(x, y + j) > .8 ? '#cbbfa8' : j < 0 ? '#b8ab94' : '#9f927c'); } }; G.big.road.size = [120, 28];
-G.big.ring = c => { for (let t = 3.35; t < 6.1; t += .03) c.set(16 + Math.cos(t) * 15, 16 + Math.sin(t) * 4 - Math.cos(t) * 2, '#c9a85a'); D(c, 'green', 16, 16, 8.4); for (const [x, y, r] of [[12, 13, 3], [20, 18, 4]]) c.disc(x, y, r, '#5fb0f0'); for (let t = 0; t < 3.14; t += .03) for (const q of [0, 1]) c.set(16 + Math.cos(t) * 15, 16 + Math.sin(t) * 4 - Math.cos(t) * 2 + q, q ? '#c9a85a' : '#ffe9a8'); }; G.big.ring.size = [33, 33];
+// the globe on the left of the media player bar, 36x35 (2 screen pixels each)
+G.big.player = c => { for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) c.set(x, y, bay(x, y) < y / c.h ? '#a9cdec' : '#dff0fd');
+  D(c, 'blue', 18, 17, 11); flat(c, '#6fd24a', [10, 17], [15, 15], [18, 19], [16, 25], [12, 23]); flat(c, '#6fd24a', [20, 9], [25, 11], [27, 16], [23, 19], [19, 14]); flat(c, '#3fa82a', [13, 21], [17, 20], [16, 25], [13, 24]); flat(c, '#3fa82a', [22, 16], [27, 15], [23, 19]); c.rect(12, 10, 4, 2, W); c.rect(10, 12, 3, 3, W); }; G.big.player.size = [36, 35];
+// a planet's ring in two halves: one goes behind the planet, one in front
+const ring = front => { const f = c => { for (let t = front ? 0 : Math.PI; t <= (front ? Math.PI : Math.PI * 2); t += .01) for (const q of [0, 1]) c.set(Math.round(16.5 + Math.cos(t) * 15.5), Math.round(7 + Math.sin(t) * 3.4 - Math.cos(t) * 3.4) + q, front ? (q ? '#c98a2a' : '#ffe6a0') : (q ? '#a8752a' : '#d9b45a')); }; f.size = [34, 16]; return f; };
+G.big['ring-front'] = ring(true); G.big['ring-back'] = ring(false);
+// status dots are drawn at the size they are shown (12x12), so no pixel gets stretched
+for (const [k, p] of [['available', 'green'], ['away', 'gold'], ['busy', 'red'], ['idle', 'grey']]) G.dots[k] = c => D(c, p, 5.5, 5.5, 4.8);
+for (const [k, o] of [['invisible', '#3484d4'], ['offline', '#7d8a9c']]) G.dots[k] = c => { c.disc(5.5, 5.5, 4.8, o); c.disc(5.5, 5.5, 2.8, W); };
+for (const k of ['available', 'away', 'busy', 'idle', 'invisible', 'offline']) G.dots[k].size = [12, 12];
+G.dots.starmint = c => { D(c, 'mint', 8, 8, 5); c.rect(5, 5, 3, 2, W); for (const [x, y] of [[8, 0], [8, 16], [0, 8], [16, 8]]) c.line(x, y, x + Math.sign(8 - x), y + Math.sign(8 - y), '#d6ffec'); }; G.dots.starmint.size = [17, 17];
+Object.assign(G.food, { // toys only found on adventures
+  drum(c) { sh(c, 'red', m => { m.rect(2, 6, 12, 7); oval(m, 7.5, 13, 6, 2); }); O(c, 'cream', 7.5, 6, 6, 2); for (const x of [3, 7, 11]) c.line(x, 9, x + 1, 13, '#ffcf3f'); c.line(1, 0, 6, 5, '#8a5226'); c.line(14, 0, 9, 5, '#8a5226'); },
+  duck(c) { sh(c, 'gold', m => { m.disc(9.5, 4.5, 3.6); oval(m, 7, 11, 6.4, 3.8); }); c.rect(13, 5, 3, 2, '#f08a2a'); c.set(10, 3, K); c.set(10, 4, K); c.rect(4, 10, 5, 1, '#c98a12'); c.set(8, 11, '#c98a12'); },
+  puzzle(c) { sh(c, 'green', m => { m.rect(1, 5, 11, 10); m.disc(6.5, 3.5, 2.2); m.disc(12.5, 10, 2.2); m.rect(5, 13, 3, 2, 0); }); },
+  plane(c) { Y(c, 'blue', [7, 6], [11, 6], [6, 15], [3, 15]); Y(c, 'blue', [7, 8], [3, 1], [6, 1], [11, 8]); O(c, 'white', 8, 8, 7.4, 1.8); Y(c, 'red', [0, 3], [3, 3], [4, 8], [1, 8]); dots(c, '#3484d4', [12, 7], [10, 7], [8, 7]); },
+});
 
-if (require.main === module) { const out = path.resolve(process.argv[2] || path.join(__dirname, 'drafts')); fs.mkdirSync(out, { recursive: true }); const list = {}; let n = 0; const seen = {};
-  for (const g in G) { list[g] = []; for (const k in G[g]) { const [w, h] = G[g][k].size || [16, 16], cv = new C(w, h); G[g][k](cv); const b = png(cv), key = b.toString('base64'); if (seen[key]) console.log('same picture:', g + '-' + k, seen[key]); seen[key] = g + '-' + k; let a = 0; for (let i = 3; i < cv.d.length; i += 4) if (cv.d[i]) a++; if (a < 12) console.log('almost empty:', g + '-' + k, a); fs.writeFileSync(path.join(out, `${g}-${k}.png`), b); list[g].push([k, w, h]); n++; } }
-  fs.writeFileSync(path.join(out, 'drafts.json'), JSON.stringify(list)); console.log(n + ' drafts in ' + out); }
-module.exports = { G };
+// The emoji each icon stands for. public/pixel.js has the same list (AeroPixel.MORE) and must match: tests/ui-pixelart-test.js checks it.
+const MORE_MAP = {
+  '🍙': 'food-riceball', '🍜': 'food-noodles', '🥞': 'food-pancakes', '🍓': 'food-berries', '🍪': 'food-cookie', '🍦': 'food-icecream', '🍿': 'food-popcorn', '⚽': 'food-ball', '🧸': 'food-teddy', '🪁': 'food-kite', '🪀': 'food-yoyo', '🎈': 'food-balloon', '💨': 'food-speed', '🧠': 'food-brains', '💫': 'food-charm', '💪': 'food-strength', '🍎': 'food-apple', '🎾': 'food-tennis', '🏖': 'food-beach', '🌲': 'food-forest', '⛰': 'food-mountain', '🏙': 'food-city', '🥁': 'food-drum', '🦆': 'food-duck', '🧩': 'food-puzzle', '✈': 'food-plane',
+  '🐚': 'sticker-shell', '🦀': 'sticker-crab', '🐠': 'sticker-fish', '🍉': 'sticker-melon', '🥥': 'sticker-coconut', '🐬': 'sticker-dolphin', '🐙': 'sticker-octopus', '🐳': 'sticker-whale', '🌰': 'sticker-chestnut', '🐿': 'sticker-squirrel', '🦔': 'sticker-hedgehog', '🍁': 'sticker-maple', '🦉': 'sticker-owl', '🦊': 'sticker-fox', '🦄': 'sticker-unicorn', '🐐': 'sticker-goat', '❄': 'sticker-snowflake', '🐇': 'sticker-rabbit', '🦅': 'sticker-eagle', '🐻': 'sticker-bear', '🐉': 'sticker-dragon', '🚲': 'sticker-bike', '🍕': 'sticker-pizza', '🐈': 'sticker-cat', '☂': 'sticker-umbrella', '🎡': 'sticker-wheel', '🎷': 'sticker-sax', '🎆': 'sticker-fireworks', '🌙': 'sticker-moon', '☄': 'sticker-comet', '👽': 'sticker-martian',
+  '🚢': 'museum-ship', '🆘': 'museum-sos', '🔐': 'museum-vault', '🌫': 'museum-nebula', '🏴': 'museum-pirate', '🧳': 'museum-suitcase', '💌': 'museum-loveletter', '⚙': 'museum-gear', '🎶': 'museum-notes', '🧊': 'museum-ice', '☕': 'museum-mug', '🔔': 'museum-bell', '📷': 'museum-photo', '🕰': 'museum-clock', '🗝': 'museum-key', '💡': 'museum-lamp', '💿': 'museum-record', '🎼': 'museum-tuningfork', '🫙': 'museum-jar', '🥄': 'museum-spoon', '🐞': 'museum-beetle', '🥚': 'museum-egg', '❔': 'museum-unknown',
+  '👍': 'faces-thumbsup', '👎': 'faces-thumbsdown', '🙂': 'faces-smile', '😀': 'faces-grin', '😂': 'faces-laugh', '😮': 'faces-wow', '😢': 'faces-sad', '😭': 'faces-crying', '😡': 'faces-angry', '😍': 'faces-love', '😉': 'faces-wink', '😎': 'faces-cool', '😛': 'faces-tongue', '😊': 'faces-blush', '🤔': 'faces-think', '😴': 'faces-sleepy', '🥳': 'faces-party', '😘': 'faces-kiss', '😈': 'faces-devil', '👻': 'faces-ghost', '👏': 'faces-clap', '🙏': 'faces-pray', '💔': 'faces-brokenheart', '💯': 'faces-hundred',
+  '💼': 'signs-briefcase', '🚚': 'signs-truck', '🛳': 'signs-liner', '🎉': 'signs-party', '🍽': 'signs-dinner', '🍼': 'signs-bottle', '⚠': 'signs-warning', '🎂': 'signs-cake', '🕯': 'signs-candle', '🏷': 'signs-tag', '👉': 'signs-point', '🌷': 'signs-tulip', '🦈': 'signs-shark', '📸': 'signs-camera', '💕': 'signs-hearts', '🖐': 'signs-hand', '👪': 'signs-family', '👤': 'signs-person', '👥': 'signs-people', '🧒': 'signs-kid', '👶': 'signs-baby', '⏳': 'signs-hourglass', '⏩': 'signs-ffwd', '❓': 'signs-question', '➕': 'signs-plus', '➖': 'signs-minus', '❌': 'signs-cross', '🛒': 'signs-cart', '🏪': 'signs-store', '🌡': 'signs-thermometer', '⛲': 'signs-fountain', '🗿': 'signs-statue', '🎐': 'signs-chime', '🧤': 'signs-glove', '🪟': 'signs-window', '🧬': 'signs-dna', '🚁': 'signs-helicopter', '📻': 'signs-radio', '🔰': 'signs-beginner', '🏫': 'signs-school', '🏚': 'signs-ruin', '🍭': 'signs-lollipop', '🤠': 'signs-cowboy', '⛑': 'signs-helmet', '🎓': 'signs-gradcap', '📣': 'signs-megaphone', '📺': 'signs-tv', '👔': 'signs-tie', '🎗': 'signs-ribbon', '💾': 'signs-floppy', '🥈': 'signs-silver', '🥉': 'signs-bronze', '📰': 'signs-newspaper', '📭': 'signs-mailbox', '📨': 'signs-inbox', '✍': 'signs-pen', '🖌': 'signs-brush', '🛠': 'signs-tools', '💤': 'signs-sleepz', '🗑': 'signs-trash', '📒': 'signs-scrapbook', '🏁': 'signs-crossedflags', '🌼': 'signs-daisy', '🥀': 'signs-wilted', '✉': 'signs-letter', '💬': 'signs-speech', '👀': 'signs-eyes2',
+  '🖍': 'buttons-highlighter', '🖼': 'buttons-picture', '📌': 'buttons-pin', '🔍': 'buttons-search', '🎧': 'buttons-headphones', '🎤': 'buttons-mic', '🎥': 'buttons-cam', '📞': 'buttons-call', '🖥': 'buttons-screen',
+};
+// everything else the page uses by name
+const NAMED = { player: Object.keys(G.player).filter(k => !/rewind|forward/.test(k)), dots: Object.keys(G.dots), pocket: Object.keys(G.pocket), banner: ['day', 'sunset', 'aurora', 'candy', 'sakura'], big: Object.keys(G.big), buttons: ['mic', 'micoff', 'cam', 'camoff', 'call', 'hangup', 'screen', 'flip'] };
+
+if (require.main === module) {
+  const { ICON_MAP, IC } = require('./pixel-icons.js'), COLS = 16;
+  const draw = (g, k) => { if (!G[g] || !G[g][k]) throw new Error('no drawing for ' + g + '-' + k); const cv = new C(...(G[g][k].size || [16, 16])); G[g][k](cv); return cv; };
+  const pub = path.join(__dirname, '..', 'public'), names = [...new Set([...Object.values(ICON_MAP), ...Object.values(MORE_MAP)])]; // the same order as SHEET_NAMES in pixel.js
+  const sheet = new C(COLS * 16, Math.ceil(names.length / COLS) * 16);
+  names.forEach((n, i) => {
+    let cv; if (n.includes('-')) cv = draw(...n.split('-')); else { cv = new C(16, 16); IC[n](cv); }
+    for (let y = 0; y < 16; y++) sheet.d.set(cv.d.subarray(y * 64, y * 64 + 64), ((Math.floor(i / COLS) * 16 + y) * sheet.w + (i % COLS) * 16) * 4);
+  });
+  fs.writeFileSync(path.join(pub, 'art', 'px-more.png'), png(sheet));
+  const vars = [];
+  for (const g in NAMED) for (const k of NAMED[g]) { const b = png(draw(g, k)); if (/banner|big/.test(g) && k !== 'player') fs.writeFileSync(path.join(pub, 'art', `px-${g}-${k}.png`), b); else vars.push(`  --px-${g}-${k}: url(data:image/png;base64,${b.toString('base64')});`); }
+  const f = path.join(pub, 'pixel.css'), css = fs.readFileSync(f, 'utf8'), nl = css.includes('\r\n') ? '\r\n' : '\n', a = '/* pictures: written by tools/pixel-more.js */', z = '/* end of pictures */';
+  if (!css.includes(a) || !css.includes(z)) throw new Error('pixel.css has no picture marks');
+  fs.writeFileSync(f, css.slice(0, css.indexOf(a)) + [a, 'html.px {', ...vars, '}', ''].join(nl) + css.slice(css.indexOf(z)));
+  console.log(names.length + ' icons in the sheet, ' + vars.length + ' small pictures in pixel.css');
+}
+module.exports = { G, MORE_MAP, NAMED };

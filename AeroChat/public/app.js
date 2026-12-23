@@ -139,7 +139,7 @@
     kind = err ? 'err' : kind || (/🫧|Bubbles/.test(msg) ? 'bubbles' : /✨|^(Got|Added|Upgraded|Saved)\b/.test(msg) ? 'ok' : 'info');
     let orb = icon;
     if (!orb) orb = kind === 'bubbles' && window.AeroArt ? AeroArt.icon('bubbles', 20) : ({ ok: '✓', err: '!', info: '💬' })[kind] || '💬';
-    const t = el('div', { class: 'toast ' + kind, role: 'status' }, el('span', { class: 't-orb' }, orb), el('span', { text: msg }), el('span', { class: 't-time' }, el('i')));
+    const t = el('div', { class: 'toast ' + kind, role: 'status' }, el('span', { class: 't-orb' + (icon ? ' own' : '') }, orb), el('span', { text: msg }), el('span', { class: 't-time' }, el('i')));
     t.style.setProperty('--ms', ms + 'ms');
     const box = $('toasts');
     box.appendChild(t);
@@ -2090,7 +2090,8 @@
     const themes = ['day', 'sunset', 'aurora', 'candy', 'sakura'];
     let h = 0; for (const c of lower(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
     const b = el('div', { class: 'info-banner' });
-    if (window.AeroArt) b.appendChild(AeroArt.backdrop('island', themes[h % themes.length], { width: '100%', height: '100%' }));
+    if (PXON()) { b.classList.add('px-ban'); b.style.backgroundImage = `url(/art/px-banner-${themes[h % themes.length]}.png)`; }
+    else if (window.AeroArt) b.appendChild(AeroArt.backdrop('island', themes[h % themes.length], { width: '100%', height: '100%' }));
     else b.style.background = 'linear-gradient(#5cc0f6, #c2eafd)';
     return b;
   }
@@ -3237,7 +3238,7 @@
     if (PXON()) {
       const p = el('div', { class: 'gplanet bicon pxgp', style: { width: size + 'px', height: size + 'px', overflow: 'visible' } });
       p.appendChild(el('img', { class: 'px-spr', alt: '', src: key === 'bubble' ? '/art/px-bubble-9.png' : `/art/px-pl-${PX_GPL[key] || 'ocean'}.png`, style: { width: size + 'px', height: size + 'px', display: 'block' } }));
-      if (key === 'ringed') p.appendChild(el('div', { class: 'pxring', style: { width: size * 1.75 + 'px', height: size * .5 + 'px', borderWidth: Math.max(2, Math.round(size / 14)) + 'px' } }));
+      if (key === 'ringed') p.append(...AeroPixel.ring(size));
       return p;
     }
     const p = el('div', { class: 'gplanet bicon', style: { width: size + 'px', height: size + 'px', borderRadius: '50%', background: PLANET_BG[key] || PLANET_BG.ocean, boxShadow: '0 4px 14px rgba(0,0,0,.35), inset -4px -6px 10px rgba(0,0,0,.18), inset 0 0 0 1px rgba(255,255,255,.5)', overflow: 'visible' } });

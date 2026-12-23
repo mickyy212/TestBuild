@@ -493,7 +493,7 @@ window.AeroCiv = function (A) {
   .cv-paths { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
   .cv-paths path { fill: none; stroke-linejoin: round; }
   .cv-paths .edge { stroke: rgba(90,66,36,.28); stroke-width: 11; } .cv-paths .way { stroke: #ecd9ae; stroke-opacity: .85; stroke-width: 7; }
-  html.px .cv-paths path { shape-rendering: crispEdges; } html:not(.px) .cv-paths { display: none; } /* the classic ground is a photo */
+  html.px .cv-paths path { shape-rendering: crispEdges; stroke-linejoin: miter; stroke-linecap: square; } html.px .cv-paths .edge { stroke: #7a5a34; stroke-opacity: .55; stroke-width: 12; } html.px .cv-paths .way { stroke: #e6cf9c; stroke-opacity: 1; stroke-width: 8; } html:not(.px) .cv-paths { display: none; } /* the classic ground is a photo */
   .cv-colonist[data-doing] { z-index: 1; transition: opacity .3s; } .cv-colonist.still { animation-play-state: paused; } .cv-colonist.inside { opacity: 0; pointer-events: none; }
   .cv-daylight { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
   .cv-colonist.named { pointer-events: auto; cursor: help; }
@@ -581,13 +581,22 @@ window.AeroCiv = function (A) {
   // pixel stage 3: pixel sprites from tools/pixel-civ.js when the pixel look is on (html.px)
   const PX = () => document.documentElement.classList.contains('px');
   const pxImg = (name, w, h, cls = '') => el('img', { class: 'px-spr ' + cls, src: '/art/' + name + '.png', alt: '', draggable: 'false', style: { width: w + 'px', height: (h || w) + 'px' } });
+  // a smooth line as pixel steps of g screen pixels (the colony road, the research lines)
+  const stepLine = (d, g = 4) => {
+    const p = sv('path', { d }), n = p.getTotalLength(); let x, y, out = '';
+    for (let s = 0; s <= n; s += g / 2) {
+      const q = p.getPointAtLength(s), a = Math.round(q.x / g) * g, b = Math.round(q.y / g) * g;
+      out += out ? (a !== x ? `H${a}` : '') + (b !== y ? `V${b}` : '') : `M${a} ${b}`; x = a; y = b;
+    }
+    return out || d;
+  };
   const PX_PLANETS = ['lush', 'ocean', 'crystal', 'desert', 'frozen', 'volcanic', 'mystery'];
   function planetArt(p, size = 40, { face = true } = {}) {
     if (PX()) {
       const d = el('div', { class: 'cvp pxp' + (p.explored === false ? ' unknown' : ''), style: { width: size + 'px', height: size + 'px', filter: p.hue && p.explored !== false ? `hue-rotate(${p.hue}deg)` : '' } });
       d.appendChild(pxImg('px-pl-' + (p.explored === false ? 'unknown' : PX_PLANETS.includes(p.type) ? p.type : 'ocean'), size));
       if (p.explored === false) { d.appendChild(el('div', { class: 'q', style: { fontSize: size * .45 + 'px' }, text: '?' })); return d; }
-      if (p.ring) d.appendChild(el('div', { class: 'pxring', style: { width: size * 1.7 + 'px', height: size * .48 + 'px', borderWidth: Math.max(2, Math.round(size / 14)) + 'px' } }));
+      if (p.ring) d.append(...AeroPixel.ring(size));
       if (p.moon) { const m = pxImg('px-moon', Math.round(size * .3)); Object.assign(m.style, { position: 'absolute', right: -size * .22 + 'px', top: -size * .12 + 'px' }); d.appendChild(m); }
       return d;
     }
@@ -1324,7 +1333,8 @@ window.AeroCiv = function (A) {
       });
       for (const p of all) { if (p.at.f === null && f.length) { const s = f[p.job && p.mode === 'work' ? p.job.i : homes.length ? pick(homes) : 0]; p.at.f = s.f; p.at.d = s.d; } p.route = []; p.until = 0; }
       const d = trail.map((q, i) => { const x = q.f * g.area; return `${i ? 'L' : 'M'}${Math.round(x)} ${Math.round(g.lineAt(x) + q.d)}`; }).join('');
-      svg.replaceChildren(...(f.length < 2 ? [] : [sv('path', { d, class: 'edge' }), sv('path', { d, class: 'way' })]));
+      const rd = f.length > 1 && PX() ? stepLine(d) : d;
+      svg.replaceChildren(...(f.length < 2 ? [] : [sv('path', { d: rd, class: 'edge' }), sv('path', { d: rd, class: 'way' })]));
       draw(performance.now());
     };
     const go = p => { // the next errand: out to the job (or somewhere nice), then home again
@@ -2414,7 +2424,8 @@ window.AeroCiv = function (A) {
     const lines = sv('svg', { class: 'cv-lines', width: W, height: Ht });
     for (const [id, t] of Object.entries(ST.TECH)) for (const req of t.alt ? [] : t.req) { // a pair shares its first half's lines
       const a = pos(req), b = pos(id), same = ST.TECH[req].b === t.b, done = me.tech.includes(req);
-      lines.appendChild(sv('path', { d: same ? `M${a.x} ${a.y + 32} L${b.x} ${b.y - 32}` : `M${a.x} ${a.y + 32} C${a.x} ${b.y - 4}, ${b.x} ${a.y + 36}, ${b.x} ${b.y - 32}`, stroke: done ? '#61c235' : 'rgba(61,101,132,.45)', 'stroke-width': same ? 3 : 2, 'stroke-dasharray': same ? '' : '5 4', fill: 'none' }));
+      const curve = `M${a.x} ${a.y + 32} C${a.x} ${b.y - 4}, ${b.x} ${a.y + 36}, ${b.x} ${b.y - 32}`;
+      lines.appendChild(sv('path', { d: same ? `M${a.x} ${a.y + 32} L${b.x} ${b.y - 32}` : PX() ? stepLine(curve, 3) : curve, stroke: done ? '#61c235' : 'rgba(61,101,132,.45)', 'stroke-width': same ? 3 : 2, 'stroke-dasharray': same ? '' : '5 4', fill: 'none' }));
     }
     tree.appendChild(lines);
     branches.forEach((b, i) => tree.appendChild(el('div', { class: 'cv-bhead', style: { left: i * COLW + 'px', width: COLW + 'px' }, text: `${ST.BRANCHES[b].icon} ${ST.BRANCHES[b].name}` })));
