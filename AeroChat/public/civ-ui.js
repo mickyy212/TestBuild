@@ -336,7 +336,8 @@ window.AeroCiv = function (A) {
   .cv-citizen { width: min(420px, calc(100vw - 20px)); } .cv-citizen .face { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; flex: none; background: radial-gradient(circle at 35% 25%, #fff 0 12%, #e6f6ff 40%, #bfe6ff); border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,40,90,.25); } .cv-citizen .face > * { zoom: 2; }
   .cv-stages { display: flex; gap: 4px; margin: 6px 0 10px; } .cv-stages > div { flex: 1; text-align: center; font-size: 11px; font-weight: 700; padding: 4px 2px; border-radius: 9px; background: rgba(255,255,255,.85); border: 1px solid rgba(160,200,230,.7); color: var(--ink-soft); } .cv-stages > div.on { background: #eaffdf; border-color: #61c235; color: #23630f; } .cv-stages span { display: block; font-size: 18px; }
   .cv-cheer { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: linear-gradient(#fff0f7, #ffe0ef); border: 1px solid #ffb3d4; margin-bottom: 10px; font-size: 12px; }
-  .cv-cheer .grow { flex: 1; }
+  .cv-cheer .grow { flex: 1; } .cv-cheered { font-size: 12px; margin: 4px 0; padding: 4px 8px; border-radius: 8px; background: #ffe0ef; color: #8a1f55; font-weight: 700; }
+  .cv-cheerbadge { display: table; margin-top: 4px; padding: 2px 9px; border-radius: 999px; background: #ffe0ef; color: #8a1f55; font-size: 12px; font-weight: 700; text-shadow: none; }
   /* phase 3-4 */
   .cv-nav .badge { display: inline-block; margin-left: 3px; animation: cvPulse 1s ease-in-out infinite; }
   .cv-rpanel { position: absolute; top: 110px; left: 12px; right: 12px; bottom: 12px; z-index: 2; }
@@ -830,7 +831,7 @@ window.AeroCiv = function (A) {
         planetArt(!p.explored && p.type ? { ...p, explored: true } : p, Math.round(32 * p.size), { face: p.explored }),
         p.invasion ? el('div', { class: 'alien' }, alienSVG(p.invasion.faction, 26)) : me.nest && me.nest.planet === p.id ? el('div', { class: 'alien nest', style: me.nest.dead ? { filter: 'grayscale(1)', opacity: .7 } : {} }, alienSVG(me.nest.faction, 26))
           : me.ark && !me.ark.dead && me.ark.planet === p.id ? el('div', { class: 'alien cv-arkmark', title: 'The Hive Ark' }, '⚔️') : me.monument && me.monument.planet === p.id ? el('div', { class: 'alien cv-arkmark', title: `Monument, tier ${me.monument.tier}` }, '🏛️') : null,
-        p.owner ? el('span', { class: 'tag', style: { color: ownerColor(p.ownerKey || p.owner) }, text: (p.flag && ST.COSMETICS['flag:' + p.flag] ? ST.COSMETICS['flag:' + p.flag].icon + ' ' : '') + (p.mine ? `🏡 ${p.name}` : p.name) }, rankTag(p.rank)) : null);
+        p.owner ? el('span', { class: 'tag', style: { color: ownerColor(p.ownerKey || p.owner) }, text: (p.flag && ST.COSMETICS['flag:' + p.flag] ? ST.COSMETICS['flag:' + p.flag].icon + ' ' : '') + (p.mine ? `🏡 ${p.name}` : p.name) + (p.cheered > now() ? ' 💖' : '') }, rankTag(p.rank)) : null);
       if (!mini) n.onpointerdown = e => e.stopPropagation(); // phones: a drag or pinch may start on it, and tap() below finds it
       n.onclick = e => { e.stopPropagation(); select(p); };
       nodes.set(p.id, n);
@@ -873,6 +874,7 @@ window.AeroCiv = function (A) {
             p.owner ? [el('b', { text: 'Colony' }), el('span', { text: `${p.mine ? 'Yours' : p.owner + '’s'} · ${p.pop} colonists · development ${p.dev}` })] : [el('b', { text: 'Colony' }), el('span', { text: 'Nobody lives here yet' })],
             p.discoveredBy ? [el('b', { text: 'Settled by' }), el('span', { text: p.discoveredBy })] : null));
         if (p.invasion) { const inv = (me.invasions || []).find(i => i.id === p.invasion.id); if (inv) body.appendChild(invasionBanner(inv, p.mine, true)); }
+        if (p.cheered > now()) body.appendChild(el('div', { class: 'cv-cheered', text: `💖 Cheered: it makes ${Math.round(100 * ST.CHEER.plus)}% more for another ${fmtDur(p.cheered - now())}.` }));
         if (p.mine) body.appendChild(el('button', { class: 'btn green small', text: '🏡 Open colony', onclick: () => openColony(p.id) }));
         else if (p.owner) body.appendChild(el('button', { class: 'btn small', text: `👋 Visit ${p.owner}’s colony`, onclick: () => openColony(p.id) }));
         if (p.invasion) body.appendChild(missionPicker(p, 'defend'));
@@ -1173,17 +1175,18 @@ window.AeroCiv = function (A) {
     body.scrollTop = sy;
   }
   // ---------- cheers ----------
-  const cheerPc = u => Math.round(100 * u.each * u.n);
-  function cheerLine(c) { // your own colony: what friends' cheers do right now
-    const u = c.cheerUp; if (!u || !u.n || u.until <= now()) return [];
-    const left = el('span'), upd = () => { left.textContent = u.until > now() ? fmtDur(u.until - now()) : 'a moment'; }; upd(); live.push(upd);
-    return [el('div', { class: 'cv-cheered', style: { fontSize: '12px', margin: '4px 0' } }, `💖 Friends cheered! +${cheerPc(u)}% production for another `, left, '.')];
+  const cheeredNow = c => !!(c.cheerUp && c.cheerUp.until > now()), cheerPc = u => Math.round(100 * u.plus);
+  const cheerBadge = c => (cheeredNow(c) ? el('span', { class: 'cv-cheerbadge', title: `Cheered by ${c.cheerUp.by.join(', ')}`, text: `💖 Cheered · +${cheerPc(c.cheerUp)}%` }) : null); // on the picture of the colony, for everybody
+  function cheerLine(c) { // who cheered, what it does and for how long
+    if (!cheeredNow(c)) return [];
+    const u = c.cheerUp, left = el('span'), upd = () => { left.textContent = u.until > now() ? fmtDur(u.until - now()) : 'a moment'; }; upd(); live.push(upd);
+    return [el('div', { class: 'cv-cheered' }, `💖 Cheered by ${u.by.join(', ') || 'a friend'}: +${cheerPc(u)}% production for another `, left, '.')];
   }
   function cheerBox(c) { // a friend's colony
-    const u = c.cheerUp, up = u && u.n ? ` It makes ${cheerPc(u)}% more right now.` : '';
+    const u = c.cheerUp;
     return el('div', { class: 'cv-cheer' }, el('span', { style: { fontSize: '26px' }, text: '💖' }), el('div', { class: 'grow' }, el('b', { text: `${c.cheers} cheer${c.cheers === 1 ? '' : 's'}` }),
-      el('div', { text: c.cheered ? `You cheered for ${c.owner}’s colonists today. Come back tomorrow!${up}` : u ? `Cheer once a day. You get ${amtList(u.mine)}. ${c.owner} gets ${amtList(u.theirs)}, and this colony makes ${Math.round(u.each * 100)}% more for ${u.hours} hours (up to ${Math.round(u.each * u.most * 100)}% with more friends).${up}` : `Cheer for ${c.owner}’s colonists! You both get a little something, once a day.` })),
-      el('button', { class: 'btn small green', disabled: c.cheered, text: c.cheered ? '💖 Cheered' : '📣 Cheer', onclick: async () => { const r = await act('cheer'); if (r && r.got) toast(`💖 ${c.owner}’s colonists loved it! You got ${amtList(r.got)}.`); } }));
+      el('div', { text: c.cheered ? `You cheered for ${c.owner}’s colonists today. Come back tomorrow!` : u ? `Cheer and this colony makes ${cheerPc(u)}% more for ${u.hours} hours. ${cheeredNow(c) ? 'Your cheer starts the time again.' : 'You can cheer once a day.'}` : `Cheer for ${c.owner}’s colonists! You both get a little something, once a day.` }), ...cheerLine(c)),
+      el('button', { class: 'btn small green', disabled: c.cheered, text: c.cheered ? '💖 Cheered' : '📣 Cheer', onclick: async () => { const r = await act('cheer'); if (r) toast(u ? `💖 ${c.owner}’s colony makes ${cheerPc(u)}% more for ${u.hours} hours!` : `💖 You got ${amtList(r.got)}.`); } }));
   }
   // Phones: the colony as one calm picture. One tile per kind of building, nothing moves; a tap opens the page for it.
   function drawView() {
@@ -1196,7 +1199,7 @@ window.AeroCiv = function (A) {
     if (c.invasion && c.own) body.appendChild(el('button', { class: 'btn red cv-toraid', text: `🚨 ${c.invasion.name} ${c.invasion.hitAt > now() ? `arrive in ${fmtDur(c.invasion.hitAt - now())}` : 'are here'}. Get ready`, onclick: () => go('defense') }));
     else if (c.invasion) body.appendChild(invasionBanner(c.invasion, false));
     // the picture
-    const pic = el('div', { class: 'cv-pic' }, el('div', { class: 'sky', style: { backgroundImage: `url(/art/px-sky-${c.theme || 'day'}.png)` } }, el('div', { class: 'nm' }, el('b', { text: P.name }), el('small', { text: `${tier.emoji} ${tier.name} · ${Math.floor(c.pop)} colonists` }))));
+    const pic = el('div', { class: 'cv-pic' }, el('div', { class: 'sky', style: { backgroundImage: `url(/art/px-sky-${c.theme || 'day'}.png)` } }, el('div', { class: 'nm' }, el('b', { text: P.name }), el('small', { text: `${tier.emoji} ${tier.name} · ${Math.floor(c.pop)} colonists` }), cheerBadge(c))));
     const land = el('div', { class: 'land', 'data-type': P.type }), tiles = el('div', { class: 'tiles' }), extras = el('div', { class: 'extras' }), kinds = new Map();
     for (const b of c.buildings) kinds.set(b.kind, [...(kinds.get(b.kind) || []), b]);
     const ripe = c.plots.filter(p => p.crop && p.ready <= now()).length;
@@ -1468,7 +1471,7 @@ window.AeroCiv = function (A) {
       if (sc.onGeo) sc.onGeo();
     };
     requestAnimationFrame(sc.relayout); requestAnimationFrame(fitUnderBar);
-    sc.appendChild(el('div', { class: 'title' }, el('div', { class: 'nm', text: P.name }), el('div', {}, typeBadge(P.type), ` ${tier.emoji} ${tier.name} colony · ${Math.floor(c.pop)} colonists`)));
+    sc.appendChild(el('div', { class: 'title' }, el('div', { class: 'nm', text: P.name }), el('div', {}, typeBadge(P.type), ` ${tier.emoji} ${tier.name} colony · ${Math.floor(c.pop)} colonists`), cheerBadge(c)));
     if (me && me.pres && window.AeroPres) visitLayer(sc, c, spots); // you walk on your own colonies and on friends'
     if (window.AeroPres) guestLayer(sc, c, spots);
     if (c.visitors && c.visitors.length) visitorLayer(sc, c); // stage 34: tourists and CEOs on this colony

@@ -332,7 +332,7 @@ const CFG = {
   // bargain buys: three bundles a day for Money, from small to big. worth: what the goods cost at the Market for a day-1 income (it grows with yours, up to 20x); off: how much cheaper; n: kinds of goods
   deals37: [{ name: 'Small crate', icon: '📦', worth: 240, off: 0.25, n: 2, from: ['food', 'energy', 'metal', 'minerals'] }, { name: 'Good haul', icon: '🛒', worth: 800, off: 0.3, n: 3, from: ['food', 'energy', 'metal', 'minerals', 'science'] },
     { name: 'Big bundle', icon: '💎', worth: 2400, off: 0.35, n: 3, from: ['minerals', 'science', 'crystal', 'quantum'] }],
-  cheer37: { mine: { food: 40, science: 20, money: 20 }, theirs: { food: 60, energy: 40, money: 30 }, each: 0.05, most: 3, hours: 24 }, // a cheer: both gifts grow with that player's income (grow34); the colony makes `each` more per cheer, at most `most` cheers' worth, until `hours` after the last one
+  cheer37: { plus: 0.1, hours: 24 }, // a cheer: the colony makes this much more until so many hours after the last one. Nobody gets resources, and cheers don't add up
   co37: { shares: 100, unit: 10, pool: 8000, lvl: 0.25, per: 0.003, moves: [[5, 1], [20, 3], [100, 7]], lvlWorth: 0.1, back: 2.5 },
   grow34: { base: 30, max: 20, res: ['money', 'food', 'metal', 'energy', 'minerals'] }, // stage 34: the daily crate, co-op events, expeditions, explorer finds and the visit tip grow with the player's Money an hour (base, the day-1 rate they were sized for), up to max times. Rare resources, Science and Bubbles stay as they were
   stakePerk31: [[0, 0], [25000, 0.5], [50000, 0.75]], // [perkPartner] the part of the business's perk: 2% for every 1,000 Money up to 25,000, then 1% for every 1,000 up to 75% at 50,000
@@ -1111,8 +1111,7 @@ const prepIs = inv => inv.prep || (inv.order && ORDERS[inv.order].as); // what t
 const prepOn = planet => { const inv = activeInvasion(planet.id); return inv && prepIs(inv); };
 // Colonists eat from the owner's stockpile while the owner is around; a well fed colony makes more and grows faster.
 const mealEats = (tier = 0) => CFG.mealPerColonist * (CFG.mealTier[tier] || 1), mealPlus = () => CFG.mealBonus, mealKeep = () => (on(10) ? 0 : CFG.mealReserve); // Food per colonist an hour, and what a meal adds
-const cheersOn = col => (on(37) && col.cheerUp && col.cheerUp.until > col.t ? col.cheerUp.n : 0); // stage 37: cheers that still lift production, as of the moment the colony is worked out to
-const partyPlus = col => (feasting(col) ? CFG.feastBonus : 0) + CFG.cheer37.each * cheersOn(col);
+const cheersOn = col => (on(37) && col.cheerUp && col.cheerUp.until > col.t ? 1 : 0); // stage 37: is somebody's cheer still lifting production, as of the moment the colony is worked out to
 const feasting = col => on(10) && (col.feast || 0) > col.t; // as of the moment the colony is worked out to
 const feastCost = col => ({ food: Math.max(CFG.feastMin, Math.round(col.pop * CFG.feastPerColonist)) });
 const fedNow = col => { const o = world.players[col.owner]; return !!(on(8) && CFG.mealPerColonist && o && (o.res.food || 0) > mealKeep() && now() < (o.seen || 0) + CFG.offlineHours * H); };
@@ -1197,7 +1196,7 @@ function derive(planet, fed = fedNow(planet.colony)) {
   if (WD) { for (const [k, v] of Object.entries(WD.more)) if (rates[k]) rates[k] *= 1 + v; if (rates.money) rates.money *= 1 + CFG.wonderMoney32; }
   if (prep === 'divert') for (const r of [...planet.deposits.map(x => x.res), 'science']) delete rates[r];
   if (prep === 'evacuate') for (const k of Object.keys(rates)) delete rates[k];
-  for (const k of Object.keys(rates)) rates[k] = round(rates[k] * (1 + (fed ? mealPlus() : 0) + partyPlus(col)) * (R.all || 1) * (damaged(col) ? CFG.fixSlow : 1), 2);
+  for (const k of Object.keys(rates)) rates[k] = round(rates[k] * (1 + (fed ? mealPlus() : 0) + (feasting(col) ? CFG.feastBonus : 0)) * (1 + CFG.cheer37.plus * cheersOn(col)) * (R.all || 1) * (damaged(col) ? CFG.fixSlow : 1), 2);
   const cap = Math.round((CFG.bufferBase + storage * CFG.bufferPerStorage) * (1 + (m.storage || 0) + (on(24) && R.mine > 1 ? CFG.factoryCap : 0))) + 250 * cargoN;
   const caps = Object.fromEntries(RES_KEYS.map(k => [k, RES[k].rare ? Math.max(20, Math.round(cap * CFG.rareBufferFactor)) : cap]));
   const cd = 1 + (m.colonyDef || 0) + (on(24) ? Math.min(CFG.labDefMax, CFG.labDef * kindLevels(planet, 'lab')) : 0);
@@ -1304,7 +1303,7 @@ function advance(planet, ms) {
     if (eaten > 0) { owner.res.food = round(owner.res.food - eaten, 3); fedFor = here * eaten / need; }
     if (on(10) && need > 0) starve(planet, owner, hrs * fedFor, hrs * Math.max(0, here - fedFor) * clamp((t1 - since(10)) / ms, 0, 1));
   }
-  const party = partyPlus(col), mealK = meals ? (1 + mealPlus() * fedFor + party) / (1 + mealPlus() + party) : 1;
+  const party = feasting(col) ? CFG.feastBonus : 0, mealK = meals ? (1 + mealPlus() * fedFor + party) / (1 + mealPlus() + party) : 1;
   for (const [k, rate] of Object.entries(d.rates)) {
     const v = rate * mealK;
     let made = v * hrs;
@@ -4127,7 +4126,7 @@ function colonyView(planet, viewerKey) {
     docked: dockedAt(planet).map(s => ({ id: s.id, cls: s.cls, name: s.name, paint: s.paint })),
     invasion: inv ? { ...invasionView(inv), ...(own && on(8) ? { plan: raidPlan(inv) } : {}) } : null,
     trophies: (world.players[col.owner] || {}).trophies || {},
-    cheers: col.cheers || 0, ...(on(37) ? { cheerUp: { n: cheersOn(col), until: cheersOn(col) ? col.cheerUp.until : 0, each: CFG.cheer37.each, most: CFG.cheer37.most, hours: CFG.cheer37.hours, ...(viewerKey && col.owner !== viewerKey ? cheerGifts(viewerKey, col.owner) : {}) } } : {}), hat: col.hat || null, flag: col.flag || null, ownerPres: presLoc(col.owner) === planet.id && !(walkers[planet.id] || {})[col.owner] ? presOf(world.players[col.owner]) : null, ownerHere: presLoc(col.owner) === planet.id, ...(on(34) ? { visitors: visitorsAt(planet.id, viewerKey) } : {}), walkers: walkersAt(planet.id, viewerKey), tourists: toursAt(planet.id),
+    cheers: col.cheers || 0, ...(on(37) ? { cheerUp: { until: cheersOn(col) ? col.cheerUp.until : 0, by: cheersOn(col) ? col.cheerUp.by || [] : [], plus: CFG.cheer37.plus, hours: CFG.cheer37.hours } } : {}), hat: col.hat || null, flag: col.flag || null, ownerPres: presLoc(col.owner) === planet.id && !(walkers[planet.id] || {})[col.owner] ? presOf(world.players[col.owner]) : null, ownerHere: presLoc(col.owner) === planet.id, ...(on(34) ? { visitors: visitorsAt(planet.id, viewerKey) } : {}), walkers: walkersAt(planet.id, viewerKey), tourists: toursAt(planet.id),
     cheered: !!viewerKey && !!world.players[viewerKey] && (world.players[viewerKey].cheered || {})[planet.id] === dayKey(),
   };
   if (on(13) && (roleOf(col) || col.look)) v.look = col.look || roleOf(col); // how it looks, for every visitor
@@ -4190,7 +4189,6 @@ function visitView(p, planetId) {
   return { greeted: shakeAt > now(), shakeAt, paidToday: pay };
 }
 // a player's Money per hour right now: colony taxes + markets, plus Money contracts coming in, minus the ones going out
-const cheerGifts = (key, owner) => (on(37) ? { mine: growAmt(CFG.cheer37.mine, growOf(key)), theirs: growAmt(CFG.cheer37.theirs, growOf(owner)) } : { mine: { food: 15, science: 5 }, theirs: { food: 25, energy: 15 } }); // a cheer's gifts
 function moneyPerHour(k) {
   const rateOf = k2 => { let m = 0; for (const id of (world.players[k2] || {}).colonies || []) { const pl = world.planets[id]; if (pl && pl.colony) m += derive(pl).rates.money || 0; } return m; };
   const t = now(); let m = rateOf(k);
@@ -4208,7 +4206,7 @@ function planetView(p, viewerKey) {
   if (p.colony) {
     settle(p);
     const d = derive(p);
-    Object.assign(v, { owner: p.colony.ownerName, ownerKey: p.colony.owner, rank: rankOf(world.players[p.colony.owner]), mine: p.colony.owner === viewerKey, flag: p.colony.flag || null, hab: d.habTotal, tier: d.tier, pop: Math.floor(p.colony.pop), dev: devOf(p.colony) });
+    Object.assign(v, { owner: p.colony.ownerName, ownerKey: p.colony.owner, rank: rankOf(world.players[p.colony.owner]), mine: p.colony.owner === viewerKey, flag: p.colony.flag || null, hab: d.habTotal, tier: d.tier, pop: Math.floor(p.colony.pop), dev: devOf(p.colony), ...(cheersOn(p.colony) ? { cheered: p.colony.cheerUp.until } : {}) });
   }
   const inv = activeInvasion(p.id);
   if (inv) v.invasion = { id: inv.id, faction: inv.faction, hitAt: inv.hitAt };
@@ -4325,6 +4323,7 @@ function staticView() {
     S.TIER_COST = TIER_COST.map((x, i) => (x && CFG.techMoney[i] ? { ...x, cost: { ...x.cost, money: CFG.techMoney[i] } } : x));
     S.CFG.upMoney = { ...S.CFG.upMoney, build: CFG.buildMoney24, buildFrom: CFG.buildMoneyFrom24 }; S.CFG.upRare = { from: CFG.buildRareFrom, crystal: CFG.buildCrystal, quantum: CFG.buildQuantum };
     if (on(34)) { S.EXCH.back = { from: CFG.backFrom34, step: CFG.backBoost34, max: CFG.backBoostMax34 }; S.EXCH.ceo = { ...CFG.ceo34 }; S.TOUR34 = { hours: CFG.tourHours34, trips: CFG.tourTrips34 }; }
+    if (on(37)) S.CHEER = CFG.cheer37;
     if (on(37)) S.CO = { ...CFG.co37, price: CFG.bizStart * CFG.co37.unit };
     if (on(32)) S.LATE = { top: CFG.top32, from: CFG.maxLevel, upkeep: CFG.upkeep32, matOf: MAT_OF, part: CFG.matPart32, swap: CFG.matSwap32, per: CFG.matPer32, wonders: WONDERS, wonderCost: CFG.wonder32, wonderHours: CFG.wonderHours32, wonderMoney: CFG.wonderMoney32, shipTop: CFG.shipTop32, ships: LATE_SHIPS, mats: LATE_MAT, shipMat: CFG.shipMat32 };
     S.EXCH = { ...S.EXCH, take: CFG.bizTake24, mk: { ...S.EXCH.mk, backMax: CFG.bizBackMax24 }, perks: BIZ_PERK, perkPart: CFG.perkPartner, ...(on(31) ? { stake: { cut: on(34) ? CFG.stakeCut34 : CFG.stakeCut31, perk: CFG.stakePerk31 }, one: { tier: CFG.tiers[CFG.bizTier31].name, hab: CFG.tiers[CFG.bizTier31].min, low: CFG.bizLow31 } } : {}), yield: bizYield(), needs: CFG.bizNeed, sites: Object.fromEntries(Object.entries(BIZ_SITE).map(([k, v]) => [k, v.text])) };
@@ -5349,14 +5348,14 @@ function play(key, name, body) {
       if (me.cheered[planet.id] === today) return err('You already cheered here today. Come back tomorrow!');
       me.cheered[planet.id] = today;
       settle(planet);
-      const { mine, theirs } = cheerGifts(key, col.owner);
+      const mine = on(37) ? {} : { food: 15, science: 5 }, theirs = on(37) ? {} : { food: 25, energy: 15 }; // stage 37: a boost instead of gifts
       gain(me.res, mine);
       const owner = world.players[col.owner];
       if (owner) gain(owner.res, theirs);
       col.cheers = (col.cheers || 0) + 1;
-      if (on(37)) col.cheerUp = { n: Math.min(CFG.cheer37.most, cheersOn(col) + 1), until: now() + CFG.cheer37.hours * H };
+      if (on(37)) col.cheerUp = { until: now() + CFG.cheer37.hours * H, by: [...new Set([...(cheersOn(col) ? col.cheerUp.by || [] : []), me.name])].slice(-5) };
       st(me).cheers++;
-      logTo(col.owner, '💖', `${me.name} visited ${planet.name} and cheered for your colonists! They left ${amtText(theirs)}.${on(37) ? ` The colony now makes ${Math.round(100 * CFG.cheer37.each * col.cheerUp.n)}% more for ${CFG.cheer37.hours} hours.` : ''}`);
+      logTo(col.owner, '💖', on(37) ? `${me.name} cheered for ${planet.name}! It makes ${Math.round(100 * CFG.cheer37.plus)}% more for ${CFG.cheer37.hours} hours.` : `${me.name} visited ${planet.name} and cheered for your colonists! They left ${amtText(theirs)}.`);
       save();
       return ok(key, planet, { got: mine });
     }

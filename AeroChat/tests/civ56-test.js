@@ -80,7 +80,7 @@ async function user(name) {
   check('cannot cheer own colony', r.status === 400);
   const bfood = pb.res.food;
   r = await A.api('civ.cheer', { planet: bHome });
-  check('cheer a friend', r.status === 200 && r.body.colony.cheers === 1 && r.body.colony.cheered && pb.res.food >= bfood + 60 && r.body.colony.cheerUp.n === 1);
+  check('cheer a friend', r.status === 200 && r.body.colony.cheers === 1 && r.body.colony.cheered && pb.res.food === bfood && r.body.colony.cheerUp.until > Date.now());
   r = await A.api('civ.cheer', { planet: bHome });
   check('one cheer per colony per day', r.status === 400);
   await wait(100);

@@ -58,7 +58,7 @@ Settings: `co37` in `civ.js`. Lowering `CFG.lightStage` to 36 switches it off. T
 
 ## Cheers, raid push, phone colony view
 
-- `CFG.cheer37`: a cheer gives both players Food, Money and more, grown with their own income like the daily crate (up to 20x). The colony makes 5% more per cheer for 24 hours, at most 15% (`col.cheerUp`).
+- `CFG.cheer37`: a cheer gives no resources; the colony makes 10% more for 24 hours (`col.cheerUp` { until, by }). Another cheer starts the time again, it doesn't add up. A badge on the colony and a 💖 on the Star Map show it to everybody.
 - Raids go out as a push (`civNotify` in server.js). A signed-on PC doesn't hold it back; a phone that shows the chat does. It expires when the raid lands. A tap opens Defense (`?raid=` when the app was closed).
 - `drawView()` in civ-ui.js: the phone's colony picture. One tile per kind of building, no animation. Friends' colonies open in it too, with Cheer.
 - Bargain buys (`CFG.deals37`, `p.bargains`, `civ.dealbuy`): three bundles a day for Money, 25, 30 and 35% under the player's own Market price, growing with income (up to 20x). Selling one on never pays.

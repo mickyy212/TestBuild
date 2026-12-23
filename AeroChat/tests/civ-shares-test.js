@@ -103,12 +103,11 @@ za.win = null; r = send({ money: 5000, lockH: 24 }); { const q = land(); r = B('
 }
 
 { // cheering a friend's colony
-  const pn = S('nova'), po = S('orin'), at = pl('orin'), G = CFG.cheer37, rate = () => civ._derive(at).rates.money; clock += 25 * H; civ.tick(); B('state'); const v0 = A('colony', { planet: at.id }).colony, r0 = rate(), m0 = pn.res.money, f0 = pn.res.food, o0 = po.res.money;
-  check('the page says what a cheer gives', v0.cheerUp && v0.cheerUp.mine.food >= 40 && v0.cheerUp.theirs.money >= 30 && v0.cheerUp.n === 0, v0.cheerUp); r = A('cheer', { planet: at.id });
-  check('both get what it said', !r.error && Math.round(pn.res.food - f0) === v0.cheerUp.mine.food && Math.round(po.res.money - o0) >= v0.cheerUp.theirs.money && Math.round(pn.res.money - m0) >= v0.cheerUp.mine.money, [r.got, v0.cheerUp]); check('at most 20 times the base gift', v0.cheerUp.mine.money <= G.mine.money * 20 && v0.cheerUp.theirs.food <= G.theirs.food * 20);
-  const gain = rate() / r0; check('the colony makes more', gain > 1.03 && gain < 1.06, gain); check('once a day', !!A('cheer', { planet: at.id }).error); C('cheer', { planet: at.id }); check('a second friend adds to it', rate() / r0 > gain + .03 && at.colony.cheerUp.n === 2);
-  at.colony.cheerUp.n = 3; const top = rate(); S('vex').cheered = {}; C('cheer', { planet: at.id }); check('never more than three cheers’ worth', at.colony.cheerUp.n === 3 && rate() === top);
-  clock += 23 * H; civ._settle(at); check('it lasts a day', at.colony.cheerUp && at.colony.cheerUp.n === 3); clock += 2 * H; civ._settle(at); check('and then ends', !at.colony.cheerUp);
+  const pn = S('nova'), po = S('orin'), at = pl('orin'), rate = () => civ._derive(at).rates.money, onMap = () => civ.api('vex', 'Vex', { type: 'civ.map' }).planets.find(p => p.id === at.id); clock += 25 * H; civ.tick(); B('state'); const v0 = A('colony', { planet: at.id }).colony, r0 = rate(), had = JSON.stringify([pn.res, po.res]), m0 = onMap();
+  check('not cheered yet', v0.cheerUp.until === 0 && !(m0 || {}).cheered && v0.cheerUp.plus === 0.1, [v0.cheerUp, m0]); r = A('cheer', { planet: at.id }); check('nobody gets resources', !r.error && JSON.stringify([pn.res, po.res]) === had && !Object.keys(r.got).length, r.got);
+  const gain = rate() / r0; check('the colony makes 10% more', Math.abs(gain - 1.1) < .001, gain); check('once a day', !!A('cheer', { planet: at.id }).error); const m1 = onMap(); check('everybody sees it: on the map and at the colony', (!m1 || !m1.explored || m1.cheered > clock) && C('colony', { planet: at.id }).colony.cheerUp.by.join() === 'Nova', m1);
+  clock += 5 * H; civ._settle(at); const top = rate(); C('cheer', { planet: at.id }); check('a second cheer does not add up, it starts the 24 hours again', rate() === top && at.colony.cheerUp.until === clock + 24 * H && at.colony.cheerUp.by.join() === 'Nova,Vex', at.colony.cheerUp);
+  clock += 23 * H; civ._settle(at); check('it lasts a day', !!at.colony.cheerUp); clock += 2 * H; civ._settle(at); check('and then ends', !at.colony.cheerUp && B('colony', { planet: at.id }).colony.cheerUp.until === 0);
   check('own colony: no', !!A('cheer', { planet: pl('nova').id }).error);
 }
 

@@ -5,7 +5,7 @@
 module.exports = [
   {
     id: 'view-1', at: Date.parse('2026-12-23T02:30:00Z'), icon: '💖', title: 'Bargain buys, better cheers, raid alerts and a phone colony view',
-    points: ['Bargain buys: three bundles a day on the Hub’s Today page, 25 to 35% cheaper than the Market. The biggest one saves the most.', 'Cheering a friend’s colony now gives you both Food and Money that grow with your income, and their colony makes 5% more for a day. Up to three friends count.', 'Your phone gets a notification when a raid is on its way. Turn notifications on in Settings, under Sounds.', 'Phones have a Colony button: a calm picture of your colony. Tap a building to open its page.'],
+    points: ['Bargain buys: three bundles a day on the Hub’s Today page, 25 to 35% cheaper than the Market. The biggest one saves the most.', 'Cheer for a friend’s colony and it makes 10% more for 24 hours. A 💖 on the colony and the Star Map shows it. Cheers no longer give resources.', 'Your phone gets a notification when a raid is on its way. Turn notifications on in Settings, under Sounds.', 'Phones have a Colony button: a calm picture of your colony. Tap a building to open its page.'],
   },
   {
     id: 'ceorecall-1', at: Date.parse('2026-12-23T01:38:00Z'), icon: '💼', title: 'CEO offers on the Exchange, and Recall',
