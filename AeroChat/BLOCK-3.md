@@ -47,4 +47,4 @@ Settings: `co37` in `civ.js`. Lowering `CFG.lightStage` to 36 switches it off. T
 - TCs (`im`) are removed: the server answers 410. TCs that were waiting moved into the DMs at the first start.
 - The desktop app refused cameras: `desktop/main.js` allows them now, so PCs need a new installer for video (browsers and phones don't).
 - No TURN relay is set up, so calls can fail on some mobile networks.
-- Before sending: set `at` of `dmcall-1` in `whatsnew.js`. Test: `ui-dmcall-test`.
+- Test: `ui-dmcall-test`.

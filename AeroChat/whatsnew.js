@@ -3,8 +3,8 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
-  { // voice calls in DMs. Not live: set `at` to the send time.
-    id: 'dmcall-1', at: Date.parse('2099-01-01T00:00:00Z'), icon: '📞', title: 'Voice and video calls in your DMs, and no more TCs',
+  { // voice calls in DMs.
+    id: 'dmcall-1', at: Date.parse('2026-12-23T01:22:00Z'), icon: '📞', title: 'Voice and video calls in your DMs, and no more TCs',
     points: [
       'Every DM with a friend now has a video call and a voice call button at the top right.',
       'On phones a call fills the screen. Tap “Chat” to make it a small bar and keep texting while you talk.',
