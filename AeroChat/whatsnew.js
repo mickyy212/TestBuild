@@ -5,7 +5,7 @@
 module.exports = [
   {
     id: 'ceorecall-1', at: Date.parse('2026-12-23T01:38:00Z'), icon: '💼', title: 'CEO offers on the Exchange, and Recall',
-    points: ['An offer from a CEO now shows on the Exchange under the business it is for. You can accept or decline it right there.', 'Owners can send their CEO from there too, and press Recall to take an offer back before it is accepted.'],
+    points: ['An offer from a CEO now shows on the Exchange under the business it is for. You can accept or decline it right there.', 'Your CEO can also offer unsold shares of your business for any resource or Money. You no longer have to buy them first.', 'Owners can send their CEO from there too, and press Recall to take an offer back before it is accepted.'],
   },
   {
     id: 'reseed-1', at: Date.parse('2026-12-23T01:34:00Z'), icon: '🔁', title: 'Pick what the Auto-Replanter plants',

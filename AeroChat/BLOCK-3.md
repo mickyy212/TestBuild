@@ -54,3 +54,4 @@ Settings: `co37` in `civ.js`. Lowering `CFG.lightStage` to 36 switches it off. T
 - The Auto-Replanter plants the crop picked on the Farm page (`civ.reseed`, `col.reseed`), from each plot's next harvest. Without a pick, or when the seeds cost too much, the same crop goes back in.
 - CEO offers show under their business on the Exchange, with Accept and Decline. Owners also send the CEO from there.
 - `civ.bizrecall { biz }`: the owner takes an open offer back. A CEO still on the way turns around; one who has landed flies the whole way home.
+- `bizceo` with `kind: 'new'` offers shares nobody holds yet (`swap.fresh`), for a resource or Money that goes to the owner. `kind: 'swap'` offers the owner's own.

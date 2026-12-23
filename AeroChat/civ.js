@@ -2452,10 +2452,10 @@ function stockValue(b) { // the Money's worth of this business's shares that oth
 const pitchLive = (X, id, t = now()) => { const q = X && X.pitch && X.pitch[id]; return q && q.until > t ? q : null; }; // a pitch's boost that still runs
 // the part of a stake that came from an accepted pitch whose boost still runs (0 to 1); `have` is the shares that count
 const pitchPart = (X, id, have) => { const q = pitchLive(X, id); return q && have > 0 ? Math.min(1, q.n / have) : 0; };
-function ceoAsk(key, b, body) { // stage 37: the other kind of offer: some of the owner's own shares, for an amount of one resource (or Money) the owner names. null: fine
-  const n = Math.floor(Number(body.shares) || 0), amt = Math.floor(Number(body.amt) || 0), X = exMe(world.players[key]), have = Math.floor((X.held[b.id] || 0) / CFG.co37.unit);
-  if (!have) return `You hold no shares of ${b.name} to offer. Buy some first.`;
-  if (n < 1 || n > have) return `You can offer 1 to ${have} of your own shares.`;
+function ceoAsk(key, b, body) { // stage 37: the other kinds of offer: some of the owner's own shares ('swap') or of the shares nobody holds yet ('new'), for an amount of one resource (or Money) the owner names. null: fine
+  const n = Math.floor(Number(body.shares) || 0), amt = Math.floor(Number(body.amt) || 0), X = exMe(world.players[key]), fresh = body.kind === 'new', have = fresh ? coLeft(b) : Math.floor((X.held[b.id] || 0) / CFG.co37.unit);
+  if (!have) return fresh ? `All ${CFG.co37.shares} shares of ${b.name} are taken.` : `You hold no shares of ${b.name} to offer. Buy some first.`;
+  if (n < 1 || n > have) return `You can offer 1 to ${have} ${fresh ? 'unsold' : 'of your own'} shares.`;
   if (!RES_KEYS.includes(body.res)) return 'Pick what you want for the shares.';
   if (amt < 1 || amt > 1e9) return `Say how much ${RES[body.res].name} you want.`;
   return null;
@@ -2464,7 +2464,7 @@ function ceoSend(key, body) {
   const me = world.players[key], E = exch(), b = get(E.biz, String(body.biz || ''));
   if (!b || b.owner !== key) return 'That isn’t your business.';
   if (b.broke) return `${b.name} is bust: rescue it first.`;
-  const swap = isCo(b) && body.kind === 'swap'; if (swap) { const e = ceoAsk(key, b, body); if (e) return e; }
+  const fresh = body.kind === 'new', swap = isCo(b) && (body.kind === 'swap' || fresh); if (swap) { const e = ceoAsk(key, b, body); if (e) return e; }
   if (isCo(b) && !swap && !coLeft(b)) return `All ${CFG.co37.shares} shares of ${b.name} are taken. You can still offer your own shares for something.`;
   const ceo = ceoOf(b); if (ceo.away) return `${ceo.name}, the CEO of ${b.name}, is already out on a trip. One pitch at a time.`;
   const ship = me.ships.find(x => x.id === String(body.ship || ''));
@@ -2480,10 +2480,10 @@ function ceoSend(key, body) {
   if (lockH < 0 || lockH > CFG.ceo34.lockMaxH) return `The lock can be 0 to ${CFG.ceo34.lockMaxH} hours.`;
   const fly = travelMs(dist(from, to), shipStats(ship, mods(me)).spd), t0 = now(), stay = CFG.ceo34.stayH * H, id = 'pi' + t0.toString(36) + Math.floor(rand() * 1296).toString(36);
   E.pitch = E.pitch || {};
-  E.pitch[id] = { id, biz: b.id, owner: key, host: to.colony.owner, planet: to.id, money, lockH, opens: t0 + fly, ends: t0 + fly + stay, ship: ship.id, done: null, ...(swap ? { swap: { n: Math.floor(Number(body.shares)), res: body.res, amt: Math.floor(Number(body.amt)) } } : {}) };
+  E.pitch[id] = { id, biz: b.id, owner: key, host: to.colony.owner, planet: to.id, money, lockH, opens: t0 + fly, ends: t0 + fly + stay, ship: ship.id, done: null, ...(swap ? { swap: { n: Math.floor(Number(body.shares)), res: body.res, amt: Math.floor(Number(body.amt)), ...(fresh ? { fresh: 1 } : {}) } } : {}) };
   ship.mission = { type: 'ceo', pitch: id, from: ship.at, to: to.id, home: ship.at, fly, depart: t0, arrive: t0 + fly, leave: t0 + fly + stay, back: t0 + 2 * fly + stay };
   ceo.away = id;
-  logTo(key, '💼', `${ceo.name}, the CEO of ${b.name}, left on ${ship.name} for ${to.colony.ownerName}’s colony ${to.name}. ${swap ? `The offer: ${Math.floor(Number(body.shares))} of your shares for ${amtText({ [body.res]: Math.floor(Number(body.amt)) })}` : `The pitch asks for ${amtText({ money })}`}${lockH ? `, locked for ${lockH} hours` : ''}.`);
+  logTo(key, '💼', `${ceo.name}, the CEO of ${b.name}, left on ${ship.name} for ${to.colony.ownerName}’s colony ${to.name}. ${swap ? `The offer: ${Math.floor(Number(body.shares))} ${fresh ? 'unsold' : 'of your'} shares for ${amtText({ [body.res]: Math.floor(Number(body.amt)) })}` : `The pitch asks for ${amtText({ money })}`}${lockH ? `, locked for ${lockH} hours` : ''}.`);
   return null;
 }
 function ceoArrive(p, key, s, ms, target) {
@@ -2519,16 +2519,17 @@ function pitchAnswer(key, id, yes) {
   const home = () => { if (ship && ship.mission && ship.mission.pitch === q.id) { ship.mission.leave = t; ship.mission.back = t + ship.mission.fly; } };
   if (!b || b.broke || !o) { q.done = 'gone'; home(); return 'That business can’t take Money right now.'; }
   if (!yes) { q.done = 'no'; home(); logTo(q.owner, '💼', `${world.players[key].name} turned down ${ceoOf(b).name}’s pitch for ${b.name}. The CEO is flying home.`); return null; }
-  if (q.swap) { // shares from the owner's own pile, and the payment goes to the owner
+  if (q.swap) { // shares from the owner's own pile, or the ones nobody holds yet (fresh), and the payment goes to the owner
     const w = q.swap, me = world.players[key], Y = exMe(me), Z = exMe(o), n = w.n * CFG.co37.unit, cost = { [w.res]: w.amt };
-    if (!isCo(b) || b.owner !== q.owner || (Z.held[b.id] || 0) < n) { q.done = 'gone'; home(); return `${o.name} doesn’t have those shares any more. The CEO is flying home.`; }
+    if (!isCo(b) || b.owner !== q.owner || (w.fresh ? coLeft(b) < w.n : (Z.held[b.id] || 0) < n)) { q.done = 'gone'; home(); return w.fresh ? `Those shares of ${b.name} have been sold meanwhile. The CEO is flying home.` : `${o.name} doesn’t have those shares any more. The CEO is flying home.`; }
     if (heldIn(me, b.planet) + n * b.price > exCap(key, b.planet)) return `That passes your ${amtText({ money: exCap(key, b.planet) })} cap on ${exName(b.planet)}.`;
     if (!canPay(me.res, cost)) return `The offer costs ${amtText(cost)}.`;
     const worth = Math.round(n * b.price);
-    pay(me.res, cost); gain(o.res, cost); Z.held[b.id] -= n; if (Z.low && Z.low[b.id] > Z.held[b.id]) Z.low[b.id] = Z.held[b.id]; if (!Z.held[b.id]) delete Z.held[b.id];
+    pay(me.res, cost); gain(o.res, cost);
+    if (!w.fresh) { Z.held[b.id] -= n; if (Z.low && Z.low[b.id] > Z.held[b.id]) Z.low[b.id] = Z.held[b.id]; if (!Z.held[b.id]) delete Z.held[b.id]; }
     Y.held[b.id] = (Y.held[b.id] || 0) + n; life(Y).put += w.res === 'money' ? w.amt : worth; life(Z).got += w.res === 'money' ? w.amt : worth; coNote(b, w.n);
     q.done = 'yes'; home();
-    logTo(q.owner, '💼', `${me.name} took ${ceoOf(b).name}’s offer: ${w.n} of your ${b.name} shares for ${amtText(cost)}. The CEO is flying home.`, true);
+    logTo(q.owner, '💼', `${me.name} took ${ceoOf(b).name}’s offer: ${w.n} ${w.fresh ? 'unsold' : 'of your'} ${b.name} shares for ${amtText(cost)}. The CEO is flying home.`, true);
     exNews(`💼 ${me.name} gets ${w.n} share${w.n === 1 ? '' : 's'} of ${b.name} (${b.tick}) from its CEO.`, 'good');
     return null;
   }

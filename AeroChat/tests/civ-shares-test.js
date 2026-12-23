@@ -95,6 +95,13 @@ za.win = null; r = send({ money: 5000, lockH: 24 }); { const q = land(); r = B('
   clock = s.mission.back + 1; civ.tick(); check('and can go out again', !za.ceo.away && !go().error && !!za.ceo.away, r); home(); S('nova').ships = S('nova').ships.filter(x => !x.mission);
 }
 
+{ // unsold shares for a resource
+  S('nova').ships = S('nova').ships.filter(x => !x.mission); clock += 1000; reset(); const left = () => mine().co.left; check('the owner holds none', held('nova') === 0 && left() === 100);
+  check('not more than are unsold', !!send({ kind: 'new', shares: 101, res: 'titanium', amt: 5 }).error); r = send({ kind: 'new', shares: 20, res: 'titanium', amt: 700 }); check('20 unsold shares can be offered without holding any', !r.error, r);
+  let q = land(), a = S('nova').res.titanium, b = S('orin').res.titanium; r = B('bizpitch', { pitch: q.id, yes: true }); check('taken: 20 fresh shares, and the Titanium goes to the owner', !r.error && held('orin') === 20 && held('nova') === 0 && left() === 80 && near(S('nova').res.titanium - a, 700) && near(b - S('orin').res.titanium, 700), [r.error, held('orin'), left()]); check('it counts for the price', za.win && za.win.n === 20, za.win); home();
+  clock += 1000; S('nova').ships = S('nova').ships.filter(x => !x.mission); r = send({ kind: 'new', shares: 80, res: 'food', amt: 9 }); q = land(); A('extrade', { biz: za.id, n: 5 }); r = B('bizpitch', { pitch: q.id, yes: true }); check('gone if they were sold meanwhile', /sold meanwhile/.test(r.error || '') && held('orin') === 20, r); home();
+}
+
 CFG.lightStage = 36; check('stage 36: everything as before', !mine().co && mine().price === za.price && !!A('bizback', { biz: za.id, from: 'orin', n: 1 }).error);
 check('What’s new has the note', !!NEWS.find(x => x.id === 'shares37-1') && NEWS.find(x => x.id === 'shares37-1').points.every(t => /^[A-Z].{20,}[.!]$/.test(t)));
 
