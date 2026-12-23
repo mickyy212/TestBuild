@@ -3395,6 +3395,8 @@ window.AeroCiv = function (A) {
     body.appendChild(feed);
   }
   function ceoAway(m) { // the CEO is out: where, with what, and calling them back
+    const why = { yes: 'The offer was accepted.', no: 'The offer was turned down.', recalled: 'You called the offer back.', gone: 'The offer fell through.' }[m.away.done] || 'Nobody took the offer.';
+    if (ST.CO && (m.away.done || m.away.ends <= now())) return el('div', { class: 'cv-deal out cv-homeward' }, el('span', { text: `💼 CEO ${m.ceo} of ${m.name} is flying home${m.away.back > now() ? ` and lands in ${fmtDur(m.away.back - now())}` : ' and is about to land'}. ${why} You can send another offer after that.` }));
     const n = el('div', { class: 'cv-deal out' }, el('span', { text: `💼 CEO ${m.ceo} of ${m.name} is ${m.away.opens > now() ? 'flying to' : 'visiting'} ${m.away.host}’s colony ${m.away.to} with ${m.away.swap ? `an offer: ${fmtN(m.away.swap.n)} shares for ${amtList({ [m.away.swap.res]: m.away.swap.amt })}` : `a pitch for 🪙 ${fmtN(m.away.money)}`}${m.away.lockH ? `, locked for ${m.away.lockH} hours` : ''}.${m.away.done === 'yes' ? ' It was accepted!' : m.away.done === 'no' ? ' It was turned down.' : m.away.done === 'recalled' ? ' You called it back.' : ''}` })), open = !m.away.done && m.away.ends > now();
     if (open && ST.CO) n.appendChild(el('button', { class: 'btn tiny recall', text: '↩ Recall the offer', title: 'Nobody can take it any more, and the CEO flies home', onclick: () => hubAct('bizrecall', { biz: m.biz }, () => toast(`💼 ${m.ceo} is flying home. The offer is off.`)) }));
     return n;
