@@ -2,13 +2,13 @@
 
 ## Live now, and connection speed (2026-12-22, 23:00 ET)
 
-- **Live** = branch `claude/chrischat-picks` (3190fbb), two commits on top of Block 3 (af30a30). Start new work from it. Checked by comparing 10 main files on the server with the branch; the service last restarted 22:17 ET and the page loads.
+- **Live** = 517c555, branch `claude/web-extras`, on top of `claude/chrischat-picks`. Start new work from it. Before that, 3190fbb, two commits on top of Block 3 (af30a30): checked by comparing 10 main files on the server with the branch; the service last restarted 22:17 ET and the page loads.
 - **Joey's PC got AeroChat at about 1.5 Mbps; now about 21.** Setting changed on that PC only: `tailscale set --accept-dns=false`. No code or server change. An AeroChat window that was already open keeps the slow route until it is quit from the tray and opened again.
 - Cause, numbers, undo and the next step for more speed: `DEVELOPING.md`, "Connection speed".
 
-## Built, not live: Bubble Pocket and the media player on the page
+## Live since 2026-12-23: Bubble Pocket and the media player on the page
 
-- Branch `claude/web-extras`, on top of `claude/chrischat-picks`. Page files only, so `node tools/sync.js hot` sends it without a restart. Ask Joey first. How it works: `DEVELOPING.md`, "PC extras".
+- Commit 517c555, branch `claude/web-extras`, on top of `claude/chrischat-picks`. Sent with `hot` (no restart), so there is no What's New notice. How it works: `DEVELOPING.md`, "PC extras".
 - They no longer need the desktop app. Still only in the unreleased desktop app 1.2.0: movable windows.
 - Not taken over from ChrisChat (`chrischat/stage-36-requests` in cldmaude-design/OwnVersion): room backgrounds, text size and window scaling, current buddy icons on old messages, quit-or-tray choice, "Create" button, Linux .deb and AppImage builds.
 
