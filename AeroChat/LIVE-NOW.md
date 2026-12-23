@@ -1,7 +1,15 @@
 # What the live server runs (read this first)
 
+## Newest version: Block 3 (2026-12-22, evening)
+
+- **Newest** = branch `claude/block3-100-shares`. Start new work from this branch. What is in it: `BLOCK-3.md`. `CFG.lightStage` 37.
+- It is sent with `Send It Live.bat`, which holds the exact commit to send. Joey runs it on the PC, so check the server before saying which commit is live (`node tools/sync.js` lists what differs).
+- Tests on it: `run.js node` 63/63; phone checks ui-mini, ui-shares, ui-phone pass.
+- `main` is the Shared Wrecks mod. AeroChat is not in it and lives only on `claude/...` branches.
+- Open: calls may fail on mobile data (no TURN relay); video on the PC app needs a new installer; raid push not tried on a real phone yet.
+
 ## Now (2026-12-22)
-- **Live** = branch `claude/block2-logistics`: everything up to Stage 43, plus Block 2 (`BLOCK-2.md`). Start new work from this branch.
+- **Live** = branch `claude/block2-logistics`: everything up to Stage 43, plus Block 2 (`BLOCK-2.md`). Older: start from Block 3 above.
 - Send with `node tools/sync.js` (dry run), then `node tools/sync.js server` after Joey's yes. The old send files don't know `store.js`.
 - Not confirmed: the Stage 39 follow-ups (the new backup script on the PC, desktop app 1.1.0). See `STAGE-39-PLAN.md`, "Going live".
 
