@@ -123,7 +123,7 @@ html.phone #nightBar .btn { min-height: 34px !important; }
 
 /* the keyboard is up: only the messages and the message box, so the last messages stay readable */
 html.phone.kb .win.float { padding-bottom: 0; }
-html.phone.kb .win.float .im-head, html.phone.kb #fmtBar, html.phone.kb #nightBar, html.phone.kb #petStrip { display: none !important; }
+html.phone.kb #fmtBar, html.phone.kb #nightBar, html.phone.kb #petStrip { display: none !important; }
 html.phone.kb #app .col:nth-child(2) > .titlebar > :not(.grow):not(.orb) { display: none !important; }
 html.phone.kb #app > .col { inset: calc(2px + env(safe-area-inset-top)) 2px 2px !important; }
 html.phone .win.float .imlog { overflow-anchor: none; }
@@ -221,3 +221,9 @@ html.phone #galaxy.civ .cv-card .body { flex: 1 1 auto; min-height: 0; overflow-
 /* stage 37: the shareholder list keeps player, shares, worth and buying back; the tier and the perk part are left out on phones so the button fits */
 html.phone #galaxy.civ .cv-holders table { display: table; width: 100%; } html.phone #galaxy.civ .cv-holders tr > :nth-child(6) { width: 45%; } html.phone #galaxy.civ .cv-holders tr:has(> :nth-child(6)) > :nth-child(4), html.phone #galaxy.civ .cv-holders tr:has(> :nth-child(6)) > :nth-child(5) { display: none; }
 html.phone #galaxy.civ .cv-bback span { flex-wrap: wrap; } html.phone #galaxy.civ .cv-bback .cv-qty { width: 56px; }
+/* a DM on a phone: one row at the top (back, picture, name, video call, voice call, more). It stays while you type */
+html.phone .win.float.dm > .titlebar { display: none !important; }
+html.phone .win.float.dm .im-head { flex: none; min-height: 52px; padding: 4px 6px 4px 2px !important; gap: 8px; box-sizing: border-box; }
+html.phone .win.float.dm .im-head .dm-back { display: inline-flex !important; flex: none; width: 40px; height: 44px; margin-right: -6px; padding: 0; border: 0 !important; background: transparent !important; box-shadow: none !important; color: #1b6b5a !important; align-items: center; justify-content: center; } html.phone .win.float.dm .im-head .dm-back .dm-dots { font-size: 34px; line-height: 1; font-weight: 700; }
+html.phone .win.float.dm .im-head .who-text { flex: 1 1 auto; min-width: 0; } html.phone .win.float.dm .im-head .who-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } html.phone .win.float.dm .im-head .im-tools { flex: none; } html.phone .win.float.dm .im-head .im-tools .dm-ic { width: 44px; height: 44px; }
+html.phone.kb .win.float.dm .im-head { min-height: 46px; }

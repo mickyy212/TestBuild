@@ -1084,7 +1084,7 @@
       const r = await api('group', { act: 'create', names, name: name.value });
       if (!r.ok) return;
       w.close();
-      openDM(r.body.id).input.focus();
+      writeDM(r.body.id);
     } });
     w.append(el('div', { class: 'body' }, name, el('div', { class: 'note', style: { fontSize: '12px', marginTop: '8px' }, text: 'Pick 2 to 9 friends. Everyone in the group can add their own friends later.' }), picks),
       el('div', { class: 'foot' }, el('button', { class: 'btn small silver', text: 'Cancel', onclick: () => w.close() }), make));
@@ -1224,7 +1224,7 @@
         const li = personRow(p || null, { name: n, offline: !p, extra: un ? el('span', { class: 'count dm-unread', text: String(un) }) : null });
         li.classList.add('friend');
         li.title = 'Click to open your DMs';
-        li.onclick = () => openDM(n).input.focus();
+        li.onclick = () => writeDM(n);
         add(li, lower(n));
       });
       (F.groups || []).forEach(g => {
@@ -1232,8 +1232,8 @@
           el('span', { class: 'grp-ic', text: '👥' }),
           el('span', { class: 'who-text' }, el('span', { class: 'nm', text: groupTitle(g) }), el('span', { class: 'sub', text: `Group · ${g.members.length} people` })),
           g.unread ? el('span', { class: 'count dm-unread', text: String(g.unread) }) : null);
-        li.onclick = () => openDM(g.id).input.focus();
-        li.oncontextmenu = e => { e.preventDefault(); menu([{ icon: '✉️', label: 'Open group chat', click: () => openDM(g.id).input.focus() }, { icon: '✎', label: 'Rename…', click: () => groupRename(g) }, '-', { icon: '🚪', label: 'Leave group', click: () => api('group', { act: 'leave', id: g.id }) }], e.clientX, e.clientY); };
+        li.onclick = () => writeDM(g.id);
+        li.oncontextmenu = e => { e.preventDefault(); menu([{ icon: '✉️', label: 'Open group chat', click: () => writeDM(g.id) }, { icon: '✎', label: 'Rename…', click: () => groupRename(g) }, '-', { icon: '🚪', label: 'Leave group', click: () => api('group', { act: 'leave', id: g.id }) }], e.clientX, e.clientY); };
         ul.appendChild(li);
       });
       if (!fr.length && !F.incoming.length) ul.appendChild(el('li', { class: 'empty', text: 'No friends yet. Right-click someone > Send friend request.' }));
@@ -1286,7 +1286,7 @@
   function personMenu(name, x, y) {
     const inG = S.settings.groups.find(g => g.members.map(lower).includes(lower(name)));
     const items = [
-      ...(isFriendN(name) ? [{ icon: '✉️', label: 'Open DMs', click: () => openDM(name).input.focus() }, ...(voice ? [{ icon: '📞', label: 'Voice call', click: () => voice.start(name) }, { icon: '🎥', label: 'Video call', click: () => voice.start(name, true) }] : []), { icon: '👥', label: 'Start a group chat with…', click: () => newGroup(name) }] : []),
+      ...(isFriendN(name) ? [{ icon: '✉️', label: 'Open DMs', click: () => writeDM(name) }, ...(voice ? [{ icon: '📞', label: 'Voice call', click: () => voice.start(name) }, { icon: '🎥', label: 'Video call', click: () => voice.start(name, true) }] : []), { icon: '👥', label: 'Start a group chat with…', click: () => newGroup(name) }] : []),
       { icon: 'ℹ️', label: 'Get Info', click: () => openInfo(name) },
       { icon: '✉', label: `Invite to ${S.room}`, disabled: !S.online.has(lower(name)), click: () => api('invite', { to: [name] }).then(r => r.ok && toast(`Invited ${name} to ${S.room}.`)) },
       '-',
@@ -1614,8 +1614,10 @@
     if (changed) saveSettings();
   }
 
+  // opens a DM ready to type; on a phone it only opens, so the keyboard doesn't cover it until you tap the message box
+  function writeDM(name) { const w = openDM(name); if (!document.documentElement.classList.contains('phone')) w.input.focus(); return w; }
   // a click on somebody: a friend's DM, anybody else's profile (with Add Friend)
-  function talkTo(name) { if (isFriendN(name)) openDM(name).input.focus(); else openInfo(name); }
+  function talkTo(name) { if (isFriendN(name)) writeDM(name); else openInfo(name); }
   // ---------- admin (host account only; the server checks too) ----------
   async function adminAct(action, data = {}) {
     const r = await api('admin', { action, ...data });
@@ -1939,6 +1941,7 @@
     const { el: w } = makeWindow('dm:' + k, { title: grp ? `Group: ${convTitle(name)}` : `DMs with ${name}`, width: 430, height: 500, onClose: () => dmWins.delete(k) });
     w.classList.add('im', 'dm');
     const head = el('div', { class: 'im-head' });
+    const backBtn = () => el('button', { class: 'dm-ic dm-back', title: 'Back', 'aria-label': 'Back', onclick: () => w.close() }, el('span', { class: 'dm-dots', text: '‹' })); // phones: one row at the top, as in WhatsApp
     const log = el('div', { class: 'imlog' });
     const ups = el('div', { class: 'dm-ups' });
     const input = el('input', { type: 'text', maxlength: 2000, placeholder: 'Message…' });
@@ -1961,7 +1964,7 @@
           const g = groupOf(k);
           w.setTitle(`Group: ${g ? groupTitle(g) : 'Group chat'}`);
           head.innerHTML = '';
-          head.append(el('span', { class: 'grp-ic big', text: '👥' }),
+          head.append(backBtn(), el('span', { class: 'grp-ic big', text: '👥' }),
             el('div', { class: 'who-text' }, el('span', { class: 'nm', text: g ? groupTitle(g) : 'Group chat' }),
               el('span', { class: 'sub grp-members', text: g ? g.members.join(', ') : 'You’re not in this group: history only' })),
             el('div', { class: 'im-tools', style: { marginLeft: 'auto' } },
@@ -1978,7 +1981,7 @@
         const fr = isFriendN(name);
         head.innerHTML = '';
         const sub = subLine(p);
-        head.append(iconEl(p ? p.icon : S.iconCache[k], name, 44),
+        head.append(backBtn(), iconEl(p ? p.icon : S.iconCache[k], name, 44),
           el('div', { class: 'who-text' },
             el('span', { class: 'nm' }, el('span', { class: 'st ' + stateOf(p), style: { display: 'inline-block', marginRight: '6px' } }), name),
             el('span', { class: 'sub ' + sub.cls, text: fr ? (p ? sub.text || 'Available' : 'Offline: they’ll see it when they sign on') : 'Not friends: history only' })),
@@ -2130,7 +2133,7 @@
         ? el('div', { class: 'foot' }, el('button', { class: 'btn small', text: 'Edit My Profile', onclick: () => { w.close(); openPrefs('profile'); } }))
         : el('div', { class: 'foot' },
           el('button', { class: 'btn small silver', text: 'Add Buddy', 'data-pop': '', onclick: e => menu(S.settings.groups.map(g => ({ icon: '＋', label: g.name, click: () => { addBuddy(p.name, g); toast(`Added ${p.name} to ${g.name}.`); } })), e.clientX, e.clientY - 100) }),
-          isFriendN(p.name) ? el('button', { class: 'btn small green', text: 'Message', onclick: () => openDM(p.name).input.focus() })
+          isFriendN(p.name) ? el('button', { class: 'btn small green', text: 'Message', onclick: () => writeDM(p.name) })
             : el('button', { class: 'btn small green', text: 'Add Friend', onclick: e => { e.currentTarget.disabled = true; friendAct((S.friends.incoming || []).some(n => lower(n) === lower(p.name)) ? 'accept' : 'request', p.name); } })));
   }
 

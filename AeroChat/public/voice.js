@@ -36,8 +36,9 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     .dm .dm-call, .dc-dmpart .dm-call { display: inline-flex; gap: 6px; align-items: center; background: rgba(255,255,255,.9); border: 1px solid rgba(0,60,110,.2); border-radius: 6px; padding: 3px 8px; color: #1e5a34; }
     .dm .dm-call.missed, .dc-dmpart .dm-call.missed { color: #b3261e; }
     .im-tools { display: flex; align-items: center; gap: 2px; }
-    .im-tools .dm-ic { width: 40px; height: 40px; padding: 0; border: 0 !important; border-radius: 50% !important; background: transparent !important; box-shadow: none !important; color: #1b6b5a !important; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+    .im-tools .dm-ic, .im-head .dm-back { width: 40px; height: 40px; padding: 0; border: 0 !important; border-radius: 50% !important; background: transparent !important; box-shadow: none !important; color: #1b6b5a !important; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
     .im-tools .dm-ic:hover, .im-tools .dm-ic:focus-visible { background: rgba(20,110,90,.14) !important; }
+    html:not(.phone) .im-head .dm-back { display: none !important; }
     .im-tools .dm-ic svg { width: 23px; height: 23px; } .im-tools .dm-ic .dm-dots { font-size: 22px; font-weight: 700; line-height: 1; }
     .im-tools .dm-ic.live { background: #25a35a !important; color: #fff !important; }
     .im-head .who-text { cursor: pointer; } .im-head .sub.typing { color: #1f8f4e; font-weight: 700; }
