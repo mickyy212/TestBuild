@@ -228,3 +228,4 @@ html.phone .win.float.dm .im-head .dm-back { display: inline-flex !important; fl
 html.phone .win.float.dm .im-head .who-text { flex: 1 1 auto; min-width: 0; } html.phone .win.float.dm .im-head .who-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } html.phone .win.float.dm .im-head .im-tools { flex: none; } html.phone .win.float.dm .im-head .im-tools .dm-ic { width: 44px; height: 44px; }
 html.phone.kb .win.float.dm .im-head { min-height: 46px; }
 html.phone #galaxy.civ .cv-reseed { flex-wrap: wrap; } html.phone #galaxy.civ .cv-reseed select { flex: 1 1 100%; width: 100%; min-height: 44px; }
+html.phone #galaxy.civ .cv-swapform .cv-swapamt { width: 120px; }
