@@ -3,6 +3,15 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
+  { // from ChrisChat, on the page since 517c555 (public/pcextras.js)
+    id: 'pocket-1', at: Date.parse('2026-12-23T05:29:00Z'), icon: '🎵', title: 'Bubble Pocket and a media player on your computer',
+    points: [
+      'Bubble Pocket shows your pet on a little retro screen in the pet corner. Feeding, playing, medicine and cleaning there count for your real pet.',
+      'The media player runs along the bottom of the chat: play, pause, skip, shuffle and volume, with 16 songs.',
+      'Both are on when you use AeroChat on a computer, with nothing to install. Phones stay as they are.',
+      'Don’t want one? Turn it off in Preferences, under General.',
+    ],
+  },
   {
     id: 'view-1', at: Date.parse('2026-12-23T02:30:00Z'), icon: '💖', title: 'Bargain buys, better cheers, raid alerts and a phone colony view',
     points: ['Bargain buys: three bundles a day on the Hub’s Today page, 25 to 35% cheaper than the Market. The biggest one saves the most.', 'Cheer for a friend’s colony and it makes 10% more for 24 hours. A 💖 on the colony and the Star Map shows it. Cheers no longer give resources.', 'Your phone gets a notification when a raid is on its way. Turn notifications on in Settings, under Sounds.', 'Phones have a Colony button: a calm picture of your colony. Tap a building to open its page.'],
