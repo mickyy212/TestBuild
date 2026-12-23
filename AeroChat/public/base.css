@@ -682,3 +682,18 @@
   .list li.unread .nm { font-weight: 700; }
   .checkin { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; flex: 1; }
   .checkin > .btn { min-height: 44px; flex: none; } .checkin .card { flex: none; } .ci-raid { background: #ffe9e4; border-color: #e0826d; }
+/* ChrisChat stage 36: the toy or food you give shows up and moves next to the pet */
+.hab-prop { position: absolute; z-index: 5; left: 66%; top: 42%; font-size: 22px; line-height: 1; pointer-events: none; }
+.hab-prop.yoyo { animation: propYoyo .8s ease-in-out 4; }
+.hab-prop.yoyo::before { content: ''; position: absolute; left: 50%; bottom: 70%; width: 1px; height: 46px; background: #3d4a66; }
+.hab-prop.kite { left: 58%; top: 60%; animation: propKite 3.2s ease-in-out forwards; }
+.hab-prop.kite::after { content: ''; position: absolute; left: 20%; top: 80%; width: 1px; height: 60px; background: #3d4a66; transform-origin: top; transform: rotate(32deg); }
+.hab-prop.ball { top: 62%; animation: propBall .5s cubic-bezier(.3,0,.7,1) 5 alternate; }
+.hab-prop.plush { left: 60%; top: 56%; animation: propHug .45s ease-in-out 5 alternate; }
+.hab-prop.food { left: 56%; top: 60%; animation: propFood 1.6s ease-in forwards; }
+@keyframes propYoyo { 0%, 100% { transform: translateY(-20px); } 50% { transform: translateY(18px); } }
+@keyframes propKite { 0% { transform: translate(0, 0) rotate(-8deg); opacity: 0; } 15% { opacity: 1; } 40% { transform: translate(14px, -36px) rotate(10deg); } 65% { transform: translate(26px, -46px) rotate(-12deg); } 90% { transform: translate(34px, -50px) rotate(8deg); opacity: 1; } 100% { transform: translate(38px, -52px) rotate(0); opacity: 0; } }
+@keyframes propBall { from { transform: translateY(-34px) rotate(0); } to { transform: translateY(0) rotate(90deg); } }
+@keyframes propHug { from { transform: rotate(-14deg) scale(1); } to { transform: rotate(14deg) scale(1.12); } }
+@keyframes propFood { 0% { transform: translateY(-36px); opacity: 0; } 20% { transform: translateY(0); opacity: 1; } 40% { transform: scale(.82); clip-path: inset(0 0 0 18%); } 62% { transform: scale(.62); clip-path: inset(0 0 0 42%); } 84% { transform: scale(.4); clip-path: inset(0 0 0 66%); opacity: 1; } 100% { transform: scale(0); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hab-prop { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }

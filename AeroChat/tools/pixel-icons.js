@@ -39,6 +39,10 @@ const IC = {
   wheat(cv) { cv.line(8, 15, 8, 3, '#c08a2a'); cv.line(4, 15, 8, 11, '#c08a2a'); cv.line(12, 15, 8, 11, '#c08a2a'); for (let k = 0; k < 4; k++) { sh(cv, P.gold, m => { m.disc(6.4, 3 + k * 2.4, 1.3); }); sh(cv, P.gold, m => { m.disc(9.6, 3 + k * 2.4, 1.3); }); } sh(cv, P.gold, m => m.disc(8, 1.5, 1.2)); },
   blossom(cv) { for (let a = -1.57; a < 4.7; a += 1.2566) sh(cv, P.pink, m => m.disc(8 + Math.cos(a) * 3.8, 8 + Math.sin(a) * 3.8, 3)); sh(cv, P.gold, m => m.disc(8, 8, 1.8)); },
   mushroom(cv) { sh(cv, P.white, m => m.rect(6, 8, 4, 7)); sh(cv, P.red, m => { m.disc(8, 8, 7); for (let y = 8; y < 16; y++) m.rect(0, y, 16, 1, 0); }); for (const [x, y] of [[5, 4], [10, 3], [12, 6], [3, 7]]) cv.rect(x, y, 2, 2, '#ffffff'); },
+  // ChrisChat stage 36: crops that had no pixel icon (showed blank in the farming tab)
+  moonberry(cv) { sh(cv, P.green, m => poly(m, [[8, 1], [12, 0], [10, 3]])); cv.line(8, 2, 8, 4, '#256e16'); for (const [x, y] of [[8, 6], [4.5, 11], [11.5, 11]]) sh(cv, P.violet, m => m.disc(x, y, 3.3)); for (const [x, y] of [[7, 5], [3, 10], [10, 10]]) cv.set(x, y, '#ffffff'); },
+  corn(cv) { sh(cv, P.gold, m => { m.disc(8, 4, 3); m.rect(5, 4, 7, 7); m.disc(8, 11, 3); }); for (let y = 3; y <= 12; y += 2) cv.line(6, y, 10, y, '#c99a12'); cv.line(8, 2, 8, 13, '#c99a12'); sh(cv, P.green, m => { poly(m, [[2, 6], [7, 15], [4, 15]]); poly(m, [[14, 6], [9, 15], [12, 15]]); }); },
+  melon(cv) { sh(cv, P.mint, m => m.disc(8, 9, 6.4)); for (const x of [5, 8, 11]) cv.line(x, 4, x, 14, '#3fd194'); cv.line(8, 1, 8, 3, '#6b4a1c'); sh(cv, P.green, m => poly(m, [[8, 2], [12, 1], [11, 4]])); cv.set(5, 6, '#ffffff'); cv.set(6, 5, '#ffffff'); },
   basket(cv) { for (let a = 3.3; a <= 6.1; a += .06) { cv.set(8 + Math.cos(a) * 5, 8 + Math.sin(a) * 6, '#8a5226'); cv.set(8 + Math.cos(a) * 4, 8 + Math.sin(a) * 5, '#e8b27a'); } sh(cv, P.brown, m => poly(m, [[1, 7], [15, 7], [13, 15], [3, 15]])); for (let y = 9; y < 15; y += 2) for (let x = 3; x < 14; x++) if ((x + y) % 4 === 0) cv.set(x, y, '#e8b27a'); sh(cv, P.red, m => m.disc(6, 6, 1.8)); sh(cv, P.green, m => m.disc(10, 6, 1.8)); },
   // ---- homes and buildings ----
   house(cv) { sh(cv, P.white, m => m.rect(3, 8, 10, 7)); sh(cv, P.red, m => poly(m, [[0, 9], [8, 1], [16, 9]])); cv.rect(7, 11, 2, 4, '#b8743a'); cv.rect(4, 10, 2, 2, '#5fb0f0'); cv.rect(10, 10, 2, 2, '#5fb0f0'); },
@@ -144,7 +148,7 @@ const ICON_MAP = {
   '👋': 'wave', '⚓': 'anchor', '⬆': 'up', '🔨': 'hammer', '📜': 'scroll', '🎨': 'palette', '🔒': 'lock', '🚩': 'redflag', '🎩': 'tophat',
   '🏆': 'trophy', '⏱': 'stopwatch', '🔬': 'microscope', '✅': 'check', '❤': 'heart', '🧭': 'compass', '📮': 'postbox', '▶': 'play', '🪙': 'coin',
   '🏭': 'factory', '🏰': 'castle', '🥫': 'can', '⚔': 'swords', '🏛': 'temple', '📡': 'dish', '👑': 'kingcrown', '🌠': 'shootstar',
-  '🔥': 'flame', '📅': 'calendar', '🌅': 'sunrise', '🍲': 'stew', '🐾': 'paws', '◀': 'back', '📋': 'clipboard', '🌺': 'hibiscus', '🪱': 'worm', '📶': 'signal', '🎲': 'dice', '🔀': 'shuffle', '🧑‍🔬': 'scientist',
+  '🔥': 'flame', '📅': 'calendar', '🌅': 'sunrise', '🍲': 'stew', '🐾': 'paws', '◀': 'back', '📋': 'clipboard', '🌺': 'hibiscus', '🪱': 'worm', '📶': 'signal', '🎲': 'dice', '🔀': 'shuffle', '🧑‍🔬': 'scientist', '🫐': 'moonberry', '🌽': 'corn', '🍈': 'melon',
 };
 IC.lock = cv => ICONS.lock(cv);
 

@@ -17,6 +17,7 @@ const CFG = {
   perkTo: 60,               // one visit lifts a sad pet to this
   sleepyAfterH: 24,         // sad for this long: it dozes until you come
   upMin: 10,                // stays awake this long after you did something
+  nap: { mins: 30, rest: 36, below: 85 }, // ChrisChat stage 36: a daytime nap (minutes, energy an hour while napping, only below this energy)
   mess: { max: 2, everyH: [4, 8], tidyH: 4 },
   sick: { everyDays: 25, clearsH: 24 },
   snacksPerDay: 4,
@@ -353,6 +354,7 @@ function view(pet, t = Date.now()) {
     asleep: L.asleep, lights: L.lights, misbehave: !!L.misbehave, daycare: L.daycare,
     dead: L.dead, mood: mood(L), alerts: alerts(L), memorial: L.memorial || [],
     game: L.game, daycareFee: DAYCARE_FEE, playRounds: PLAY_ROUNDS,
+    napUntil: L.napUntil > t ? L.napUntil : 0, napBelow: CFG.nap.below, napMins: CFG.nap.mins,
   };
   return on(22) ? view22(v, pet) : v;
 }
@@ -436,15 +438,17 @@ function growUp(L, t) { // the adult form only ever gets better, so a slow start
 function step22(L, t, dt, rnd) {
   if (stageOf(L, t).key === 'egg') return;
   if (on(23) && L.trip && t < L.trip.until) { L.nextPoop = Math.max(L.nextPoop, L.trip.until + HOUR); return; } // it packed lunch: no needs on the road
-  const N = CFG.need, up = L.upUntil > t, longLow = L.lowAt && t - L.lowAt > CFG.sleepyAfterH * HOUR;
-  const wantsSleep = !up && (isNight(t) || L.energy <= 12 || longLow);
+  const napping = L.napUntil > t; // a nap holds even while its person is here
+  if (L.napUntil && !napping) { L.napUntil = 0; if (!isNight(t) && L.energy > 12) L.asleep = false; }
+  const N = CFG.need, up = !napping && L.upUntil > t, longLow = L.lowAt && t - L.lowAt > CFG.sleepyAfterH * HOUR;
+  const wantsSleep = napping || (!up && (isNight(t) || L.energy <= 12 || longLow));
   if (!L.asleep && wantsSleep) { L.asleep = true; L.sleptAt = t; }
-  else if (L.asleep && (up || (!isNight(t) && !longLow && L.energy >= 60))) L.asleep = false;
+  else if (L.asleep && !napping && (up || (!isNight(t) && !longLow && L.energy >= 60))) L.asleep = false;
   L.lights = !L.asleep;
 
   L.food = clamp(L.food - (L.asleep ? N.foodAsleep : N.food) * dt, CFG.floor);
   L.fun = clamp(L.fun - (L.asleep ? N.funAsleep : N.fun) * dt, CFG.floor);
-  L.energy = clamp(L.energy + (L.asleep ? N.rest : -N.tire) * dt, CFG.floor);
+  L.energy = clamp(L.energy + (L.asleep ? (napping ? CFG.nap.rest : N.rest) : -N.tire) * dt, CFG.floor);
   L.health = 100;
   if (Math.min(L.food, L.fun) < 20) L.lowAt = L.lowAt || t; else L.lowAt = 0;
 
@@ -467,7 +471,7 @@ function perk(L) {
 }
 function up(pet, t = Date.now(), ms = CFG.upMin * 60000) { // its person is here: awake, also in the evening
   const L = pet.life;
-  if (!on(22) || !L || L.dead) return;
+  if (!on(22) || !L || L.dead || L.napUntil > t) return; // napping: let it sleep
   L.upUntil = Math.max(L.upUntil || 0, t + ms); L.asleep = false; L.lights = true;
 }
 function taste(L, food) { // what it thinks of a food; trying is how you find out
@@ -538,6 +542,7 @@ function act22(pet, action, arg, { t, rnd, award, pal, planets }) {
   }
   if (L.dead) return err(`${name} is in the Star Garden. Bring it back, or hatch a new egg.`);
   if (stageOf(L, t).key === 'egg') return err('The egg is still warming up. It will hatch soon!');
+  if (L.napUntil > t && action !== 'pat' && action !== 'nap') L.napUntil = 0; // anything but a pat wakes it from a nap
   const C = on(24) && own(CARE24, action) ? CARE24 : on(23) && own(CARE23, action) ? CARE23 : null;
   const r = C ? C[action](pet, arg, { t, rnd, pal, planets, award }) : care22(L, name, action, arg, { t, rnd, award, pet });
   if (r.ok) {
@@ -601,6 +606,13 @@ function care22(L, name, action, arg, { t, rnd, award, pet }) {
       if (!L.sick) return err(`${name} is perfectly healthy.`);
       L.sick = 0; L.sickAt = 0;
       return { ok: true, msg: `${name} feels better already!`, anim: 'happy' };
+    case 'nap': { // ChrisChat stage 36: rest during the day
+      const Z = CFG.nap;
+      if (L.asleep) return err(L.napUntil > t ? `${name} is already napping.` : `${name} is already asleep.`);
+      if (L.energy >= Z.below) return err(`${name} isn’t sleepy yet. Naps work when its energy is below ${Z.below}.`);
+      L.napUntil = t + Z.mins * 60000; L.asleep = true; L.sleptAt = t; L.lights = false; L.upUntil = 0;
+      return { ok: true, perked: false, msg: `${name} curls up for a ${Z.mins}-minute nap. 💤` };
+    }
     case 'wake':
       if (!L.asleep) return err(`${name} is already awake.`);
       return { ok: true, msg: `${name} blinks, yawns and waves at you.` };
@@ -891,7 +903,7 @@ function view23(v, pet) {
     ...v, v: 23, stageName: adult && L.look ? LOOKS[L.look].name : v.stageName, look: adult ? L.look : '', trick: adult && L.look ? LOOKS[L.look].trick : '', grew: !!L.grew,
     alerts: !egg && !L.dead && (v.alerts.length || waiting) ? ['note'] : [],
     show: v.show && !T,
-    trip: T ? { place: T.place, name: T.planet || PLACES[T.place].name, until: T.until, pal: T.pal ? T.pal.pet : '' } : null,
+    trip: T ? { place: T.place, name: T.planet || PLACES[T.place].name, until: T.until, pal: T.pal ? T.pal.pet : '', by: T.guest && T.pal ? T.pal.owner : '' } : null, // by: ChrisChat stage 36, the friend who took this pet along
     back: L.back ? PLACES[L.back.place].name : '', stats: L.stats, statsLeft: Math.max(0, CFG.stat.perDay - (L.statDay.day === dayKey(L.last) ? L.statDay.n : 0)),
     fl: bondNext(L.bond), canGrow: adult && !!L.canGrow && !L.look, likely: !L.look && statSum(L) >= CFG.growStats ? LOOKS[formOf(L)].name : '',
     toys: pet.toys || [], stickers: [bookOf(pet).length, Object.keys(STICKERS).length], crumbs: pet.crumbs || 0,

@@ -4332,8 +4332,9 @@ function staticView() {
     S.CFG.industryHab = CFG.industryHab; S.BUILD = { ...S.BUILD };
     if (on(24)) { S.CFG.rushPerMin = CFG.rushPerMin24; S.CFG.rushMin = CFG.rushMin24; }
     if (on(34)) S.CFG.rushSci = CFG.rushSci34;
-    S.BUILD.mine = { ...S.BUILD.mine, desc: S.BUILD.mine.desc + ` Industry: each level takes away ${CFG.industryHab.mine} habitability, as much as it adds, until you research Clean Extraction.` };
-    S.BUILD.spaceport = { ...S.BUILD.spaceport, desc: S.BUILD.spaceport.desc + ` Industry: each level takes away ${CFG.industryHab.spaceport} habitability, until you research Clean Extraction.` };
+    // ChrisChat stage 36: say what each level adds and that the gain stops at the cap, while industry doesn't
+    S.BUILD.mine = { ...S.BUILD.mine, desc: S.BUILD.mine.desc + ` Each level adds ${BUILD.mine.hab.infra} Infrastructure (only while Infrastructure is under ${CFG.habCaps.infra}) and takes away ${CFG.industryHab.mine} for industry until you research Clean Extraction.` };
+    S.BUILD.spaceport = { ...S.BUILD.spaceport, desc: S.BUILD.spaceport.desc + ` Each level adds ${BUILD.spaceport.hab.tech} Technology (only while Technology is under ${CFG.habCaps.tech}) and takes away ${CFG.industryHab.spaceport} for industry until you research Clean Extraction.` };
     S.BUILD.turret = { ...S.BUILD.turret, desc: S.BUILD.turret.desc.replace(' Raiders target colonies without them.', '') };
   }
   if (on(26)) S.BUILD = { ...S.BUILD, lab: { ...S.BUILD.lab, desc: S.BUILD.lab.desc + ` Every level, in any colony, also makes your research ${Math.round(1000 * CFG.labSpeed) / 10}% faster (up to ${pc(CFG.labSpeedMax)}).` } };

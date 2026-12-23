@@ -707,7 +707,11 @@ window.AeroCiv = function (A) {
       document.querySelectorAll('.cv-nav .btn').forEach(x => {
         if (mineUnder && x.textContent.includes(MINI() ? 'Defense' : 'Colony')) x.appendChild(el('span', { class: 'badge', text: '🚨' }));
         if (any && x.textContent.includes('Star Map')) x.appendChild(el('span', { class: 'badge', text: '👾' }));
-        if (x.textContent.includes('Hub') && (me.dailyReady || me.questsReady || me.seasonReady || me.event || (me.exps || []).some(e => e.mine && e.here))) x.appendChild(el('span', { class: 'badge', text: (me.exps || []).some(e => e.mine && e.here) ? '🛰️' : me.event ? me.event.icon : '🎁' }));
+        if (x.textContent.includes('Hub') && (me.dailyReady || me.questsReady || me.seasonReady || me.event || (me.exps || []).some(e => e.mine && e.here))) { // ChrisChat stage 36: say what the badge means
+          const why = [(me.exps || []).some(e => e.mine && e.here) && 'an expedition is back', me.event && `${me.event.name || 'a galaxy event'} is on`, me.dailyReady && 'your daily crate is ready', me.questsReady && 'a goal is ready to collect', me.seasonReady > 0 && 'a Month reward is ready'].filter(Boolean);
+          const tip = 'Waiting in the Hub: ' + why.join(', ') + '.';
+          x.title = tip; x.appendChild(el('span', { class: 'badge', title: tip, text: (me.exps || []).some(e => e.mine && e.here) ? '🛰️' : me.event ? me.event.icon : '🎁' }));
+        }
       });
     });
     return bar;
@@ -2008,7 +2012,7 @@ window.AeroCiv = function (A) {
     body.appendChild(cust);
   }
 
-  function effectText(kind, L, P) {
+  function effectText(kind, L, P, d) {
     const b = ST.BUILD[kind], T = ST.PTYPES[P.type], parts = [];
     if (b.housing) parts.push(`🏠 room for ${b.housing * L}`);
     if (b.plots) parts.push(`🌱 ${b.plots * L} plots`);
@@ -2017,10 +2021,13 @@ window.AeroCiv = function (A) {
     if (kind === 'storage') parts.push(`📦 +${300 * L} storage`);
     if (kind === 'mine') parts.push('⛏️ digs a deposit');
     const ind = ST.CFG.industryHab && !me.tech.includes('cleanmine') ? (ST.CFG.industryHab[kind] || 0) * L : 0; // mines and the Spaceport cost habitability too (stage 5)
-    const hab = Object.values(b.hab || {}).reduce((a, v) => a + v, 0) * L * (T.doubleHab === kind ? 2 : 1) - ind;
-    if (hab || ind) parts.push(`💖 ${hab >= 0 ? '+' : ''}${hab} habitability${ind ? ' after industry' : ''}`);
+    // ChrisChat stage 36: a habitability kind at its cap (Infrastructure 20, Technology 12...) gains nothing more, but industry still counts
+    const gains = Object.entries(b.hab || {}).map(([k, v]) => [k, v * L * (T.doubleHab === kind ? 2 : 1)]), full = d && d.hab ? gains.filter(([k]) => d.hab[k] >= FACT_CAP[k]).map(([k]) => k) : [];
+    const hab = gains.reduce((a, [k, v]) => a + (full.includes(k) ? 0 : v), 0) - ind;
+    if (hab || ind || full.length) parts.push(`💖 ${hab >= 0 ? '+' : ''}${hab} habitability${ind ? ' after industry' : ''}${full.length ? ` (${full.map(k => (FACT.find(f => f[0] === k) || [, , k])[2]).join(' and ')} is full, so it adds nothing more)` : ''}`);
     if (b.power) parts.push(`uses ${b.power * L} power`);
-    if (b.crew) parts.push(`${b.crew * L} jobs`);
+    const jobs = kind === 'mine' && me.tech.includes('automine') ? 0 : (b.crew || 0) * L; // Automated Mining: mines need no colonists
+    if (jobs) parts.push(`${jobs} jobs`);
     return parts.join(' · ');
   }
   function build(body, c) {
@@ -2065,7 +2072,7 @@ window.AeroCiv = function (A) {
         if (yes && /^yes$/i.test(yes.trim())) act('demolish', { building: b.id });
       } }));
       yours.appendChild(el('div', { class: 'cv-row' + (window.AeroScene ? ' ph-bcard' : ''), 'data-b': b.id }, window.AeroScene && !PX() ? el('img', { class: 'ph-bimg', src: AeroScene.IMG(BLD_PHOTO[b.kind] || 'a43'), alt: '' }) : null, PX() ? el('div', { class: 'ic' }, pxImg('px-b-' + b.kind, 40)) : el('div', { class: 'ic', text: def.icon }),
-        el('div', { class: 'grow' }, el('b', { text: def.name + (def.decor ? '' : ` · Lv ${b.level}`) }), el('div', { text: effectText(b.kind, b.level, P) }), b.lapse ? el('div', { class: 'cv-lapse', text: `Upkeep not paid: it works at level ${ST.LATE.from} until a day it is paid.` }) : null), acts));
+        el('div', { class: 'grow' }, el('b', { text: def.name + (def.decor ? '' : ` · Lv ${b.level}`) }), el('div', { text: effectText(b.kind, b.level, P, d) }), b.lapse ? el('div', { class: 'cv-lapse', text: `Upkeep not paid: it works at level ${ST.LATE.from} until a day it is paid.` }) : null), acts));
     }
     body.appendChild(el('div', { class: 'pane-title', style: { padding: '10px 0 4px' }, text: 'Build something new' }));
     const grid = el('div', { class: 'cv-grid' });
@@ -3108,7 +3115,8 @@ window.AeroCiv = function (A) {
     const T = [['today', '📦 Today'], ...(hub.season ? [['month', '🎖️ Month']] : []), ...(me.elite ? [['elite', `💥 Elite${me.elite.list.length ? ` (${me.elite.list.length})` : ''}`]] : []), ...(lit(16) && me.market ? [['market', '🪙 Market']] : []), ...(lit(17) && hub.exchange ? [['exchange', `🎩 Exchange${hub.exchange.war && !hub.exchange.war.side ? ' •' : ''}`]] : []), ['trade', '🤝 Trade'], ['shop', '🛍️ Shop'], ...(lit(10) ? [['museum', '🏛️ Museum']] : []), ['galaxy', '🏆 Galaxy']];
     for (const [k, label] of T) {
       const badge = k === 'today' && (me.dailyReady || me.questsReady) ? ' •' : k === 'month' && me.seasonReady > 0 ? ' •' : k === 'trade' && hub.trades.some(t => t.forMe) ? ' •' : '';
-      tabs.appendChild(el('button', { class: 'tab' + (hubTab === k ? ' on' : ''), text: label + badge, onclick: () => { hubTab = k; drawHub(); } }));
+      const why = !badge ? '' : k === 'today' ? [me.dailyReady && 'your daily crate is ready', me.questsReady && 'a goal is ready to collect'].filter(Boolean).join(', ') : k === 'month' ? 'a Month reward is ready' : 'a trade offer is waiting for you'; // ChrisChat stage 36
+      tabs.appendChild(el('button', { class: 'tab' + (hubTab === k ? ' on' : ''), text: label + badge, title: why ? `• means ${why}.` : undefined, onclick: () => { hubTab = k; drawHub(); } }));
     }
     const body = el('div', { class: 'body' });
     ({ today: hubToday, month: hubMonth, elite: hubElite, market: hubMarket, exchange: hubExchange, trade: hubTrade, shop: hubShop, museum: hubMuseum, galaxy: hubGalaxy })[hubTab](body);
