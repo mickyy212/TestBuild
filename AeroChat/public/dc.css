@@ -105,7 +105,7 @@ html.dc .dc-badge { background: #d23a1e; color: #fff; font-size: 11px; font-weig
 html.dc #dcDms { flex: 1 1 auto; background: #fff url(/art/px-strip-meadow.png) 50% 100% / 100% auto no-repeat !important; image-rendering: pixelated; padding-bottom: 64px !important; }
 html.dc.dc-dmview #buddies { display: none !important; }
 html.dc #app .dc-dmpart.imlog { flex: 1 1 auto; min-height: 0; background: #f9c6c6 url(/art/px-lagoon.png) 50% 100% / cover no-repeat !important; image-rendering: pixelated; padding: 6px 4px !important; font-size: 14px; }
-html.dc .dc-dmpart.im-head.dc-solo { display: none !important; } /* a one-to-one DM shows the person on the right instead; group chats keep their buttons */
+html.dc #app .dc-dmpart.im-head.dc-solo { display: flex !important; } /* like WhatsApp: who it is on the left, video call, voice call and more on the right */
 html.dc #dcAt { font-weight: 700; }
 html.dc #dcProf { flex: 1; overflow: hidden; background: #fff url(/art/px-strip-reef.png) 50% 100% / 100% auto no-repeat; image-rendering: pixelated; display: flex; flex-direction: column; }
 html.dc .dc-pbanner { height: 70px; background: url(/art/px-sky-sunset.png) 50% 60% / cover; image-rendering: pixelated; border-bottom: 2px solid #1d4f8f; }

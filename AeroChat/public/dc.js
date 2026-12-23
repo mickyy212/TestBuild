@@ -36,7 +36,7 @@
   const click = id => () => { const b = $(id); if (b) b.click(); };
 
   // ---- Home (Friends button): the Direct Messages list on the left; in the middle the Friends page (the Buddy List)
-  // or the open DM, which fills the middle like a room; on the right that person's profile. IMs stay in their own windows.
+  // or the open DM, which fills the middle like a room; on the right that person's profile.
   const H = () => window.AeroDCHooks;
   let view = 'room', dmName = '', dmObj = null;
   const homeParts = []; // Buddy List parts moved for the Friends page
@@ -93,10 +93,8 @@
     const st = el('div', 'dc-pst', p ? h.subLine(p).text || 'Online' : 'Offline');
     const about = el('div', 'dc-ptx', '…'), since = el('div', 'dc-ptx', '');
     const btns = el('div', 'dc-pbtns');
-    const b1 = el('button', 'btn small', 'Send a TC'); b1.onclick = () => h.openIM(key).input.focus();
     const b2 = el('button', 'btn small silver', 'Get Info'); b2.onclick = () => h.openInfo(key);
-    btns.append(b1, b2);
-    if (window.aeroVoice && h.isFriendN(key)) { const b3 = el('button', 'btn small green dc-call', '📞 Voice call'); b3.onclick = () => window.aeroVoice.start(key); btns.prepend(b3); }
+    btns.append(b2);
     box.append(el('div', 'dc-pbanner'), av, el('div', 'dc-pname', key), st, el('div', 'dc-plab', 'About me'), about, el('div', 'dc-plab', 'Member since'), since, btns);
     h.api('info', { name: key }, { quiet: true }).then(r => {
       if (!r.ok || !box.isConnected) return;
@@ -293,7 +291,6 @@
     const about = el('div', 'dc-ptx', '…'), since = el('div', 'dc-ptx', '');
     const btns = el('div', 'dc-pbtns');
     if (!me) {
-      const im = el('button', 'btn small', 'Send a TC'); im.onclick = () => { closeCard(); h.openIM(name).input.focus(); }; btns.append(im);
       if (h.isFriendN(name)) { const dm = el('button', 'btn small', 'Message'); dm.onclick = () => { closeCard(); go('dm', name); }; btns.append(dm); }
     }
     const info = el('button', 'btn small silver', 'Get Info'); info.onclick = () => { closeCard(); h.openInfo(name); }; btns.append(info);
@@ -312,7 +309,7 @@
       const st = h.stateOf(q); stEl.textContent = LABEL[st] || 'Online'; dot.className = 'st ' + st; moodEl.textContent = h.subLine(q).text || '';
     });
   }
-  // a click on a name or picture in the member list, the chat or the DM list opens the card (instead of an IM window)
+  // a click on a name or picture in the member list, the chat or the DM list opens the card 
   document.addEventListener('click', e => {
     if (!on) return;
     const t = e.target;

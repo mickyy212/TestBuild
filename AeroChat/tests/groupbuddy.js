@@ -28,7 +28,7 @@ async function sayRoom(text, style = STYLE) {
 async function im(to, text) {
   await api('imtyping', { to });
   await wait(900);
-  await api('im', { to, text, style: STYLE });
+  await api('dm', { to, text, style: STYLE });
 }
 
 const ROOM_HELP = 'Room commands: !roll · !dance · !topic <text> · !fancy · !leave — or just chat and I’ll chime in!';
@@ -67,7 +67,7 @@ function listen() {
           console.log(`invite from ${d.from} to ${d.room}`);
           setTimeout(() => api('room', { room: d.room }), 1200);
         }
-        if (ev[1] === 'im' && d.from !== NAME && !d.auto) {
+        if (ev[1] === 'dm' && d.from !== NAME && !d.auto) {
           console.log(`IM from ${d.from}: ${d.text}`);
           im(d.from, `I’m the group chat tester! Invite me to a room (✉ Invite button, or right-click me → Invite) and we can chat there. ${ROOM_HELP}`).catch(() => {});
         }

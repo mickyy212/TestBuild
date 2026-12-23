@@ -112,7 +112,7 @@ app.whenReady().then(async () => {
   const ims0 = await js(`return document.querySelectorAll('.float.im').length;`);
   await js(`document.querySelector('#people li[data-name="bolt"] .nm').click();`);
   check(await until(`const c = document.getElementById('dcCard'); return c && c.offsetHeight > 150 && /Bolt/.test(c.textContent) && /Playing Star Colonies/.test(c.textContent) && /Member since/.test(c.textContent)`), 'clicking a member opens their profile card');
-  check(await js(`return document.querySelectorAll('.float.im').length === ${ims0} && [...document.querySelectorAll('#dcCard button')].some(b => b.textContent === 'Send a TC') && ![...document.querySelectorAll('#dcCard button')].some(b => b.textContent === 'Message');`), 'the card opens instead of an IM; Message waits until you are friends');
+  check(await js(`return document.querySelectorAll('.float.im').length === ${ims0} && ![...document.querySelectorAll('#dcCard button')].some(b => b.textContent === 'Message');`), 'the card opens, no window; Message waits until you are friends');
   await shot('2d-card');
   await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));`);
   check(await js(`return !document.getElementById('dcCard');`), 'Escape closes the card');
@@ -166,8 +166,7 @@ app.whenReady().then(async () => {
   check(await until(`const l = [...document.querySelectorAll('.dc-dmpart.imlog .line.dc-msg')]; return l.length >= 4 && /and another/.test(l[l.length - 1].textContent) && l[l.length - 1].classList.contains('dc-cont')`), 'DMs are plates and one person’s lines run together');
   check(await js(`const p = document.querySelector('.dc-dmpart.imlog .line.dc-msg:not(.dc-cont) .dm-pic'); return !!p && getComputedStyle(p).display !== 'none';`), 'DM lines show the sender’s picture');
   await shot('5-dm');
-  await js(`document.querySelector('#dcProf .btn').click();`);
-  check(await until(`return [...document.querySelectorAll('.float.im')].some(w => getComputedStyle(w).display !== 'none')`), 'IMs still open in their own window');
+  check(await js(`const h = document.querySelector('.dc-dmpart.im-head'), t = [...h.querySelectorAll('.im-tools button')]; return h.offsetHeight > 30 && t.map(b => b.title).join() === 'Video call,Voice call,More' && t.every(b => b.offsetWidth > 20) && !/\\bTC\\b/.test(document.body.innerText);`), 'the DM has the video and voice call buttons at the top');
   await js(`document.querySelectorAll('.float.im .xbtn').forEach(b => b.click());`);
   await js(`dcRooms.click();`);
   check(await js(`return !document.querySelector('.float.dm') && !document.getElementById('dcProf') && !document.querySelector('.dc-dmpart') && getComputedStyle(document.querySelector('#app > .stack > .win:first-child')).display !== 'none';`), 'leaving the DM puts the room and the member list back');

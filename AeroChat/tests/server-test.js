@@ -75,14 +75,14 @@ function stream(session) {
   const roll = B.got('msg', d => d.sys === 'roll')[0];
   check('dice roll', roll && /rolled 3 20-sided dice: \d+ \d+ \d+$/.test(roll[1].text), roll && roll[1].text);
 
-  // statuses + away auto-reply with one per 5 min
+  // statuses, and TCs that are gone
+  await api(aSess, 'friend', { action: 'request', name: 'Bob' }); await api(bSess, 'friend', { action: 'accept', name: 'Alice' });
   await api(bSess, 'status', { status: 'away', away: 'brb %n', mood: 'chilling' });
   await wait(100);
-  await api(aSess, 'im', { to: 'Bob', text: 'hey' });
-  await api(aSess, 'im', { to: 'Bob', text: 'hey again' });
+  check('TCs are gone', (await api(aSess, 'im', { to: 'Bob', text: 'hey' })).status === 410);
+  await api(aSess, 'dm', { to: 'Bob', text: 'hey' }); await api(aSess, 'dmtyping', { to: 'Bob' });
   await wait(200);
-  const autos = A.got('im', d => d.auto);
-  check('away auto-reply once', autos.length === 1 && autos[0][1].text === 'brb %n', String(autos.length));
+  check('a DM and its typing sign arrive', B.got('dm').length === 1 && B.got('dmtyping').length === 1);
   const bud = A.got('buddies').pop()[1].list.find(p => p.name === 'Bob');
   check('status visible in buddy list', bud.status === 'away' && bud.mood === 'chilling');
 
@@ -100,25 +100,21 @@ function stream(session) {
   check('idle shown', idleB.idleSince && Date.now() - idleB.idleSince >= 599000);
   await api(bSess, 'idle', { idle: false });
 
-  // offline IM
-  r = await api(aSess, 'im', { to: 'Carol', text: 'see this later' });
-  check('offline IM stored', r.status === 202);
   const C = stream(cSess);
   await wait(300);
-  check('offline IM delivered on sign-on', C.got('hello')[0][1].offline.length === 1);
 
-  // warn: only after they IM'd you
+  // warn: only after they wrote to you
   r = await api(bSess, 'warn', { name: 'Carol' });
-  check('warn refused without IM', r.status === 403);
+  check('warn refused without a DM', r.status === 403);
   r = await api(bSess, 'warn', { name: 'Alice' });
-  check('warn allowed after IM', r.status === 200 && r.body.level === 10);
+  check('warn allowed after a DM', r.status === 200 && r.body.level === 10);
   await wait(100);
   check('warned event', A.got('warned').length === 1 && A.got('warned')[0][1].by === 'Bob');
 
   // block
   await api(cSess, 'settings', { settings: { blocked: ['Alice'] } });
-  r = await api(aSess, 'im', { to: 'Carol', text: 'hi' });
-  check('blocked IM refused', r.status === 404);
+  r = await api(aSess, 'dm', { to: 'Carol', text: 'hi' });
+  check('no DM to somebody who isn’t a friend', r.status === 403);
 
   // rooms: private, topic, invite, room deleted when empty
   await api(bSess, 'room', { room: 'Secret Club', private: true });

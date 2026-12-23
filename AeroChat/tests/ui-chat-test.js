@@ -56,7 +56,8 @@ app.whenReady().then(async () => {
   await shot(b, 'ui3-away-dialog');
   await js(b, `[...document.querySelectorAll('.float .btn')].find(x => x.textContent.includes('Away')).click();`);
   await wait(300);
-  // A IMs B -> gets auto-reply
+  // A writes B a DM; the away message shows at the top
+  { const K = chat._accounts; K.get('skydreamer').freqIn = ['asteroia']; K.get('asteroia').freqOut = ['skydreamer']; await js(b, `window.aeroApi('friend', { action: 'accept', name: 'Asteroia' }); 1`); await wait(500); }
   await js(a, `document.querySelector('#buddies li[data-name="skydreamer"]').click();`);
   await wait(200);
   await js(a, `const f = document.querySelector('.im form'); f.querySelector('input').value = 'you there? :)'; f.requestSubmit();`);
@@ -67,7 +68,7 @@ app.whenReady().then(async () => {
   await shot(a, 'ui4-main');
   await js(a, `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));`);
   // Get Info on B and preferences window
-  await js(a, `document.querySelector('.im .fbtn[title="Get Info"]').click();`);
+  await js(a, `document.querySelector('.dm .im-head .who-text').click();`);
   await wait(500);
   await shot(a, 'ui5-info');
   await js(a, `document.querySelectorAll('.float').forEach(w => w.querySelector('.xbtn').click()); document.getElementById('prefsBtn').click();`);

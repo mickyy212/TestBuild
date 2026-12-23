@@ -67,7 +67,7 @@ app.whenReady().then(async () => {
   await wait(800);
   check(await js(`return !!document.querySelector('.admin') && /Bolt/.test(document.querySelector('.admin').textContent) && /Movie|Lobby/.test(document.querySelector('.admin').textContent);`), 'admin panel lists rooms + members');
   await shot('4-admin');
-  // stage 35: Requests opens as its own window and your room stays; the IM is called TC
+  // stage 35: Requests opens as its own window and your room stays; TCs are gone
   await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
   const room0 = await js(`return roomTitle.textContent`);
   await js(`[...document.querySelectorAll('li')].find(x => /^Requests/.test(x.textContent.trim())).click();`);
@@ -77,8 +77,8 @@ app.whenReady().then(async () => {
   await wait(800);
   check(await js(`return /a window request/.test(document.querySelector('.float.reqwin .reqlog').textContent)`), 'a post sent from the Requests window shows in it');
   await shot('5-requests-window');
-  await js(`msgIn.value = '/tc Bolt'; msgIn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));`); await wait(600);
-  check(await js(`return [...document.querySelectorAll('.float.im .titlebar')].some(t => /TC with Bolt/.test(t.textContent)) && !!document.querySelector('.float.im input[placeholder="Type a TC…"]')`), 'IM is called TC');
+  await js(`msgIn.value = '/msg Bolt'; msgIn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));`); await wait(600);
+check(await js(`return [...document.querySelectorAll('.float.dm .titlebar')].some(t => /DMs with Bolt/.test(t.textContent)) && !/\\bTCs?\\b/.test(document.body.innerText)`), '/msg opens the DM and nothing is called TC');
   ev.destroy();
   check(!errors.length, 'no console errors ' + errors.join(' | '));
   console.log(fails ? `${fails} failed` : 'all ui dm checks passed');

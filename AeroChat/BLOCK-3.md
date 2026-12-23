@@ -38,3 +38,13 @@ Settings: `co37` in `civ.js`. Lowering `CFG.lightStage` to 36 switches it off. T
 - The first start with this code removes everything sent before (`clearFilesOnce`, marker `files-cleared.json` in the data folder).
 - `tools/sync.js server` makes no data backup any more and removes sent files from the old backups.
 - Sent without running the tests on this last part, at the owner's request.
+
+## Calls in DMs, and no more TCs (not live)
+- A DM with a friend has video call, voice call and ⋮ at the top right (`voice.buttons`). Calls are friends only.
+- Phones: a call fills the screen (`.vc.full`); "Chat" makes it a bar at the top, and the app moves down under it (`html.incall`, `--callH`, set by `dock()` in `voice.js`). Voice rooms use the same bar.
+- The camera uses the call's one video line, shared with screen sharing (`toggleCam`, `flipCam`; step `screen` with `cam: true`).
+- Every call is one line in the DM (`m.call`, `logCall` in `server.js`). A friend who isn't on gets a notification, and the call rings if they open the app within 40 seconds.
+- TCs (`im`) are removed: the server answers 410. TCs that were waiting moved into the DMs at the first start.
+- The desktop app refused cameras: `desktop/main.js` allows them now, so PCs need a new installer for video (browsers and phones don't).
+- No TURN relay is set up, so calls can fail on some mobile networks.
+- Before sending: set `at` of `dmcall-1` in `whatsnew.js`. Test: `ui-dmcall-test`.

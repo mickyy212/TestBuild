@@ -66,7 +66,6 @@
     online: new Map(), firstBuddies: true, offset: 0, status: 'available', away: '', mood: '', idle: false,
     creating: false, lockNew: false,
   };
-  const ims = new Map();
   const blocked = n => S.settings && S.settings.blocked.map(lower).includes(lower(n));
   const inGroups = n => S.settings.groups.some(g => g.members.map(lower).includes(lower(n)));
   const serverNow = () => Date.now() + S.offset;
@@ -489,7 +488,6 @@
     if (S.es) { S.es.close(); S.es = null; }
     S.session = null;
     for (const w of [...wins.values()]) w.close();
-    ims.clear();
     $('app').classList.remove('on');
     $('signon').style.display = '';
     setMode(false);
@@ -548,15 +546,9 @@
       if (window.aero) window.aero.notify('msg', `${d.from} mentioned you in ${d.room}`, d.text || '');
     });
     on('buddies', d => onBuddies(d.list));
-    on('im', onIM);
     on('friends', onFriends);
     on('dm', onDM);
     on('toast', d => toast(d.text, { ms: 5000 }));
-    on('imdel', d => { // an IM was deleted by its sender
-      const w = ims.get(lower(d.with || d.from)); if (!w) return;
-      w.log.querySelectorAll('.line[data-id]').forEach(n => { if (n.dataset.id === d.id && n.dataset.from === lower(d.from)) n.remove(); });
-      if (toolsFor && !toolsFor.isConnected) hideTools();
-    });
     on('requpd', d => { // a change request was approved or declined
       if (d.room !== S.room) return;
       const n = $('log').querySelector(`.line[data-id="${CSS.escape(d.id)}"]`); if (n) reqDecor(n, { id: d.id, req: d.req });
@@ -611,7 +603,7 @@
       if (S.me.role) { S.canPin = true; drawPins(); }
       if (S.peopleList) renderPeople(S.peopleList);
     });
-    on('imtyping', d => { const w = ims.get(lower(d.from)); if (w) w.showTyping(); });
+    on('dmtyping', d => { const w = dmWins.get(lower(d.from)); if (w && w.showTyping) w.showTyping(); });
     on('typing', d => { if (d.room === S.room && !blocked(d.name)) showTyping(d.name); });
     on('invite', onInvite);
     on('civ', d => civ.onEvent(d));
@@ -707,11 +699,6 @@
     extras.nights(d.nights || []);
     if (first && d.missed) setTimeout(() => extras.missed(d.missed), 700);
     if (first && (d.whatsNew || []).length) setTimeout(() => showWhatsNew(d.whatsNew), 900);
-    for (const m of d.offline || []) {
-      const w = openIM(m.from);
-      addIMLine(w, m, `sent ${fmtDate(m.ts)} ${fmtTime(m.ts)} while you were offline`);
-    }
-    if ((d.offline || []).length) { sfx('im'); toast(`You have ${d.offline.length} message${d.offline.length > 1 ? 's' : ''} from while you were away.`); }
     S.friends = d.friends || S.friends;
     $('adminBtn').style.display = d.me.admin ? '' : 'none';
     if (window.AeroDC) { AeroDC.theme(S.settings.prefs.theme); AeroDC.set(d.layout); } // Stage 33: the admin's layout switch
@@ -783,7 +770,7 @@
   }
   // ---------- Requests room: posts wait for the admin ----------
   const reqAct = (id, act) => api('request', { id, act }).then(r => { if (wins.has('reqs')) drawReqs(); return r.ok && r.body && r.body.done && S.me.admin && toast(r.body.done); });
-  // stage 35: Requests opens in its own window, so it stays readable next to any room, TC or DM
+  // stage 35: Requests opens in its own window, so it stays readable next to any room or DM
   let reqTimer = 0;
   function openReqs() {
     const { el: w, existed } = makeWindow('reqs', { title: '📝 Requests', width: 460, height: 520, onClose: () => clearInterval(reqTimer) });
@@ -908,16 +895,6 @@
     if (!msgTools.children.length) { toolsFor = null; return; }
     document.body.appendChild(msgTools);
     const r = div.getBoundingClientRect(), box = (div.closest('#log, .imlog') || div).getBoundingClientRect();
-    msgTools.style.left = Math.max(box.left + 4, Math.min(r.right, box.right - 10) - msgTools.offsetWidth) + 'px';
-    msgTools.style.top = Math.max(box.top + 2, r.top - msgTools.offsetHeight + 6) + 'px';
-  }
-  function showIMTools(div, m) {
-    if (toolsFor === div || !S.me) return;
-    toolsFor = div;
-    msgTools.innerHTML = '';
-    msgTools.appendChild(el('button', { class: 'fbtn', title: 'Delete', text: '🗑', 'data-pop': '', onclick: () => { hideTools(); api('imdel', { to: m.to, id: m.id }); } }));
-    document.body.appendChild(msgTools);
-    const r = div.getBoundingClientRect(), box = (div.closest('.imlog') || div).getBoundingClientRect();
     msgTools.style.left = Math.max(box.left + 4, Math.min(r.right, box.right - 10) - msgTools.offsetWidth) + 'px';
     msgTools.style.top = Math.max(box.top + 2, r.top - msgTools.offsetHeight + 6) + 'px';
   }
@@ -1171,7 +1148,7 @@
     if (offline) li.style.opacity = '.6';
     if (p && p.warn) li.title = `Warning level ${p.warn}%`;
     if (!S.me || lower(name) !== lower(S.me.name)) {
-      li.onclick = () => { const w = openIM(name); w.input.focus(); };
+      li.onclick = () => talkTo(name);
       li.oncontextmenu = e => { e.preventDefault(); personMenu(name, e.clientX, e.clientY); };
     } else {
       li.onclick = () => openPrefs('profile');
@@ -1214,7 +1191,7 @@
     }
     S.firstBuddies = false;
     renderBuddies(arrivals, departures);
-    for (const [k, w] of ims) w.refreshHead();
+    for (const w of dmWins.values()) w.refreshHead();
   }
   function renderBuddies(arrivals = new Set(), departures = new Set()) {
     if (window.AeroDC && AeroDC.on) queueMicrotask(() => AeroDC.friends()); // Stage 33: the Direct Messages list follows the Buddy List
@@ -1282,7 +1259,7 @@
       ul.appendChild(li);
     });
   }
-  setInterval(() => { if (S.me) { renderBuddies(); for (const w of ims.values()) w.refreshHead(); } }, 60000); // refresh idle times
+  setInterval(() => { if (S.me) { renderBuddies(); for (const w of dmWins.values()) w.refreshHead(); } }, 60000); // refresh idle times
 
   function groupMenu(g, x, y) {
     menu([
@@ -1309,8 +1286,7 @@
   function personMenu(name, x, y) {
     const inG = S.settings.groups.find(g => g.members.map(lower).includes(lower(name)));
     const items = [
-      { icon: '💬', label: 'Send TC', click: () => openIM(name).input.focus() },
-      ...(isFriendN(name) ? [{ icon: '✉️', label: 'Open DMs', click: () => openDM(name).input.focus() }, ...(voice ? [{ icon: '📞', label: 'Voice call', click: () => voice.start(name) }] : []), { icon: '👥', label: 'Start a group chat with…', click: () => newGroup(name) }] : []),
+      ...(isFriendN(name) ? [{ icon: '✉️', label: 'Open DMs', click: () => openDM(name).input.focus() }, ...(voice ? [{ icon: '📞', label: 'Voice call', click: () => voice.start(name) }, { icon: '🎥', label: 'Video call', click: () => voice.start(name, true) }] : []), { icon: '👥', label: 'Start a group chat with…', click: () => newGroup(name) }] : []),
       { icon: 'ℹ️', label: 'Get Info', click: () => openInfo(name) },
       { icon: '✉', label: `Invite to ${S.room}`, disabled: !S.online.has(lower(name)), click: () => api('invite', { to: [name] }).then(r => r.ok && toast(`Invited ${name} to ${S.room}.`)) },
       '-',
@@ -1338,9 +1314,9 @@
     if (blocked(name)) S.settings.blocked = S.settings.blocked.filter(n => lower(n) !== lower(name));
     else S.settings.blocked.push(name);
     saveSettings(); renderBuddies();
-    toast(blocked(name) ? `${name} is blocked. They can’t send you TCs or invite you, and you won’t see what they say in rooms.` : `${name} is unblocked.`);
+    toast(blocked(name) ? `${name} is blocked. They can’t DM or invite you, and you won’t see what they say in rooms.` : `${name} is unblocked.`);
     if (S.peopleList) renderPeople(S.peopleList);
-    const w = ims.get(lower(name)); if (w) w.refreshHead();
+    const w = dmWins.get(lower(name)); if (w) w.refreshHead();
   }
 
   // ---------- typing ----------
@@ -1423,11 +1399,12 @@
       case 'back': setStatus('available'); break;
       case 'busy': setStatus('busy'); break;
       case 'clear': $('log').innerHTML = ''; break;
-      case 'tc': case 'im': case 'msg': { // /tc (the IM is called TC now; /im still works)
+      case 'dm': case 'msg': {
         const [to, ...m] = rest;
         if (!to) break;
-        const w = openIM(to);
-        if (m.length) api('im', { to, text: m.join(' '), style: S.settings.style }).then(r => { if (r.status === 202) offlineNote(w); });
+        if (!isFriendN(to)) { toast(`You can only DM friends. Add ${to} as a friend first.`, { err: true }); break; }
+        openDM(to);
+        if (m.length) api('dm', { to, text: m.join(' '), style: S.settings.style });
         break;
       }
       case 'invite': if (arg) api('invite', { to: arg.split(/[ ,]+/) }).then(r => r.ok && toast(`Invites sent: ${r.body.sent}`)); else openInvite(); break;
@@ -1442,7 +1419,7 @@
           '/me waves — action message · //roll -dice 2 -sides 6 — roll dice',
           '/join Room Name — go to (or make) a room · /topic text — set this room’s topic',
           '/away message · /back · /busy — change your status',
-          '/tc Name message — send a TC · /invite Name — invite to this room',
+          '/msg Name message — send a friend a DM · /invite Name — invite to this room',
           '/info Name — member profile · /clear — clear this window',
           '/race — start or join a pet race · /cheer Name — cheer for a pet in the race',
           '/poll Question | option | option — a poll (2 to 6 options) · /search — search this room',
@@ -1595,7 +1572,7 @@
         el('div', { class: 'body' },
           el('div', { class: 'pane-title', style: { padding: '0 0 6px' }, text: 'Saved away messages' }), list,
           el('div', { class: 'pane-title', style: { padding: '4px 0 6px' }, text: 'Message' }), ta,
-          el('p', { class: 'hint', style: { fontSize: '12px', color: '#3d6584' }, text: 'Tip: %n becomes the name of whoever sends you a TC, %t the time, %d the date.' })),
+          el('p', { class: 'hint', style: { fontSize: '12px', color: '#3d6584' }, text: 'Tip: %n becomes the name of whoever reads it, %t the time, %d the date.' })),
         el('div', { class: 'foot' }, saveP, el('button', { class: 'btn silver small', text: 'Cancel', onclick: () => done(null) }), el('button', { class: 'btn green small', text: 'I’m Away', onclick: () => done(ta.value.trim()) })));
     });
   }
@@ -1625,75 +1602,20 @@
       sfx('alert');
       const what = signedOn ? 'signed on' : 'is back';
       if (po.msg) {
-        api('im', { to: p.name, text: po.msg, style: S.settings.style });
-        toast(`🐾 Buddy Pounce: ${p.name} ${what}, so your message was sent.`, { ms: 6000 });
+        if (isFriendN(p.name)) api('dm', { to: p.name, text: po.msg, style: S.settings.style });
+        toast(!isFriendN(p.name) ? `🐾 Buddy Pounce: ${p.name} ${what}! Your message wasn’t sent: you can only DM friends.` : `🐾 Buddy Pounce: ${p.name} ${what}, so your message was sent.`, { ms: 6000 });
       } else {
         toast(`🐾 Buddy Pounce: ${p.name} ${what}!`, { ms: 6000 });
       }
-      if (po.openIM) openIM(p.name);
+      if (po.openIM && isFriendN(p.name)) openDM(p.name);
       if (window.aero) window.aero.notify('alert', 'Buddy Pounce', `${p.name} ${what}!`);
       if (!po.repeat) { S.settings.pounces.splice(S.settings.pounces.indexOf(po), 1); changed = true; }
     }
     if (changed) saveSettings();
   }
 
-  // ---------- IM windows ----------
-  function openIM(name) {
-    const k = lower(name);
-    if (ims.has(k)) { const w = ims.get(k); w.el.style.zIndex = ++zTop; return w; }
-    const { el: w } = makeWindow('im:' + k, { title: `TC with ${name}`, width: 360, height: 400, onClose: () => ims.delete(k) });
-    w.classList.add('im');
-    const head = el('div', { class: 'im-head' });
-    const log = el('div', { class: 'imlog' });
-    const typing = el('div', { class: 'imtyping' });
-    const input = el('input', { type: 'text', maxlength: 1000, placeholder: 'Type a TC…' });
-    const emoji = el('button', { type: 'button', class: 'fbtn', title: 'Emoji', text: '😊', 'data-pop': '' });
-    emoji.onclick = () => emojiPicker(emoji, t => insertAt(input, t));
-    const form = el('form', {}, emoji, input, el('button', { class: 'btn small green', text: 'Send' }));
-    w.append(head, log, typing, form);
-    const st = S.settings.style;
-    input.style.fontFamily = `"${st.font}", "Segoe UI", sans-serif`; input.style.color = st.color;
-    if (st.b) input.style.fontWeight = '700';
-    if (st.i) input.style.fontStyle = 'italic';
-    let typT = null, lastSent = 0;
-    const obj = {
-      el: w, log, input, name,
-      refreshHead() {
-        const p = S.online.get(k);
-        if (p) name = obj.name = p.name;
-        w.setTitle(`TC with ${name}`);
-        head.innerHTML = '';
-        const sub = subLine(p);
-        head.append(iconEl(p ? p.icon : S.iconCache[k], name, 44),
-          el('div', { class: 'who-text' },
-            el('span', { class: 'nm' }, el('span', { class: 'st ' + stateOf(p), style: { display: 'inline-block', marginRight: '6px' } }), name),
-            el('span', { class: 'sub ' + sub.cls, text: blocked(name) ? '🚫 Blocked' : sub.text || 'Available' })),
-          el('div', { class: 'im-tools', style: { marginLeft: 'auto' } },
-            voice && !blocked(name) ? voice.button(name) : null,
-            el('button', { class: 'fbtn', title: 'Get Info', text: 'ℹ️', onclick: () => openInfo(name) }),
-            el('button', { class: 'fbtn', title: 'Warn', text: '⚠️', onclick: () => warn(name) }),
-            el('button', { class: 'fbtn', title: blocked(name) ? 'Unblock' : 'Block', text: blocked(name) ? '✅' : '🚫', onclick: () => toggleBlock(name) })));
-      },
-      showTyping() {
-        typing.textContent = `✎ ${name} is typing…`;
-        clearTimeout(typT); typT = setTimeout(() => { typing.textContent = ''; }, 3500);
-      },
-      clearTyping() { clearTimeout(typT); typing.textContent = ''; },
-    };
-    obj.refreshHead();
-    form.onsubmit = async e => {
-      e.preventDefault();
-      const t = input.value.trim();
-      if (!t) return;
-      input.value = '';
-      if (S.status === 'away' && S.settings.prefs.autoBack) setStatus('available');
-      const r = await api('im', { to: name, text: t, style: S.settings.style });
-      if (r.status === 202) { addIMLine(obj, { from: S.me.name, text: t, style: S.settings.style, ts: Date.now() }); offlineNote(obj); }
-    };
-    input.onkeydown = () => { if (Date.now() - lastSent > 2500) { lastSent = Date.now(); api('imtyping', { to: name }, { quiet: true }); } };
-    ims.set(k, obj);
-    return obj;
-  }
+  // a click on somebody: a friend's DM, anybody else's profile (with Add Friend)
+  function talkTo(name) { if (isFriendN(name)) openDM(name).input.focus(); else openInfo(name); }
   // ---------- admin (host account only; the server checks too) ----------
   async function adminAct(action, data = {}) {
     const r = await api('admin', { action, ...data });
@@ -1790,7 +1712,7 @@
   }
   $('adminBtn').onclick = openAdmin;
 
-  // ---------- friends + persistent DMs (IMs above stay live-only) ----------
+  // ---------- friends + persistent DMs ----------
   const dmWins = new Map();
   const isFriendN = n => S.friends.friends.some(f => lower(f) === lower(n));
   const dayKeyOf = ts => new Date(ts).toDateString();
@@ -1909,10 +1831,13 @@
     return div;
   }
   // a call in the DM's history: how long it was, or that it was missed, with a button to call (back)
-  const callText = (m, mine) => m.call.missed ? (mine ? 'Voice call · no answer' : 'Missed voice call') : m.call.declined ? 'Voice call · declined' : `Voice call · ${m.call.secs < 60 ? `${m.call.secs} sec` : `${Math.floor(m.call.secs / 60)} min`}`;
+  const callText = (m, mine) => {
+    const c = m.call, kind = c.video ? 'Video call' : 'Voice call';
+    return c.missed ? (mine ? `${kind} · no answer` : `Missed ${kind.toLowerCase()}`) : c.declined ? `${kind} · declined` : `${kind} · ${c.secs < 60 ? `${c.secs} sec` : `${Math.floor(c.secs / 60)} min`}`;
+  };
   function callLine(m, mine, withName) {
-    return el('span', { class: 'dm-call' + (m.call.missed && !mine ? ' missed' : '') }, '📞', el('b', { text: callText(m, mine) }),
-      voice && withName && isFriendN(withName) ? el('button', { class: 'btn tiny green', text: mine ? 'Call again' : 'Call back', onclick: () => voice.start(withName) }) : '');
+    return el('span', { class: 'dm-call' + (m.call.missed && !mine ? ' missed' : '') }, m.call.video ? '🎥' : '📞', el('b', { text: callText(m, mine) }),
+      voice && withName && isFriendN(withName) ? el('button', { class: 'btn tiny green', text: mine ? 'Call again' : 'Call back', onclick: () => voice.start(withName, !!m.call.video) }) : '');
   }
   const dayLine = ts => el('div', { class: 'dm-day' }, el('span', { text: fmtDate(ts) }));
   // ---------- ChrisChat: pictures in rooms, DMs and groups (POST /pic, GET /pic/<id>) ----------
@@ -2026,6 +1951,7 @@
     const replyBar = el('div', { class: 'reply-bar' });
     w.append(head, log, ups, replyBar, form);
     input.addEventListener('keydown', e => { if (e.key === 'Escape' && obj.reply) { e.stopPropagation(); endReply(obj, replyBar); } });
+    if (!grp) input.addEventListener('input', () => { if (Date.now() - (obj.typed || 0) > 2500 && input.value) { obj.typed = Date.now(); api('dmtyping', { to: name }, { quiet: true }); } });
     const st = S.settings.style;
     input.style.fontFamily = `"${st.font}", "Segoe UI", sans-serif`; input.style.color = st.color;
     const obj = {
@@ -2057,12 +1983,17 @@
             el('span', { class: 'nm' }, el('span', { class: 'st ' + stateOf(p), style: { display: 'inline-block', marginRight: '6px' } }), name),
             el('span', { class: 'sub ' + sub.cls, text: fr ? (p ? sub.text || 'Available' : 'Offline: they’ll see it when they sign on') : 'Not friends: history only' })),
           el('div', { class: 'im-tools', style: { marginLeft: 'auto' } },
-            voice && fr && !blocked(name) ? voice.button(name) : null,
-            el('button', { class: 'fbtn', title: 'Search: find messages in this chat', text: '🔍', onclick: () => openSearch(name) }),
-            el('button', { class: 'fbtn', title: 'TC', text: '💬', onclick: () => openIM(name).input.focus() }),
-            el('button', { class: 'fbtn', title: 'Get Info', text: 'ℹ️', onclick: () => openInfo(name) })));
+            ...(voice && fr && !blocked(name) ? voice.buttons(name) : []),
+            el('button', { class: 'dm-ic dm-more-btn', title: 'More', 'aria-label': 'More', 'data-pop': '', onclick: e => { e.stopPropagation(); menu([
+              { icon: '🔍', label: 'Search this chat', click: () => openSearch(name) }, { icon: 'ℹ️', label: 'Get Info', click: () => openInfo(name) },
+              '-', { icon: '⚠️', label: 'Warn', click: () => warn(name) }, { icon: blocked(name) ? '✅' : '🚫', label: blocked(name) ? 'Unblock' : 'Block', click: () => toggleBlock(name) }], e.clientX, e.clientY); } }, el('span', { class: 'dm-dots', text: '⋮' }))));
+        head.querySelector('.who-text').onclick = () => openInfo(name); // like WhatsApp: the name opens the profile
         for (const c of [input, sendBtn, clip, emoji]) c.disabled = !fr;
         input.placeholder = fr ? 'Message…' : 'You’re not friends anymore';
+      },
+      showTyping() { // under the name, where the status is
+        const n = head.querySelector('.sub'); if (!n) return;
+        n.textContent = 'typing…'; n.classList.add('typing'); clearTimeout(obj.typT); obj.typT = setTimeout(() => obj.refreshHead(), 3500);
       },
       render(keep) {
         const h0 = log.scrollHeight, t0 = log.scrollTop;
@@ -2124,7 +2055,7 @@
       if (isGroupN(m.with)) { const g = groupOf(m.with); if (g) g.unread = (g.unread || 0) + 1; } else S.friends.unread[m.with] = (S.friends.unread[m.with] || 0) + 1;
       sfx('im'); renderBuddies();
       if (document.hidden) bumpTitle();
-      if (window.aero) window.aero.notify('im', m.from, m.call ? 'Missed voice call' : m.file ? `sent a file: ${m.file.name}` : m.pic ? 'sent a picture' : m.text);
+      if (window.aero) window.aero.notify('im', m.from, m.call ? `Missed ${m.call.video ? 'video' : 'voice'} call` : m.file ? `sent a file: ${m.file.name}` : m.pic ? 'sent a picture' : m.text);
       return;
     }
     if (m.call && !m.call.missed) { const w = dmWins.get(lower(m.with)); if (w) w.add(m); return; } // a call that was answered: just a line in the chat
@@ -2134,48 +2065,16 @@
     if (!mine) {
       sfx('im'); flashWin(w.el);
       if (document.hidden) bumpTitle();
-      if (window.aero) window.aero.notify('im', m.from, m.call ? 'Missed voice call' : m.file ? `sent a file: ${m.file.name}` : m.pic ? 'sent a picture' : m.text);
+      if (window.aero) window.aero.notify('im', m.from, m.call ? `Missed ${m.call.video ? 'video' : 'voice'} call` : m.file ? `sent a file: ${m.file.name}` : m.pic ? 'sent a picture' : m.text);
       const read = () => api('dmread', { with: m.with }, { quiet: true });
       if (document.hidden) document.addEventListener('visibilitychange', read, { once: true }); // not seen yet: it stays unread on my other devices
       else { clearTimeout(dmReadT); dmReadT = setTimeout(read, 800); }
     }
   }
-  window.AeroDCHooks = { S, api, renderRooms, renderPeople, richText, fmtTime, isFriendN, openDM, openIM, openInfo, dmWins, iconEl, stateOf, subLine, groupOf, groupTitle, isGroupN, lower, fmtDate }; // Stage 33: what dc.js needs from the page
-  function offlineNote(w) { w.log.appendChild(el('div', { class: 'note', text: `${w.name} is offline. They’ll get your message when they sign on.` })); w.log.scrollTop = w.log.scrollHeight; }
-  function addIMLine(w, m, note) {
-    const div = el('div', { class: 'line' + (m.auto ? ' auto' : '') }, el('span', { class: 'ts', text: fmtTime(m.ts) }));
-    const who = el('span', { class: 'who', text: (m.auto ? `Auto response from ${m.from}` : m.from) + ': ' });
-    who.style.color = m.auto ? '#a86400' : (m.style && m.style.color) || (m.from === S.me.name ? '#1565c0' : '#c2185b');
-    const body = el('span');
-    if (!m.auto) applyStyle(body, m.style);
-    richText(body, m.auto ? fillAway(m.text, m.from === S.me.name ? m.to : S.me.name) : m.text);
-    div.append(who, body);
-    if (m.id && !m.auto) { div.dataset.id = m.id; div.dataset.from = lower(m.from); }
-    if (m.id && !m.auto && lower(m.from) === lower(S.me.name)) { // your own IMs: hover -> Delete
-      div.addEventListener('mouseenter', () => showIMTools(div, m));
-      div.oncontextmenu = e => { e.preventDefault(); hideTools(); menu([{ icon: '🗑', label: 'Delete message', click: () => api('imdel', { to: m.to, id: m.id }) }], e.clientX, e.clientY); };
-      div.addEventListener('mouseleave', e => { if (!msgTools.contains(e.relatedTarget)) hideTools(); });
-    }
-    if (note) w.log.appendChild(el('div', { class: 'note', text: note }));
-    w.log.appendChild(div);
-    w.log.scrollTop = w.log.scrollHeight;
-  }
-  function onIM(m) {
-    const other = m.from === S.me.name ? m.to : m.from;
-    if (m.from !== S.me.name && blocked(m.from)) return;
-    if (m.echo && !ims.has(lower(other))) return; // written on another device of mine
-    const w = openIM(other);
-    addIMLine(w, m);
-    if (m.from !== S.me.name && !m.auto) {
-      w.clearTyping();
-      sfx('im'); flashWin(w.el);
-      if (document.hidden) bumpTitle();
-      if (window.aero) window.aero.notify('im', m.from, m.text);
-    }
-  }
+  window.AeroDCHooks = { S, api, renderRooms, renderPeople, richText, fmtTime, isFriendN, openDM, talkTo, openInfo, dmWins, iconEl, stateOf, subLine, groupOf, groupTitle, isGroupN, lower, fmtDate }; // Stage 33: what dc.js needs from the page
   async function warn(name) {
     const anon = el('label', { class: 'check', style: { marginTop: '8px' } }, el('input', { type: 'checkbox', id: 'warnAnon' }), 'Warn anonymously (smaller warning)');
-    const ok = await ask({ title: `Warn ${name}?`, label: `Warning ${name} raises their warning level, which slows down how fast they can send messages. You can only warn someone right after they send you a TC.`, value: 'Being rude', ok: 'Warn', extra: anon });
+    const ok = await ask({ title: `Warn ${name}?`, label: `Warning ${name} raises their warning level, which slows down how fast they can send messages. You can only warn someone right after they send you a DM.`, value: 'Being rude', ok: 'Warn', extra: anon });
     if (ok === null) return;
     const r = await api('warn', { name, anon: anon.querySelector('input').checked });
     if (r.ok) toast(`${name}’s warning level is now ${r.body.level}%.`);
@@ -2231,7 +2130,8 @@
         ? el('div', { class: 'foot' }, el('button', { class: 'btn small', text: 'Edit My Profile', onclick: () => { w.close(); openPrefs('profile'); } }))
         : el('div', { class: 'foot' },
           el('button', { class: 'btn small silver', text: 'Add Buddy', 'data-pop': '', onclick: e => menu(S.settings.groups.map(g => ({ icon: '＋', label: g.name, click: () => { addBuddy(p.name, g); toast(`Added ${p.name} to ${g.name}.`); } })), e.clientX, e.clientY - 100) }),
-          el('button', { class: 'btn small green', text: 'Send TC', onclick: () => { openIM(p.name).input.focus(); } })));
+          isFriendN(p.name) ? el('button', { class: 'btn small green', text: 'Message', onclick: () => openDM(p.name).input.focus() })
+            : el('button', { class: 'btn small green', text: 'Add Friend', onclick: e => { e.currentTarget.disabled = true; friendAct((S.friends.incoming || []).some(n => lower(n) === lower(p.name)) ? 'accept' : 'request', p.name); } })));
   }
 
   async function openDirectory() {
@@ -2404,7 +2304,7 @@
       };
       draw();
       const ta = el('textarea', { rows: 2, maxlength: 300, style: { width: '100%', resize: 'none' }, placeholder: 'New away message… (%n = their name)' });
-      p.append(el('p', { class: 'hint', text: 'When you’re away, anyone who sends you a TC gets your away message as an automatic reply. %n becomes their name, %t the time, %d the date.' }),
+      p.append(el('p', { class: 'hint', text: 'When you’re away, people see your away message next to your name and at the top of your DMs. %n becomes their name, %t the time, %d the date.' }),
         list, ta, el('div', { class: 'row', style: { marginTop: '8px', justifyContent: 'flex-end' } },
           el('button', { class: 'btn small green', text: 'Add', onclick: () => { const v = ta.value.trim(); if (v) { S.settings.awayPresets.push(v); ta.value = ''; saveSettings(); draw(); } } })),
         el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: S.settings.prefs.autoBack, onchange: e => { S.settings.prefs.autoBack = e.target.checked; saveSettings(); } }), 'Come back automatically when I send a message'));
@@ -2412,7 +2312,7 @@
     // Sounds
     {
       const p = panes.sounds;
-      const names = { im: 'New TC', msg: 'Chat room message', join: 'Someone enters the room', leave: 'Someone leaves the room', buddyIn: 'Buddy signs on', buddyOut: 'Buddy signs off', alert: 'Invites, pounces & warnings', mention: 'Someone @mentions me' };
+      const names = { im: 'New DM', msg: 'Chat room message', join: 'Someone enters the room', leave: 'Someone leaves the room', buddyIn: 'Buddy signs on', buddyOut: 'Buddy signs off', alert: 'Invites, pounces & warnings', mention: 'Someone @mentions me' };
       p.append(el('p', { class: 'hint', text: 'Busy status silences everything.' }));
       for (const [k, label] of Object.entries(names)) {
         p.appendChild(el('div', { class: 'row' },
@@ -2428,7 +2328,7 @@
         const st = await AeroPush.status();
         b.style.display = st === 'unsupported' || st === 'install' || st === 'denied' ? 'none' : '';
         b.textContent = st === 'on' ? '🔔 Notifications are on: turn off' : '🔔 Turn on notifications';
-        note.textContent = { on: 'You get a notification for new TCs, @mentions and friend requests while you are away.', off: 'Get a notification for new TCs, @mentions and friend requests while you are away.', denied: 'Notifications are blocked for AeroChat. Turn them on in your phone’s Settings.', install: 'On iPhone, add AeroChat to your Home Screen first (Share, then Add to Home Screen), then open it from there.', unsupported: 'This phone or browser can’t get notifications from AeroChat.' }[st];
+        note.textContent = { on: 'You get a notification for new DMs, calls, @mentions and friend requests while you are away.', off: 'Get a notification for new DMs, calls, @mentions and friend requests while you are away.', denied: 'Notifications are blocked for AeroChat. Turn them on in your phone’s Settings.', install: 'On iPhone, add AeroChat to your Home Screen first (Share, then Add to Home Screen), then open it from there.', unsupported: 'This phone or browser can’t get notifications from AeroChat.' }[st];
       };
       b.onclick = async () => { b.disabled = true; try { (await AeroPush.status()) === 'on' ? await AeroPush.disable() : await AeroPush.enable(); } catch (e) { toast('Could not change notifications: ' + e.message, { err: true }); } b.disabled = false; upd(); };
       p.append(el('p', { class: 'hint', style: { marginTop: '14px' }, text: 'Phone notifications' }), note, b);
@@ -2442,7 +2342,7 @@
       const draw = () => {
         list.innerHTML = '';
         S.settings.pounces.forEach((po, i) => list.appendChild(el('div', { class: 'card' },
-          el('span', { class: 'grow', text: `When ${po.who} ${whenText[po.when]}: ${po.msg ? `send “${po.msg}”` : 'alert me'}${po.openIM ? ', open a TC' : ''}${po.repeat ? ' (every time)' : ''}` }),
+          el('span', { class: 'grow', text: `When ${po.who} ${whenText[po.when]}: ${po.msg ? `send “${po.msg}”` : 'alert me'}${po.openIM ? ', open the DM' : ''}${po.repeat ? ' (every time)' : ''}` }),
           el('button', { class: 'btn tiny silver', text: '✕', onclick: () => { S.settings.pounces.splice(i, 1); saveSettings(); draw(); } }))));
         if (!S.settings.pounces.length) list.appendChild(el('div', { class: 'note', text: 'No pounces set.' }));
       };
@@ -2450,13 +2350,13 @@
       const who = el('input', { type: 'text', maxlength: 20, placeholder: 'Screen name', style: { flex: 1 } });
       who.value = pounceWho;
       const when = el('select', {}, Object.entries(whenText).map(([v, t]) => el('option', { value: v, text: t })));
-      const msg = el('input', { type: 'text', maxlength: 300, placeholder: 'Send this TC (leave empty to just alert me)', style: { width: '100%' } });
+      const msg = el('input', { type: 'text', maxlength: 300, placeholder: 'Send this DM (leave empty to just alert me)', style: { width: '100%' } });
       const openC = el('input', { type: 'checkbox', checked: true });
       const repC = el('input', { type: 'checkbox' });
       p.append(el('p', { class: 'hint', text: 'Buddy Pounce watches for someone and alerts you, or sends them a message, the moment they show up.' }),
         list, el('h4', { text: 'New pounce' }),
         el('div', { class: 'row' }, who, when), msg,
-        el('div', { class: 'row', style: { marginTop: '8px' } }, el('label', { class: 'check' }, openC, 'Open a TC window'), el('label', { class: 'check' }, repC, 'Keep it (don’t remove after it fires)')),
+        el('div', { class: 'row', style: { marginTop: '8px' } }, el('label', { class: 'check' }, openC, 'Open the DM'), el('label', { class: 'check' }, repC, 'Keep it (don’t remove after it fires)')),
         el('div', { class: 'row', style: { justifyContent: 'flex-end' } }, el('button', { class: 'btn small green', text: 'Add Pounce', onclick: () => {
           const n = who.value.trim(); if (!n) return toast('Type a screen name.', { err: true });
           S.settings.pounces.push({ who: n, when: when.value, msg: msg.value.trim(), openIM: openC.checked, repeat: repC.checked });
@@ -2475,7 +2375,7 @@
       };
       draw();
       const n = el('input', { type: 'text', maxlength: 20, placeholder: 'Screen name', style: { flex: 1 } });
-      p.append(el('p', { class: 'hint', text: 'Blocked members can’t send you TCs or invite you, and you won’t see their messages in chat rooms. Use Invisible status to hide from everyone.' }),
+      p.append(el('p', { class: 'hint', text: 'Blocked members can’t DM or invite you, and you won’t see their messages in chat rooms. Use Invisible status to hide from everyone.' }),
         list, el('div', { class: 'row' }, n, el('button', { class: 'btn small red', text: 'Block', onclick: () => { const v = n.value.trim(); if (v && !blocked(v)) { toggleBlock(v); n.value = ''; draw(); } } })));
     }
     // General
@@ -3556,7 +3456,7 @@
   };
 
   // ---------- voice calls (voice.js; 1-on-1, peer-to-peer) ----------
-  const voice = window.AeroVoice ? window.AeroVoice({ api, el, S, toast, tone, makeWindow, openIM, ims, openDM, dmWins, isFriendN, iconEl, lower, onChange: () => drawVoiceBtn() }) : null;
+  const voice = window.AeroVoice ? window.AeroVoice({ api, el, S, toast, tone, makeWindow, openDM, dmWins, isFriendN, iconEl, lower, onChange: () => drawVoiceBtn() }) : null;
   // ---------- voice rooms: the 🎧 titlebar button joins this room's voice chat ----------
   function drawVoiceBtn() {
     const b = $('voiceBtn'); if (!b) return;

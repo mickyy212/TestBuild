@@ -93,12 +93,13 @@ app.whenReady().then(async () => {
   check(await post('Coralie', { type: 'voice', kind: 'sig', to: 'Marlowe', data: { x: 'y'.repeat(30000) } }) === 400, 'oversized voice data refused');
   check(await post('Coralie', { type: 'voice', kind: 'boo' }) === 400, 'unknown voice step refused');
 
+  for (const n of ['coralie', 'marlowe', 'pearl', 'dune']) { const x = chat._accounts.get(n); if (x) x.friends = [...chat._accounts.keys()].filter(k => k !== n); }
   // 6. a voice room makes you busy for 1-to-1 calls; then a call with screen share
   await vbtn(A, 'vr-leave');
   check(await until(async () => !(await room(A))), 'A leaves voice');
   await A.js(`window.aeroVoice.start('Tamsin')`);
   check(await until(() => C.js(`return window.aeroVoice.active && window.aeroVoice.active.state === 'in'`)), 'call rings');
-  await C.js(`[...document.querySelectorAll('.vc .btn')].find(x => x.textContent.includes('Answer')).click()`);
+  await C.js(`[...document.querySelectorAll('.vc .vc-r')].find(x => x.textContent.includes('Answer')).click()`);
   check(await until(async () => (await A.js(`return window.aeroVoice.active && window.aeroVoice.active.state`)) === 'live'), 'call is live');
   await A.js(`document.querySelector('.vc .vc-share').click()`);
   check(await until(() => C.js(`const v = document.querySelector('.vc-watch video'); return !!v && v.videoWidth > 0`), 12000), 'screen share works in a 1-to-1 call');

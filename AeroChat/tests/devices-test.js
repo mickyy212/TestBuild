@@ -34,10 +34,6 @@ let pushes = 0; http.createServer((q, r) => { q.resume(); q.on('end', () => { pu
   await api(bob.s, 'say', { text: 'hi lobby' }); await wait(80);
   check('no unread count for a room open on another device', S(desk, 'msg').some(m => m.text === 'hi lobby') && !phone.n('unread'));
   // messages
-  await api(bob.s, 'im', { to: 'Ann', text: 'yo' }); await wait(80); check('a TC reaches both', both.every(u => S(u, 'im').some(m => m.text === 'yo')));
-  await api(phone.s, 'im', { to: 'Bob', text: 'back' }); await wait(80);
-  check('an answer shows on both, once', both.every(u => S(u, 'im').filter(m => m.text === 'back').length === 1) && S(desk, 'im').at(-1).echo && !S(phone, 'im').at(-1).echo && S(bob, 'im').filter(m => m.text === 'back').length === 1);
-  await api(phone.s, 'im', { to: 'Ann', text: 'self' }); await wait(80); check('a note to yourself comes once per device', both.every(u => S(u, 'im').filter(m => m.text === 'self').length === 1));
   await api(bob.s, 'friend', { action: 'request', name: 'Ann' }); await wait(80); check('friend request on both', both.every(u => u.last('friends').incoming[0] === 'Bob'));
   await api(phone.s, 'friend', { action: 'accept', name: 'Bob' }); await api(bob.s, 'dm', { to: 'Ann', text: 'psst' }); await wait(80);
   check('a DM reaches both', both.every(u => S(u, 'dm').some(m => m.text === 'psst')));

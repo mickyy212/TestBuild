@@ -60,7 +60,7 @@ app.whenReady().then(async () => {
   await p.js(`ciAll.click();`); check(await p.until(`/You got|Nothing to collect/.test(toasts.innerText)`), 'phone: collect everything answers'); await closeAll(p);
   // voice
   await p.js(`document.querySelector('#phoneTabs [data-tab=chat]').click(); voiceBtn.click();`); check(await p.until(`document.querySelector('.float.vr .vr-leave')`), 'phone: voice room opens'); await wait(400);
-  check(await p.js(`const v = document.querySelector('.float.vr').getBoundingClientRect(), t = phoneTabs.getBoundingClientRect(), l = log.getBoundingClientRect(); return v.bottom <= t.top + 1 && v.top > l.top + 80 && v.height <= innerHeight * .46 && v.left >= 0 && v.right <= innerWidth;`), 'phone: voice is a panel, the chat stays readable above it'); await p.shot('voice');
+  check(await p.js(`const v = document.querySelector('.float.vr').getBoundingClientRect(), t = phoneTabs.getBoundingClientRect(), l = log.getBoundingClientRect(); const m = msgIn.getBoundingClientRect(); return v.top === 0 && v.height < 90 && l.top >= v.bottom && l.height > 200 && m.bottom <= t.top + 1 && v.left >= 0 && v.right <= innerWidth && [...document.querySelectorAll('.float.vr .btn')].every(b => b.getBoundingClientRect().right <= innerWidth);`), 'phone: voice is a bar at the top, the chat stays readable under it'); await p.shot('voice');
   await p.js(`document.querySelector('.vr-leave').click();`);
   check(!errors.length, 'no console errors ' + errors.slice(0, 5).join(' | '));
   console.log(fails ? fails + ' FAILED' : 'ALL PASS'); app.exit(fails ? 1 : 0);

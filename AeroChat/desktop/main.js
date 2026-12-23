@@ -78,7 +78,7 @@ function createWindow() {
   // Voice calls need the microphone; allow it (audio only) for the chat page, nothing else changes.
   win.webContents.session.setPermissionRequestHandler((_wc, perm, cb, details) => {
     if (!isChat(details.requestingUrl || _wc.getURL(), SERVER) && !(perm === 'fullscreen')) return cb(false); // embedded pages (YouTube) may only go full screen
-    if (perm === 'media') return cb(!(details.mediaTypes || []).includes('video'));
+    if (perm === 'media') return cb(true); // the microphone, and the camera for video calls
     cb(true);
   });
   // Screen sharing: the page shows its own picker (aero:sources), names the pick (aero:pick), then asks for the screen.

@@ -105,15 +105,6 @@ app.whenReady().then(async () => {
   // IM window: right-click delete removes it on both sides
   await js(`document.querySelector('#people li[data-name="bolt"]').click();`);
   await wait(400);
-  await js(`const f = [...document.querySelectorAll('.win.float')].find(w => !w.classList.contains('dm') && w.querySelector('.imlog') && /Bolt/.test(w.textContent)).querySelector('form'); f.querySelector('input[type=text], textarea').value = 'oops wrong window'; f.requestSubmit();`);
-  await wait(700);
-  const imMine = `[...document.querySelectorAll('.win.float:not(.dm) .imlog .line')].find(l => /oops wrong window/.test(l.textContent))`;
-  check(await js(`return !!${imMine} && !!${imMine}.dataset.id;`), 'my IM has an id');
-  const imId = await js(`return ${imMine}.dataset.id;`);
-  check(await js(rclick(imMine)) === 'ok', 'right-click my IM shows Delete message');
-  await wait(600);
-  check(await js(`return !${imMine};`), 'IM deleted in my window');
-  check(boltEv.includes('event: imdel') && boltEv.includes(imId), 'the other person is told to drop it');
   // Requests room: Bolt's post waits; the admin (Nova) sees ⏳1, enters, approves with one click
   await post('/api', { s: bolt, type: 'room', room: 'Requests' });
   await post('/api', { s: bolt, type: 'say', text: 'please add a karaoke room' });

@@ -4,12 +4,14 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   { // voice calls in DMs. Not live: set `at` to the send time.
-    id: 'dmcall-1', at: Date.parse('2099-01-01T00:00:00Z'), icon: '📞', title: 'Voice calls in your DMs',
+    id: 'dmcall-1', at: Date.parse('2099-01-01T00:00:00Z'), icon: '📞', title: 'Voice and video calls in your DMs, and no more TCs',
     points: [
-      'Every DM with a friend now has a call button at the top.',
+      'Every DM with a friend now has a video call and a voice call button at the top right.',
       'On phones a call fills the screen. Tap “Chat” to make it a small bar and keep texting while you talk.',
       'Calls are kept in your DMs, with a button to call back when you missed one.',
       'With phone notifications on, your phone tells you when a friend calls while the app is closed.',
+      'TCs are gone. Clicking a friend opens your DMs, and clicking anybody else opens their profile, where you can add them as a friend.',
+      'TCs that were still waiting for you are now in your DMs.',
     ],
   },
   { // files: 1 GB a day each, 24 hours

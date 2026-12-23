@@ -260,6 +260,15 @@ function load() {
   for (const [k, v] of Object.entries(read('dms.json') || {})) dms.set(k, v.map(m => m.id ? m : { ...m, id: rand(8) }));
   for (const [k, v] of Object.entries(read('dmfiles.json') || {})) dmFiles.set(k, v);
   for (const [k, v] of Object.entries(read('pics.json') || {})) pics.set(k, v);
+  // TCs are gone (2026-12-22): the ones still waiting for somebody move into the DMs of those two
+  for (const a of accounts.values()) if (a.offline) {
+    for (const m of a.offline) {
+      const from = lower(m.from || ''); if (!from || !m.text || from === lower(a.name)) continue;
+      const k = pairKey(from, lower(a.name)), arr = dms.get(k) || []; arr.push({ id: rand(8), from: m.from, text: m.text, style: m.style, ts: m.ts }); arr.sort((x, y) => x.ts - y.ts); dms.set(k, arr);
+      a.dmUnread = a.dmUnread || {}; a.dmUnread[from] = (a.dmUnread[from] || 0) + 1;
+    }
+    delete a.offline; save('dms'); save('accounts');
+  }
   roomPet = read('roompet.json');
   for (const g of read('groups.json') || []) groups.set(g.id, g);
   for (const [k, v] of Object.entries(read('threads.json') || {})) threads.set(k, v);
@@ -412,13 +421,13 @@ function convPush(c, fromAcc, m) {
     const u = c.group ? c.key : fk;
     a.dmUnread = a.dmUnread || {};
     a.dmUnread[u] = (a.dmUnread[u] || 0) + 1;
-    pushTo(k, { title: c.group ? `${fromAcc.name} in ${(groups.get(c.key) || {}).name || 'a group'}` : fromAcc.name, body: m.call ? 'Missed voice call' : m.pic ? 'sent a picture' : m.file ? 'sent a file' : 'sent you a message', tag: 'dm:' + u, dm: convWith(c, k) });
+    pushTo(k, { title: c.group ? `${fromAcc.name} in ${(groups.get(c.key) || {}).name || 'a group'}` : fromAcc.name, body: m.call ? `Missed ${m.call.video ? 'video' : 'voice'} call` : m.pic ? 'sent a picture' : m.file ? 'sent a file' : 'sent you a message', tag: 'dm:' + u, dm: convWith(c, k) });
   }
   save('accounts');
   convTell(c, 'dm', m);
 }
 // a short quote of a message, stored on replies (so the quote still shows if the original is gone)
-const quoteOf = m => ({ id: m.id, from: m.from, text: m.call ? '📞 Voice call' : m.file ? '📎 ' + m.file.name : m.pic ? '🖼 Picture' : String(m.text || '').slice(0, 100) });
+const quoteOf = m => ({ id: m.id, from: m.from, text: m.call ? (m.call.video ? '🎥 Video call' : '📞 Voice call') : m.file ? '📎 ' + m.file.name : m.pic ? '🖼 Picture' : String(m.text || '').slice(0, 100) });
 // Stage 2: @mentions. Longest names first, so "@Bob Smith" doesn't also count as "@Bob".
 function findMentions(text) {
   let low = lower(String(text || ''));
@@ -1317,7 +1326,6 @@ function events(req, res, url) {
     roles: rolesView(),
     me: { name: acc.name, admin: s.key === ADMIN, role: roleOf(s.key), created: acc.created, profile: acc.profile, icon: iconDesc(acc), settings: acc.settings || {}, warn: warnLevel(acc), eco: ecoView(acc) },
     shop: SHOP, petCat: petLife.on(22) ? petLife.CATALOG : null,
-    offline: acc.offline || [],
     friends: friendsView(acc),
     whatsNew: unseenNews(acc),
     layout: layout.on,
@@ -1326,11 +1334,10 @@ function events(req, res, url) {
     missed, nights: nightsFor(s.key),
     mine: { status: s.status, away: s.away, mood: s.mood, others: others.length },
   });
-  if ((acc.offline || []).length) { acc.offline = []; save('accounts'); }
   const target = s.room && rooms.has(s.room) && countIn(s.room) < ROOM_CAP && !kickedFrom(s, rooms.get(s.room)) ? s.room : pickLobby(s);
   s.room = null;
   enterRoom(s, target);
-  for (const [id, C] of callLog) if (C.to === s.key && !C.live && now() - C.at < CALL_RING - 5000 && sessionOf(C.from)) send(s, 'call', { from: nameOf(C.from), kind: 'ring', id }); // somebody is calling right now
+  for (const [id, C] of callLog) if (C.to === s.key && !C.live && now() - C.at < CALL_RING - 5000 && sessionOf(C.from)) send(s, 'call', { from: nameOf(C.from), kind: 'ring', id, data: C.video ? { video: true } : undefined }); // somebody is calling right now
 
   const ping = setInterval(() => res.write(': ping\n\n'), 20000);
   res.on('close', () => {
@@ -1348,7 +1355,7 @@ function events(req, res, url) {
   });
 }
 
-const ECO_API = /^(?!civ\.|say$|typing$|im$|imtyping$|dm$|dmhist$|dmread$|idle$|push$|room$|call$|voice$|info$|directory$|status$|settings$|preview$)/;
+const ECO_API = /^(?!civ\.|say$|typing$|im$|imtyping$|dmtyping$|dm$|dmhist$|dmread$|idle$|push$|room$|call$|voice$|info$|directory$|status$|settings$|preview$)/;
 // Calls between friends are kept in their DMs, and a friend whose app is closed is rung by a notification: opening the app in time shows the call
 const callLog = new Map(); // call id -> { from, to (lower names), at: when it rang, live: when it was answered }
 const CALL_RING = 45000;
@@ -1356,7 +1363,7 @@ function logCall(id, end) { // end: 'missed', 'declined' or 'ended'. One line pe
   const C = callLog.get(id); if (!C) return; callLog.delete(id);
   const a = accounts.get(C.from); if (!a || !accounts.has(C.to) || !isFriend(a, C.to)) return;
   const c = convOf({ key: C.from, acc: a }, C.to); if (!c || c.blocked || !c.member) return;
-  convPush(c, a, { id: rand(8), from: a.name, text: '', ts: now(), call: C.live ? { secs: Math.max(1, Math.round((now() - C.live) / 1000)) } : { [end === 'declined' ? 'declined' : 'missed']: true } });
+  convPush(c, a, { id: rand(8), from: a.name, text: '', ts: now(), call: { ...(C.video ? { video: true } : {}), ...(C.live ? { secs: Math.max(1, Math.round((now() - C.live) / 1000)) } : { [end === 'declined' ? 'declined' : 'missed']: true }) } });
 }
 setInterval(() => { for (const [id, C] of callLog) if (!C.live && now() - C.at > CALL_RING + 15000) logCall(id, 'missed'); else if (C.live && now() - C.live > 86400000) callLog.delete(id); }, 15000).unref();
 const calls = new Map(); // call id -> { person: the device they are using for this call }
@@ -1475,33 +1482,7 @@ function api(req, res) {
         for (const x of online()) if (x.room === s.room && x.key !== s.key) send(x, 'typing', { room: s.room, name: acc.name });
         return ok();
       }
-      case 'im': {
-        const key = lower(body.to);
-        const tacc = accounts.get(key);
-        const text = clean(body.text, 1000);
-        if (!tacc) return fail(res, 404, `There's no member named ${clean(body.to, 20)}.`);
-        if (!text) return ok();
-        if (blocks(tacc, s.key)) return fail(res, 404, `${tacc.name} is not available right now.`);
-        const err = rateOk(); if (err) return fail(res, 429, err);
-        const m = { id: rand(6), from: acc.name, to: tacc.name, text, style: cleanStyle(body.style), ts: now() };
-        const t = sessionOf(key);
-        if (!t) {
-          tacc.offline = [...(tacc.offline || []), m].slice(-50);
-          save('accounts');
-          return json(res, 202, { offline: true });
-        }
-        const mineToo = im => { send(s, 'im', im); tell(s.key, 'im', { ...im, echo: true }, s); }; // echo: an open window shows it, but none opens for it
-        if (key !== s.key) tell(key, 'im', m);
-        mineToo(m);
-        t.imFrom.set(s.key, now());
-        if (t.status === 'away' && t.away && now() - (t.autoSent.get(s.key) || 0) > 5 * 60000) {
-          t.autoSent.set(s.key, now());
-          const auto = { from: tacc.name, to: acc.name, text: t.away, ts: now(), auto: true };
-          mineToo(auto);
-          if (key !== s.key) tell(key, 'im', auto);
-        }
-        return ok();
-      }
+      case 'im': case 'imdel': case 'imtyping': return fail(res, 410, 'TCs are gone: use DMs. Reload AeroChat to get the new version.');
       case 'call': { // voice call steps, relayed between two signed-on people; the audio itself is peer-to-peer
         const kind = String(body.kind || '');
         if (!CALL_KINDS.includes(kind)) return fail(res, 400, 'Unknown call step.');
@@ -1513,21 +1494,22 @@ function api(req, res) {
           s.callRings = (s.callRings || []).filter(x => now() - x < 60000);
           if (s.callRings.length >= 6) return fail(res, 429, 'Too many calls. Wait a minute.');
           s.callRings.push(now());
-          callLog.set(id, { from: s.key, to: tk, at: now(), wait: true }); calls.set(id, { [s.key]: s.token });
-          if (!t) pushTo(tk, { title: `📞 ${acc.name}`, body: 'is calling you', tag: 'call:' + s.key, dm: acc.name });
+          callLog.set(id, { from: s.key, to: tk, at: now(), video: !!body.video }); calls.set(id, { [s.key]: s.token });
+          if (!t) pushTo(tk, { title: `📞 ${acc.name}`, body: body.video ? 'is video calling you' : 'is calling you', tag: 'call:' + s.key, dm: acc.name });
           return json(res, 200, { waiting: true });
         }
         if (!t && kind === 'hangup' && mineC) { logCall(id, 'missed'); return ok(); }
         if (!t || t.key === s.key || (kind === 'ring' && !visible(t))) return fail(res, 404, `${clean(body.to, 20)} is offline, so you can't call them right now.`);
+        if (kind === 'ring' && !isFriend(acc, t.key)) return fail(res, 403, 'You can only call friends.');
         if (blocks(t.acc, s.key) || blocks(acc, t.key)) return fail(res, 404, `${t.acc.name} is not available right now.`);
         if (kind === 'ring') {
           s.callRings = (s.callRings || []).filter(x => now() - x < 60000);
           if (s.callRings.length >= 6) return fail(res, 429, 'Too many calls. Wait a minute.');
           s.callRings.push(now());
-          callLog.set(id, { from: s.key, to: t.key, at: now() });
-          pushTo(t.key, { title: `📞 ${acc.name}`, body: 'is calling you', tag: 'call:' + s.key, dm: acc.name });
+          callLog.set(id, { from: s.key, to: t.key, at: now(), video: !!body.video });
+          pushTo(t.key, { title: `📞 ${acc.name}`, body: body.video ? 'is video calling you' : 'is calling you', tag: 'call:' + s.key, dm: acc.name });
         }
-        let data;
+        let data = kind === 'ring' && body.video ? { video: true } : undefined;
         if (kind === 'offer' || kind === 'answer' || kind === 'ice' || kind === 'screen') {
           data = body.data;
           if (!data || typeof data !== 'object' || JSON.stringify(data).length > 20000) return fail(res, 400, 'Bad call data.');
@@ -1627,19 +1609,9 @@ function api(req, res) {
         for (const x of online()) if (x.key === ADMIN) send(x, 'rooms', { list: roomsFor(x) });
         return json(res, 200, { done: act === 'approve' ? 'Approved: they got a DM.' : act === 'deny' ? 'Declined: they got a DM.' : 'Request withdrawn.' });
       }
-      case 'imdel': { // delete your own IM: both windows drop the line (the other side only drops lines from the sender)
-        const key = lower(body.to), tacc = accounts.get(key), id = String(body.id || '').slice(0, 20);
-        if (!tacc || !id) return fail(res, 404, 'That message is gone.');
-        const before = (tacc.offline || []).length;
-        tacc.offline = (tacc.offline || []).filter(x => !(x.id === id && lower(x.from) === s.key));
-        if (tacc.offline.length !== before) save('accounts');
-        for (const x of online()) if (x.key === key) send(x, 'imdel', { from: acc.name, id });
-        for (const x of online()) if (x.key === s.key) send(x, 'imdel', { from: acc.name, with: tacc.name, id });
-        return ok();
-      }
-      case 'imtyping': {
-        const t = sessionOf(lower(body.to));
-        if (t && !blocks(t.acc, s.key)) tell(t.key, 'imtyping', { from: acc.name });
+      case 'dmtyping': {
+        const k = lower(clean(body.to, 20)), t = accounts.get(k);
+        if (t && isFriend(acc, k) && !blocks(t, s.key)) tell(k, 'dmtyping', { from: acc.name });
         return ok();
       }
       case 'status': {
@@ -1762,7 +1734,7 @@ function api(req, res) {
         const t = accounts.get(key);
         if (!t || key === s.key) return fail(res, 400, 'You can’t warn that member.');
         const last = s.imFrom.get(key);
-        if (!last || now() - last > 10 * 60000) return fail(res, 403, `You can only warn someone right after they send you a TC.`);
+        if (!last || now() - last > 10 * 60000) return fail(res, 403, `You can only warn someone right after they send you a DM.`);
         s.imFrom.delete(key);
         const level = Math.min(100, warnLevel(t) + (body.anon ? 3 : 10));
         t.warn = level; t.warnTs = now();
@@ -2000,6 +1972,7 @@ function api(req, res) {
         const m = { id: rand(8), from: acc.name, text, style: cleanStyle(body.style), reply: replyTo(dms.get(c.key) || [], body.reply), ts: now() };
         if (!m.reply) delete m.reply;
         convPush(c, acc, m);
+        if (!c.group) for (const t of devices(c.tk).slice(0, 1)) t.imFrom.set(s.key, now()); // who wrote to them just now: they may warn that person
         return json(res, 200, { id: m.id });
       }
       case 'dmhist': { // newest 100 (or 100 before an id); reading the newest marks them read

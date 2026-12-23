@@ -32,7 +32,7 @@ app.whenReady().then(async () => {
   };
   const A = await mk('va', 'Coralie'), B = await mk('vb', 'Marlowe', true);
   const st = w => w.js(`return JSON.stringify(window.aeroVoice.active)`).then(JSON.parse);
-  const click = (w, t) => w.js(`const b = [...document.querySelectorAll('.vc .btn')].find(x => x.textContent.includes(${JSON.stringify(t)})); if (!b) return 'none'; b.click(); return 'ok';`);
+  const click = (w, t) => w.js(`const b = [...document.querySelectorAll('.vc .vc-r')].find(x => x.textContent.includes(${JSON.stringify(t)})); if (!b) return 'none'; b.click(); return 'ok';`);
 
 
   const K = chat._accounts; K.get('coralie').friends = ['marlowe']; K.get('marlowe').friends = ['coralie'];
@@ -45,8 +45,10 @@ app.whenReady().then(async () => {
   // the button in the DM, on the PC; the phone rings full screen
   await A.js(`AeroDCHooks.openDM('Marlowe');`); await wait(700);
   check(await A.js(`return !!document.querySelector('.win.dm .im-tools .vc-call')`), 'a DM with a friend has a call button');
+  check(await A.js(`const t = [...document.querySelectorAll('.win.dm .im-tools button')], r = t.map(b => b.getBoundingClientRect()), h = document.querySelector('.win.dm .im-head').getBoundingClientRect(); return t.map(b => b.title).join() === 'Video call,Voice call,More' && t.slice(0, 2).every(b => b.querySelector('svg')) && r[0].left < r[1].left && h.right - r[2].right < 20;`), 'like WhatsApp: video, voice and more, as icons on the right'); await A.shot('dmcall-head');
+  check(await A.js(`document.querySelector('.dm-more-btn').click(); const m = document.querySelector('.menu').innerText; document.body.click(); return /Search this chat/.test(m) && /Get Info/.test(m) && /Block/.test(m);`), 'the rest is in the menu');
   await A.js(`document.querySelector('.win.dm .vc-call').click();`); check(await until(async () => (await st(B))?.state === 'in'), 'it rings on the phone'); await wait(400);
-  check(await B.js(`const r = document.querySelector('.win.vc.full').getBoundingClientRect(); return r.top === 0 && r.height >= 840 && ${seen('.vc .btn.green')} && ${seen('.vc .btn.red')};`), 'phone: the call fills the screen, Answer and Decline can be tapped'); await B.shot('dmcall-ring');
+  check(await B.js(`const r = document.querySelector('.win.vc.full').getBoundingClientRect(); return r.top === 0 && r.height >= 840 && ${seen('.vc .vc-r.green')} && ${seen('.vc .vc-r.red')};`), 'phone: the call fills the screen, Answer and Decline can be tapped'); await B.shot('dmcall-ring');
   check(/Ringing/.test(await A.js(`return document.querySelector('.vc-state').textContent`)), 'the caller sees Ringing');
   await click(B, 'Answer'); check(await live(), 'answered: connected'); await wait(1200); await B.shot('dmcall-live');
   check(await B.js(`return window.aeroVoice.bytesIn()`) > 1000 && await A.js(`return window.aeroVoice.bytesIn()`) > 1000, 'sound goes both ways'); check(await B.js(`const a = document.querySelector('audio.vc-audio'); return !!a && !a.paused;`), 'the voice plays');
@@ -54,7 +56,7 @@ app.whenReady().then(async () => {
   check(await B.js(`return ['.vc-name', '.vc-state'].every(q => { const n = document.querySelector('.win.vc ' + q), r = n.getBoundingClientRect(); return r.width > 20 && getComputedStyle(n).color === 'rgb(255, 255, 255)' && getComputedStyle(n.closest('.vc-body')).backgroundColor === 'rgba(0, 0, 0, 0)'; });`), 'phone: name and timer can be read');
   // small, while chatting
   await B.js(`document.querySelector('.vc-mini').click();`); await wait(700);
-  const bar = () => B.js(`const p = document.querySelector('.win.vc').getBoundingClientRect(), d = document.querySelector('.win.dm').getBoundingClientRect(), i = document.querySelector('.win.dm form input[type=text]').getBoundingClientRect(); return { h: p.height, under: d.top >= p.bottom - 1, bottom: d.bottom, box: i.bottom <= innerHeight && ${seen('.win.dm form input[type=text]')}, x: ${seen('.win.dm .xbtn')}, end: ${seen('.vc .btn.red')} };`);
+  const bar = () => B.js(`const p = document.querySelector('.win.vc').getBoundingClientRect(), d = document.querySelector('.win.dm').getBoundingClientRect(), i = document.querySelector('.win.dm form input[type=text]').getBoundingClientRect(); return { h: p.height, under: d.top >= p.bottom - 1, bottom: d.bottom, box: i.bottom <= innerHeight && ${seen('.win.dm form input[type=text]')}, x: ${seen('.win.dm .xbtn')}, end: ${seen('.vc .vc-r.red')} };`);
   let q = await bar(); check(q.h < 80 && q.under && q.bottom <= 845 && q.box && q.x && q.end, 'phone: made small it is a bar, the chat and its box are free ' + JSON.stringify(q)); await B.shot('dmcall-bar');
   await B.js(`document.querySelector('.win.dm').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));`); q = await bar(); check(q.end, 'tapping the chat doesn’t hide the call any more');
   await B.js(`Object.defineProperty(window.visualViewport, 'height', { configurable: true, get: () => 480 }); visualViewport.dispatchEvent(new Event('resize'));`); await wait(400); q = await bar(); check(q.under && q.bottom <= 481 && q.box && q.end, 'phone: also with the keyboard up ' + JSON.stringify(q)); await B.shot('dmcall-keyboard');
@@ -69,6 +71,18 @@ app.whenReady().then(async () => {
   check(/Missed voice call/.test(await lines(B)) && /no answer/.test(await lines(A)), 'missed: both DMs say so'); await B.shot('dmcall-missed');
   await B.js(`[...document.querySelectorAll('.dm-call.missed .btn')].at(-1).click();`); check(await until(async () => (await st(A))?.state === 'in'), 'Call back rings the other one'); await click(A, 'Decline'); await wait(700); check(!(await st(B)) && /declined/.test(await lines(A)), 'declined is in the DM');
 
+  // video
+  await A.js(`document.querySelector('.win.dm .vc-vcall').click();`); check(await until(async () => (await st(B))?.state === 'in') && /video calling/.test(await B.js(`return document.querySelector('.vc-state').textContent`)), 'a video call says so when it rings'); await B.shot('dmcall-video-ring');
+  await click(B, 'Answer'); check(await live(), 'the video call connects');
+  const pic = w => until(async () => await w.js(`const v = document.querySelector('.vc-far'); return v.videoWidth > 0 && v.offsetWidth > 100 && document.querySelector('.vc-near').videoWidth > 0;`) && await w.js(`return window.aeroVoice.framesIn()`) > 5);
+  check(await pic(A) && await pic(B), 'both see each other and themselves'); await wait(500); await A.shot('dmcall-video-pc'); await B.shot('dmcall-video');
+  check(await B.js(`const f = document.querySelector('.vc-far').getBoundingClientRect(); return f.width >= 388 && f.height >= 840 && ['.cam-btn', '.mic-btn', '.vc-r.red', '.cam-flip', '.vc-mini'].every(q => { const n = document.querySelector('.vc ' + q), r = n.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + 20); return n.contains(e) && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });`), 'phone: their picture fills the screen, every button can be tapped');
+  await B.js(`document.querySelector('.cam-flip').click();`); await wait(1200); check(await pic(A) && await B.js(`return !document.querySelector('.vc-near').classList.contains('front');`), 'flipping the camera keeps the picture going');
+  await click(B, 'Video off'); check(await until(() => A.js(`return !document.querySelector('.vc').classList.contains('seen');`)) && (await st(A)).state === 'live' && await B.js(`return !document.querySelector('.vc').classList.contains('cam');`), 'camera off: the call goes on with sound'); await click(B, 'Video'); check(await pic(A), 'and on again');
+  await B.js(`document.querySelector('.vc-mini').click();`); await wait(400); q = await bar(); check(q.h < 80 && q.under && q.end, 'a video call can be made small too'); await click(B, 'Hang Up'); await wait(900);
+  check(/Video call · /.test(await lines(A)), 'the DM says Video call'); await A.js(`window.aeroVoice.start('Marlowe')`); await until(async () => (await st(B))?.state === 'in'); await click(B, 'Answer'); await live(); await wait(400); await click(A, 'Video'); check(await until(() => B.js(`const v = document.querySelector('.vc-far'); return v.videoWidth > 0 && document.querySelector('.vc').classList.contains('seen');`)), 'a voice call can become a video call'); await A.js(`window.aeroVoice.end()`); await wait(700);
+
+  const rested = () => { for (const x of chat._sessions.values()) x.callRings = []; }; rested(); // six calls a minute are allowed
   // both at once: one call, one line
   const n0 = chat._dms.get('coralie|marlowe').length; await Promise.all([A.js(`window.aeroVoice.start('Marlowe')`), B.js(`window.aeroVoice.start('Coralie')`)]); check(await live(), 'calling each other at once connects'); await A.js(`window.aeroVoice.end()`); await wait(900); check(chat._dms.get('coralie|marlowe').length === n0 + 1, 'and is one line in the DM');
 
@@ -76,8 +90,12 @@ app.whenReady().then(async () => {
   await B.loadURL('about:blank'); await wait(900); await A.js(`window.aeroVoice.start('Marlowe')`); await wait(900); check((await st(A))?.state === 'out' && /Calling/.test(await A.js(`return document.querySelector('.vc-state').textContent`)), 'a friend who isn’t on can be called');
   await B.loadURL('http://127.0.0.1:8877/?quiet'); await wait(1200); if (!await B.js(`return document.getElementById('app').classList.contains('on')`)) await B.js(`nameIn.value = 'Marlowe'; pwIn.value = 'bubbles12'; signonBtn.click();`);
   check(await until(async () => (await st(B))?.state === 'in'), 'opening the app shows the call'); await click(B, 'Answer'); check(await live(), 'and it connects'); await A.js(`window.aeroVoice.end()`); await wait(600);
+  rested();
   await B.loadURL('about:blank'); await wait(900); const n1 = chat._dms.get('coralie|marlowe').length; await A.js(`window.aeroVoice.start('Marlowe')`); await wait(700); await click(A, 'Cancel'); await wait(500); check(chat._dms.get('coralie|marlowe').length === n1 + 1 && chat._dms.get('coralie|marlowe').at(-1).call.missed && K.get('marlowe').dmUnread.coralie > 0, 'never opened: a missed call waits, unread');
   K.get('coralie').friends = []; K.get('marlowe').friends = []; const tok = [...chat._sessions.values()].find(x => x.acc.name === 'Coralie' && x.res).token; check(await fetch('http://127.0.0.1:8877/api', { method: 'POST', body: JSON.stringify({ s: tok, type: 'call', to: 'Marlowe', kind: 'ring', id: 'zz' }) }).then(r => r.status) === 404, 'somebody who isn’t a friend still can’t be called while away');
+
+  K.get('coralie').friends = ['marlowe']; K.get('marlowe').friends = ['coralie']; const post = b => fetch('http://127.0.0.1:8877/api', { method: 'POST', body: JSON.stringify({ s: tok, type: 'call', to: 'Marlowe', id: 'x', ...b }) }).then(r => r.status);
+  check(await post({ to: 'Nobody', kind: 'ring' }) === 404 && await post({ kind: 'evil' }) === 400 && await post({ to: 'Coralie', kind: 'ring' }) === 404, 'odd calls are refused'); const codes = []; for (let i = 0; i < 7; i++) { codes.push(await post({ kind: 'ring', id: 'r' + i })); await post({ kind: 'hangup', id: 'r' + i }); } check(codes.includes(429), 'too many rings get slowed down');
 
   console.log(`\n${pass} passed, ${failN} failed`); if (errors.length) console.log('console errors:\n' + errors.join('\n'));
   app.exit(failN ? 1 : 0);

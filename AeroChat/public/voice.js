@@ -1,8 +1,8 @@
-// AeroChat voice calls: 1-on-1, peer-to-peer audio (WebRTC), open mic with a mute button.
+// AeroChat voice and video calls between friends: 1-on-1, peer-to-peer (WebRTC), open mic with a mute button.
 // The chat server only relays the call steps (api type 'call', live event 'call');
 // the sound itself goes straight between the two PCs. There is no relay (TURN) server,
 // so a few strict networks can't connect: the call then ends with a clear note.
-window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, openIM, ims, openDM, dmWins, isFriendN, iconEl, lower, onChange }) {
+window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, openDM, dmWins, isFriendN, iconEl, lower, onChange }) {
   // STUN, plus the chat server's TURN relay when it has one (sent with 'hello'), for strict networks.
   const ice = () => (S.ice && S.ice.length ? S.ice : [{ urls: 'stun:stun.l.google.com:19302' }]);
   const RING_MS = 40000;        // give up on an unanswered call
@@ -32,10 +32,23 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     .vc .vc-dev label { display: flex; align-items: center; gap: 6px; }
     .vc .vc-dev label b { width: 18px; text-align: center; font-weight: 400; }
     .vc .vc-dev select { flex: 1; min-width: 0; font-size: 12px; }
-    .vc .vc-mini { display: none; }
+    html:not(.phone) .vc .vc-mini { display: none !important; }
     .dm .dm-call, .dc-dmpart .dm-call { display: inline-flex; gap: 6px; align-items: center; background: rgba(255,255,255,.9); border: 1px solid rgba(0,60,110,.2); border-radius: 6px; padding: 3px 8px; color: #1e5a34; }
     .dm .dm-call.missed, .dc-dmpart .dm-call.missed { color: #b3261e; }
-    .im-tools .fbtn.vc-call.live { background: #c8f7cf; border-radius: 3px; }
+    .im-tools { display: flex; align-items: center; gap: 2px; }
+    .im-tools .dm-ic { width: 40px; height: 40px; padding: 0; border: 0 !important; border-radius: 50% !important; background: transparent !important; box-shadow: none !important; color: #1b6b5a !important; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+    .im-tools .dm-ic:hover, .im-tools .dm-ic:focus-visible { background: rgba(20,110,90,.14) !important; }
+    .im-tools .dm-ic svg { width: 23px; height: 23px; } .im-tools .dm-ic .dm-dots { font-size: 22px; font-weight: 700; line-height: 1; }
+    .im-tools .dm-ic.live { background: #25a35a !important; color: #fff !important; }
+    .im-head .who-text { cursor: pointer; } .im-head .sub.typing { color: #1f8f4e; font-weight: 700; }
+    .vc .vc-r { flex: none; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; font: inherit; font-size: 11px; color: inherit; }
+    .vc .vc-r i { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #dfe9ee; color: #17414f; }
+    .vc .vc-r svg { width: 22px; height: 22px; } .vc .vc-r.on i { background: #17414f; color: #fff; }
+    .vc .vc-r.red i { background: #e5383b; color: #fff; } .vc .vc-r.red.end svg { transform: rotate(135deg); } .vc .vc-r.green i { background: #25a35a; color: #fff; }
+    .vc .vc-video { display: none; position: relative; background: #10141f; overflow: hidden; } .vc.video .vc-video { display: block; flex: 1 1 0; min-height: 0; }
+    .vc .vc-far { width: 100%; height: 100%; object-fit: contain; display: none; } .vc.seen .vc-far { display: block; }
+    .vc .vc-near { position: absolute; right: 10px; bottom: 10px; width: 26%; max-width: 130px; border-radius: 10px; border: 2px solid rgba(255,255,255,.8); display: none; } .vc.cam .vc-near { display: block; } .vc .vc-near.front { transform: scaleX(-1); }
+    .vc.video .vc-body { flex: none; padding: 6px 14px 2px; }
     .vc .vc-btns { flex-wrap: wrap; }
     .vc .vc-btns .btn { min-width: 0; flex: 1; }
     .vc-watch video { flex: 1; min-height: 0; width: 100%; background: #10141f; object-fit: contain; display: block; }
@@ -55,6 +68,22 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     .vr-list li .btn { padding: 0 6px; font-size: 11px; }
   `));
 
+  // ---------- WhatsApp's way: round icon buttons ----------
+  const ICON = {
+    phone: 'M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z',
+    video: 'M17 10.5V7c0-.6-.4-1-1-1H4c-.6 0-1 .4-1 1v10c0 .6.4 1 1 1h12c.6 0 1-.4 1-1v-3.5l4 4v-11z',
+    mic: 'M12 14c1.7 0 3-1.3 3-3V5c0-1.7-1.3-3-3-3S9 3.300 9 5v6c0 1.700 1.300 3 3 3zm5-3c0 2.800-2.200 5-5 5s-5-2.200-5-5H5c0 3.500 2.600 6.400 6 6.900V21h2v-3.100c3.400-.5 6-3.400 6-6.900z',
+    flip: 'M12 5V2L7 7l5 5V8c2.800 0 5 2.200 5 5 0 .8-.2 1.600-.5 2.300l1.500 1.500c.6-1.100 1-2.400 1-3.800 0-3.900-3.100-8-7-8zM7 13c0-.8.2-1.600.5-2.300L6 9.200C5.400 10.300 5 11.600 5 13c0 3.900 3.100 7 7 7v3l5-5-5-5v4c-2.800 0-5-1.200-5-4z',
+    screen: 'M21 3H3c-1.100 0-2 .9-2 2v11c0 1.100.9 2 2 2h7l-1 3h6l-1-3h7c1.100 0 2-.9 2-2V5c0-1.100-.9-2-2-2zm0 13H3V5h18z',
+  };
+  function svg(name, off) {
+    const n = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); n.setAttribute('viewBox', '0 0 24 24'); n.setAttribute('aria-hidden', 'true');
+    const add = (d, a) => { const p = document.createElementNS(n.namespaceURI, 'path'); p.setAttribute('d', d); for (const k in a) p.setAttribute(k, a[k]); n.appendChild(p); };
+    add(ICON[name], { fill: 'currentColor' }); if (off) add('M3 3l18 18', { stroke: 'currentColor', 'stroke-width': 2.4 });
+    return n;
+  }
+  const round = (icon, label, cls, onclick, off) => el('button', { class: 'vc-r ' + cls, title: label, 'aria-label': label, onclick }, el('i', {}, svg(icon, off)), el('span', { text: label }));
+
   // ---------- helpers ----------
   const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   const fmt = ms => { const t = Math.floor(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
@@ -70,12 +99,6 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
   setInterval(stayAwake, 3000);
   document.addEventListener('visibilitychange', stayAwake);
   const step = (kind, data) => call && api('call', { to: call.name, kind, id: call.id, data }, { quiet: true });
-  function note(name, text) {
-    const w = ims.get(lower(name));
-    if (!w) return;
-    w.log.appendChild(el('div', { class: 'note', text: '📞 ' + text }));
-    w.log.scrollTop = w.log.scrollHeight;
-  }
   // ---------- phones: a call fills the screen; made small it is a bar at the top, and the rest of the app moves down under it ----------
   const html = document.documentElement, onPhone = () => html.classList.contains('phone');
   const sized = window.ResizeObserver ? new ResizeObserver(() => dock()) : null;
@@ -96,18 +119,15 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
   }
   function stopRing() { if (call && call.ring) { clearInterval(call.ring); call.ring = null; } }
   function markButtons() {
-    for (const [k, w] of [...ims, ...dmWins]) {
-      const b = w.el.querySelector('.vc-call');
-      if (b) b.classList.toggle('live', !!call && call.peer === k);
-    }
+    for (const [k, w] of dmWins) w.refreshHead && w.refreshHead();
   }
 
   // ---------- the call window ----------
   function drawWindow() {
     const c = call;
-    const { el: w } = makeWindow('voicecall', { title: `Call with ${c.name}`, width: 320, height: 236, x: innerWidth - 330, y: 70, onClose: () => { if (call === c && !c.ending) hangUp(); } });
+    const { el: w } = makeWindow('voicecall', { title: `${c.video ? 'Video call' : 'Call'} with ${c.name}`, width: 320, height: 250, x: innerWidth - 330, y: 70, onClose: () => { if (call === c && !c.ending) hangUp(); } });
     w.classList.add('vc');
-    w.querySelectorAll('.vc-body, .vc-btns, .vc-dev').forEach(n => n.remove());
+    w.querySelectorAll('.vc-body, .vc-btns, .vc-dev, .vc-video').forEach(n => n.remove());
     const p = S.online.get(c.peer);
     const state = el('span', { class: 'vc-state' });
     const bars = el('span', { class: 'vc-bars', title: 'Their voice' }, ...[0, 1, 2, 3, 4].map(() => el('i')));
@@ -119,30 +139,69 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     const dev = el('div', { class: 'vc-dev' },
       el('label', {}, el('b', { text: '🎤' }), micSel),
       el('label', {}, el('b', { text: '🔊' }), spkSel));
-    w.append(body, btns, dev);
+    const vid = cls => { const v = el('video', { class: cls }); v.autoplay = true; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); return v; };
+    const far = vid('vc-far'), near = vid('vc-near front');
+    w.append(el('div', { class: 'vc-video' }, far, near), body, btns, dev);
     body.append(el('button', { class: 'btn small silver vc-mini', text: '⌄ Chat', title: 'Make the call small', onclick: e => { e.stopPropagation(); full(false); if (isFriendN(c.name)) openDM(c.name); } }));
     body.onclick = () => { if (onPhone() && !w.classList.contains('full')) full(true); };
-    c.ui = { w, state, bars, btns, micSel, spkSel };
+    c.ui = { w, state, bars, btns, micSel, spkSel, far, near };
     if (sized) sized.observe(w);
     full(true);
     fillDevices();
-    drawState();
+    drawState(); drawVideo();
+  }
+  // ---------- video: the camera goes over the same line as a shared screen, so it's one or the other ----------
+  function drawVideo() {
+    const c = call; if (!c || !c.ui) return; const { w, far, near } = c.ui, was = w.classList.contains('video');
+    const show = (v, track) => { const cur = v.srcObject && v.srcObject.getVideoTracks()[0]; if (cur === track || (!cur && !track)) return; v.srcObject = track ? new MediaStream([track]) : null; if (track) v.play().catch(() => {}); };
+    const seen = !!(c.theirCam && c.vtrack); show(far, seen ? c.vtrack : null); show(near, c.cam ? c.cam.getVideoTracks()[0] : null);
+    near.classList.toggle('front', c.facing !== 'environment');
+    w.classList.toggle('seen', seen); w.classList.toggle('cam', !!c.cam); w.classList.toggle('video', seen || !!c.cam);
+    if (!was && (seen || c.cam) && !onPhone()) { w.style.width = Math.min(560, innerWidth - 20) + 'px'; w.style.height = Math.min(520, innerHeight - 90) + 'px'; w.style.left = Math.max(4, Math.min(w.offsetLeft, innerWidth - 580)) + 'px'; }
+  }
+  async function getCam(facing) {
+    try { return await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing || 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } }); }
+    catch (e) { toast(e && e.name === 'NotAllowedError' ? (window.aero ? 'The camera isn’t allowed. Update the AeroChat app, or check Windows Settings › Privacy › Camera.' : 'AeroChat isn’t allowed to use your camera. Allow it in your browser or phone settings.') : 'No camera was found.', { err: true, ms: 6000 }); return null; }
+  }
+  const stopCam = c => { if (c.cam) { c.cam.getTracks().forEach(t => t.stop()); c.cam = null; } };
+  async function sendCam() { // the camera is on and the call is live: show it to them
+    const c = call; if (!c || !c.cam || !c.pc) return; const sender = videoSender(c.pc); if (!sender) return;
+    await sender.replaceTrack(c.cam.getVideoTracks()[0]).catch(() => {});
+    if (call === c && c.cam) step('screen', { on: true, cam: true });
+  }
+  async function toggleCam() {
+    const c = call; if (!c || c.state !== 'live' || c.busyCam) return;
+    if (c.cam) { stopCam(c); const s = videoSender(c.pc); if (s) s.replaceTrack(null).catch(() => {}); step('screen', { on: false, cam: true }); drawState(); drawVideo(); return; }
+    c.busyCam = true; const cam = await getCam(c.facing); c.busyCam = false; if (!cam) return;
+    if (call !== c) { cam.getTracks().forEach(t => t.stop()); return; }
+    if (c.screen) stopCallScreen();
+    c.cam = cam; await sendCam(); drawState(); drawVideo();
+  }
+  async function flipCam() { // front and back camera; a phone has only one on at a time
+    const c = call; if (!c || !c.cam || c.busyCam) return; c.busyCam = true;
+    const want = c.facing === 'environment' ? 'user' : 'environment'; c.cam.getTracks().forEach(t => t.stop());
+    const cam = await getCam(want) || await getCam(c.facing); c.busyCam = false;
+    if (call !== c) { if (cam) cam.getTracks().forEach(t => t.stop()); return; }
+    c.cam = cam; if (cam) { c.facing = want; await sendCam(); } else step('screen', { on: false, cam: true });
+    drawState(); drawVideo();
   }
   function drawState() {
     const c = call; if (!c || !c.ui) return;
     const { w, state, btns } = c.ui;
     w.classList.toggle('ringing', c.state === 'in');
     w.classList.toggle('off', c.muted);
-    state.textContent = { out: c.rings ? 'Ringing…' : 'Calling…', in: 'is calling you…', connecting: 'Connecting…', live: (c.muted ? '🔇 Muted · ' : '🎤 ') + fmt(Date.now() - c.liveAt) }[c.state];
+    state.textContent = { out: c.rings ? 'Ringing…' : 'Calling…', in: c.video ? 'is video calling you…' : 'is calling you…', connecting: 'Connecting…', live: (c.muted ? 'Muted · ' : '') + fmt(Date.now() - c.liveAt) }[c.state];
+    const key = [c.state, !!c.muted, !!c.screen, !!c.cam].join(); if (c.ui.key === key && btns.children.length) return; c.ui.key = key; // the timer runs every second: the buttons only change when something did
     btns.innerHTML = '';
     if (c.state === 'in') {
-      btns.append(el('button', { class: 'btn small green', text: '📞 Answer', onclick: answer }),
-        el('button', { class: 'btn small red', text: 'Decline', onclick: decline }));
+      btns.append(round('phone', 'Decline', 'red end', decline), round(c.video ? 'video' : 'phone', 'Answer', 'green', answer));
     } else {
-      if (c.state !== 'out') btns.append(el('button', { class: 'btn small silver' + (c.muted ? ' on' : ''), text: c.muted ? '🎤 Unmute' : '🔇 Mute', onclick: toggleMute }));
-      if (c.state === 'live') btns.append(el('button', { class: 'btn small silver vc-share' + (c.screen ? ' on' : ''), text: c.screen ? '🖥 Stop' : '🖥 Share', title: 'Share your screen', onclick: toggleScreen }));
-      if (!canShare) btns.querySelector('.vc-share')?.remove();
-      btns.append(el('button', { class: 'btn small red', text: c.state === 'out' ? 'Cancel' : 'Hang Up', onclick: hangUp }));
+      const live = c.state === 'live';
+      if (live && onPhone() && c.cam) btns.append(round('flip', 'Flip', 'cam-flip', flipCam));
+      if (live) btns.append(round('video', c.cam ? 'Video off' : 'Video', 'cam-btn' + (c.cam ? ' on' : ''), toggleCam, !c.cam));
+      if (live && canShare) btns.append(round('screen', c.screen ? 'Stop' : 'Share', 'vc-share' + (c.screen ? ' on' : ''), toggleScreen));
+      if (c.state !== 'out') btns.append(round('mic', c.muted ? 'Unmute' : 'Mute', 'mic-btn' + (c.muted ? ' on' : ''), toggleMute, c.muted));
+      btns.append(round('phone', c.state === 'out' ? 'Cancel' : 'Hang Up', 'red end', hangUp));
     }
   }
 
@@ -217,7 +276,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     c.mic.getTracks().forEach(t => pc.addTrack(t, c.mic));
     pc.onicecandidate = e => { if (e.candidate && call === c) step('ice', e.candidate.toJSON()); };
     pc.ontrack = e => {
-      if (e.track.kind === 'video') { c.vtrack = e.track; if (c.theirScreen) watch('call', `${c.name}’s screen`, c.vtrack); return; }
+      if (e.track.kind === 'video') { c.vtrack = e.track; drawVideo(); if (c.theirScreen) watch('call', `${c.name}’s screen`, c.vtrack); return; }
       if (!c.audio) { c.audio = player(); useSpeaker(c.audio, saved(SPK_KEY)); }
       c.audio.srcObject = e.streams[0] || new MediaStream([e.track]);
       playNow(c.audio);
@@ -228,7 +287,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       const st = pc.connectionState;
       if (st === 'connected') {
         clearTimeout(c.dropT); c.dropT = null;
-        if (c.state !== 'live') { c.state = 'live'; c.liveAt = Date.now(); c.tick = setInterval(drawState, 1000); note(c.name, 'Call started'); drawState(); }
+        if (c.state !== 'live') { c.state = 'live'; c.liveAt = Date.now(); c.tick = setInterval(drawState, 1000); sendCam(); drawState(); }
       } else if (st === 'failed') {
         step('hangup'); finish(c.state === 'live' ? 'Call dropped' : 'Couldn’t connect the call. A network or firewall may be blocking it.', true);
       } else if (st === 'disconnected' && !c.dropT) {
@@ -265,22 +324,22 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
   }
 
   // ---------- actions ----------
-  async function start(name) {
+  async function start(name, video = false) {
     if (call) { toast(call.peer === lower(name) ? 'You’re already on a call with them.' : 'Hang up your current call first.'); return; }
     if (vr) { toast('Leave the voice room first.'); return; }
     if (!window.RTCPeerConnection || !navigator.mediaDevices) { toast('Voice calls don’t work here.', { err: true }); return; }
-    const c = call = { id: newId(), peer: lower(name), name, state: 'out', role: 'caller' };
+    const c = call = { id: newId(), peer: lower(name), name, state: 'out', role: 'caller', video: !!video, facing: 'user' };
     drawWindow(); markButtons();
     const mic = await getMic();
     if (call !== c) { if (mic) mic.getTracks().forEach(t => t.stop()); return; }
     if (!mic) return finish(null);
     c.mic = mic;
     fillDevices(); // names show once the mic is allowed
-    const r = await api('call', { to: name, kind: 'ring', id: c.id });
+    if (video) { const cam = await getCam(); if (call !== c) { if (cam) cam.getTracks().forEach(t => t.stop()); return; } c.cam = cam; drawVideo(); }
+    const r = await api('call', { to: name, kind: 'ring', id: c.id, video: !!video });
     if (call !== c) return;
     if (!r.ok) return finish(null);
     c.rings = !(r.body && r.body.waiting); drawState(); // waiting: they aren't on, their phone got a notification
-    note(name, `Calling ${name}…`);
     ringLoop('out');
     c.giveUp = setTimeout(() => { if (call === c && c.state === 'out') { step('hangup'); finish('No answer'); } }, RING_MS);
   }
@@ -292,6 +351,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     if (!mic) { step('decline'); return finish('Missed call: no microphone'); }
     c.mic = mic;
     fillDevices(); // names show once the mic is allowed
+    if (c.video) { const cam = await getCam(); if (call !== c) { if (cam) cam.getTracks().forEach(t => t.stop()); return; } c.cam = cam; drawVideo(); }
     makePeer();
     step('accept');
   }
@@ -310,13 +370,14 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     clearInterval(c.ring); clearInterval(c.tick); clearInterval(c.meterT); clearTimeout(c.giveUp); clearTimeout(c.dropT);
     if (c.mic) c.mic.getTracks().forEach(t => t.stop());
     if (c.screen) c.screen.getTracks().forEach(t => t.stop());
+    stopCam(c);
     unwatch('call');
     if (c.pc) { try { c.pc.close(); } catch { /* closed */ } }
     if (c.audio) { c.audio.srcObject = null; c.audio.remove(); }
     if (c.meterCtx) c.meterCtx.close().catch(() => {});
     if (c.ui) c.ui.w.close();
     dock();
-    if (text) { note(c.name, text); if (err) toast(text, { err: true, ms: 6000 }); }
+    if (text && !/^(Call ended|Call cancelled|Declined|Missed call from)/.test(text)) toast(text, err ? { err: true, ms: 6000 } : {}); // the DM keeps a line for every call
     if (text && !err && c.state === 'out') tone([480, 360], { gap: .2, dur: .25, type: 'triangle', vol: .06 });
     markButtons();
   }
@@ -372,12 +433,12 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     const st = await grabScreen();
     if (!st) return;
     if (call !== c) { st.getTracks().forEach(t => t.stop()); return; }
+    if (c.cam) { stopCam(c); step('screen', { on: false, cam: true }); drawVideo(); }
     const track = st.getVideoTracks()[0];
     track.onended = () => { if (call === c && c.screen === st) stopCallScreen(); };
     await sender.replaceTrack(track).catch(() => {});
     c.screen = st;
     step('screen', { on: true });
-    note(c.name, 'You’re sharing your screen');
     drawState();
   }
   function stopCallScreen() {
@@ -606,7 +667,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
         call.ending = true; const old = call; call = null;
         clearInterval(old.ring); clearTimeout(old.giveUp);
         if (old.ui) old.ui.w.close();
-        call = { id: d.id, peer: from, name: d.from, state: 'in', role: 'callee', mic: old.mic };
+        call = { id: d.id, peer: from, name: d.from, state: 'in', role: 'callee', mic: old.mic, cam: old.cam, video: old.video, facing: 'user' };
         drawWindow(); markButtons();
         call.state = 'connecting'; drawState();
         const now = call;
@@ -619,10 +680,8 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
         return;
       }
       if (call && call.id === d.id) return; // the same call again, after a reconnect
-      if (call || vr) { api('call', { to: d.from, kind: 'busy', id: d.id }, { quiet: true }); note(d.from, `Missed call from ${d.from} (you were on another call)`); return; }
-      call = { id: d.id, peer: from, name: d.from, state: 'in', role: 'callee' };
-      if (!isFriendN(d.from)) openIM(d.from); // a friend's call is kept in the DMs: nothing opens over what you are doing
-      note(d.from, `${d.from} is calling…`);
+      if (call || vr) { api('call', { to: d.from, kind: 'busy', id: d.id }, { quiet: true }); toast(`📞 ${d.from} called while you were on another call.`); return; }
+      call = { id: d.id, peer: from, name: d.from, state: 'in', role: 'callee', video: !!(d.data && d.data.video), facing: 'user' };
       drawWindow(); markButtons();
       ringLoop('in');
       if (window.aero) window.aero.notify('im', d.from, 'is calling you on AeroChat');
@@ -662,9 +721,9 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       }
       case 'ice': return addIce(d.data);
       case 'screen': {
-        c.theirScreen = !!(d.data && d.data.on);
+        if (d.data && d.data.cam) { c.theirCam = !!d.data.on; if (c.theirCam) { c.theirScreen = false; unwatch('call'); } drawVideo(); return; }
+        c.theirScreen = !!(d.data && d.data.on); if (c.theirScreen) { c.theirCam = false; drawVideo(); }
         if (c.theirScreen && c.vtrack) watch('call', `${c.name}’s screen`, c.vtrack); else if (!c.theirScreen) unwatch('call');
-        note(c.name, c.theirScreen ? `${c.name} is sharing their screen` : `${c.name} stopped sharing`);
         return;
       }
       case 'decline': return finish(`${c.name} declined the call`);
@@ -697,10 +756,14 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       for (const p of vr.peers.values()) (await p.pc.getStats()).forEach(r => { if (r.type === 'inbound-rtp' && r.kind === 'audio') n += r.bytesReceived || 0; });
       return n;
     },
-    button(name) {
-      const b = el('button', { class: 'fbtn vc-call', title: 'Call: start a voice call', text: '📞', onclick: () => start(name) });
-      if (call && call.peer === lower(name)) b.classList.add('live');
-      return b;
+    buttons(name) { // at the top right of a DM, as in WhatsApp: video call, then voice call
+      const on = call && call.peer === lower(name), b = (icon, title, cls, video) => el('button', { type: 'button', class: 'dm-ic ' + cls + (on && !!call.video === video ? ' live' : ''), title, 'aria-label': title, onclick: e => { e.stopPropagation(); start(name, video); } }, svg(icon));
+      return [b('video', 'Video call', 'vc-vcall', true), b('phone', 'Voice call', 'vc-call', false)];
+    },
+    async framesIn() { // for tests: pictures of their camera received
+      if (!call || !call.pc) return 0;
+      let n = 0; (await call.pc.getStats()).forEach(r => { if (r.type === 'inbound-rtp' && r.kind === 'video') n += r.framesDecoded || 0; });
+      return n;
     },
     async bytesIn() { // for tests: audio bytes received so far
       if (!call || !call.pc) return 0;

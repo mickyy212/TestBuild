@@ -20,7 +20,7 @@ const STYLE = { b: false, i: false, u: false, size: 'm', font: 'Comic Sans MS', 
 async function say(to, text, style = STYLE) {
   await api('imtyping', { to });
   await wait(900 + Math.min(2500, text.length * 25));
-  await api('im', { to, text, style });
+  await api('dm', { to, text, style });
 }
 
 const HELP = 'Try typing: away · back · busy · invisible · fancy · emoji · invite · info · help. You can also Warn or Block me from the IM window buttons!';
@@ -67,7 +67,7 @@ function listen() {
         const ev = /event: (.*)/.exec(chunk), da = /data: (.*)/.exec(chunk);
         if (!ev) continue;
         const d = JSON.parse(da[1]);
-        if (ev[1] === 'im' && d.from !== NAME && !d.auto) { console.log(`IM from ${d.from}: ${d.text}`); reply(d.from, d.text).catch(() => {}); }
+        if (ev[1] === 'dm' && d.from !== NAME && !d.auto) { console.log(`IM from ${d.from}: ${d.text}`); reply(d.from, d.text).catch(() => {}); }
         if (ev[1] === 'warned') console.log(`warned by ${d.by || 'anonymous'}, level ${d.level}%`);
         if (ev[1] === 'kicked') { console.log('kicked'); process.exit(0); }
       }
@@ -87,6 +87,6 @@ function listen() {
   await api('status', { mood: 'Here to help you test IMs 🧪' });
   const info = await api('info', { name: TARGET });
   console.log(`${TARGET} online: ${info.body && info.body.online}`);
-  const first = await api('im', { to: TARGET, text: `Hi ${TARGET}! 👋 I’m TestBuddy, a test account. Reply to me and I’ll answer back. ${HELP}`, style: STYLE });
+  const first = await api('dm', { to: TARGET, text: `Hi ${TARGET}! 👋 I’m TestBuddy, a test account. Reply to me and I’ll answer back. ${HELP}`, style: STYLE });
   console.log(first.status === 202 ? 'Sent as an offline message.' : 'Sent live.');
 })();
