@@ -1,7 +1,7 @@
 {
   "name": "aerochat",
   "productName": "AeroChat",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "AeroChat desktop app",
   "main": "main.js",
   "author": "AeroChat",
@@ -37,6 +37,10 @@
       "artifactName": "AeroChat-Setup.exe"
     },
     "extraResources": [
+      {
+        "from": "mods",
+        "to": "mods"
+      },
       {
         "from": "../server.js",
         "to": "server/server.js"

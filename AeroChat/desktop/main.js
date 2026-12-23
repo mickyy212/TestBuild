@@ -21,6 +21,24 @@ const SERVER_JS = app.isPackaged
 
 let win = null, tray = null, quitting = false, toldAboutTray = false;
 let hostError = false;
+
+// Extras (from ChrisChat): movable windows, the media player and Bubble Pocket. Every .js file in the mods folder is added to the
+// chat page after it loads. They change only this window. The tray menu turns them off and on.
+const fs = require('fs');
+const MODS = app.isPackaged ? path.join(process.resourcesPath, 'mods') : path.join(__dirname, 'mods');
+const SETTINGS = () => path.join(app.getPath('userData'), 'desktop-settings.json');
+function readSettings() { try { return JSON.parse(fs.readFileSync(SETTINGS(), 'utf8')) || {}; } catch { return {}; } }
+function saveSettings(patch) { try { fs.writeFileSync(SETTINGS(), JSON.stringify({ ...readSettings(), ...patch }, null, 2)); } catch { /* not saved: back on next time */ } }
+const extrasOn = () => readSettings().extras !== false;
+function addExtras() {
+  if (!extrasOn() || !isChat(win.webContents.getURL(), SERVER)) return;
+  let files = [];
+  try { files = fs.readdirSync(MODS).filter(f => f.endsWith('.js')).sort(); } catch { return; }
+  for (const f of files) {
+    let code; try { code = fs.readFileSync(path.join(MODS, f), 'utf8'); } catch { continue; }
+    win.webContents.executeJavaScript(code).catch(e => console.log(`Extra ${f} failed: ${e.message}`));
+  }
+}
 let update = null; // { version }: a newer app is waiting on the server
 let hosting = null; // the running chat server, when this PC is the host
 
@@ -98,6 +116,8 @@ function createWindow() {
     win.loadFile(path.join(__dirname, 'offline.html'), { query: { server: SERVER } });
   });
 
+  win.webContents.on('dom-ready', addExtras);
+
   // Links open in the real browser; the window itself never leaves the chat.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (isWeb(url)) shell.openExternal(url);
@@ -131,6 +151,7 @@ function updateTray() {
     { type: 'separator' },
   ];
   if (update) items.push({ label: `Get the new version (${update.version})`, click: getUpdate }, { type: 'separator' });
+  items.push({ label: 'Extras: movable windows, media player, Bubble Pocket', type: 'checkbox', checked: extrasOn(), click: m => { saveSettings({ extras: m.checked }); showWindow(); loadChat(); } }, { type: 'separator' });
   if (hosting) items.push({ label: 'Hosting the chat for your friends', enabled: false }, { type: 'separator' });
   items.push({ label: hosting ? 'Quit (closes the chat for everyone)' : 'Quit', click: quitApp });
   tray.setContextMenu(Menu.buildFromTemplate(items));
