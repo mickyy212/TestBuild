@@ -84,6 +84,17 @@ send({ kind: 'swap', shares: 5, res: 'money', amt: 7000 }); { const q = land(), 
 send({ kind: 'swap', shares: 20, res: 'food', amt: 10 }); { const q = land(); A('extrade', { biz: za.id, n: 15, sell: true }); r = B('bizpitch', { pitch: q.id, yes: true }); check('gone if the owner sold them meanwhile', !!r.error && held('orin') === 10, r); home(); }
 za.win = null; r = send({ money: 5000, lockH: 24 }); { const q = land(); r = B('bizpitch', { pitch: q.id, yes: true }); check('the old pitch still works, in whole shares, and counts for the price', held('orin') === 15 && za.win && za.win.n === 5, [r.error, held('orin'), za.win]); home(); }
 
+{ // the owner calls the CEO and the offer back
+  S('nova').ships = S('nova').ships.filter(x => !x.mission); clock += 1000;
+  const go = () => { r = send({ kind: 'swap', shares: 2, res: 'titanium', amt: 50 }); return S('nova').ships.find(x => x.mission && x.mission.pitch === za.ceo.away); }, ho = held('orin');
+  let s = go(), q = E.pitch[za.ceo.away]; check('an offer is out', !!s && !!q, r); check('only the owner can recall it', !!B('bizrecall', { biz: za.id }).error && !q.done); clock += 1000; r = A('bizrecall', { biz: za.id });
+  check('recalled on the way: it turns around where it is', !r.error && q.done === 'recalled' && s.mission.back - clock <= 1001 && s.mission.leave <= clock, [r, s.mission]); check('not twice', !!A('bizrecall', { biz: za.id }).error);
+  clock += 5000; civ.tick(); check('soon home, and the CEO is free again', !s.mission && !za.ceo.away && !E.pitch[q.id], s.mission);
+  s = go(); q = E.pitch[za.ceo.away]; clock = s.mission.arrive + 1; civ.tick(); check('landed, the other player sees the offer and its business', B('hub').hub.exchange.ceo.open.some(o => o.biz === za.id && o.v), q);
+  r = A('bizrecall', { biz: za.id }); check('recalled after landing: gone for the other player', !r.error && !B('hub').hub.exchange.ceo.open.length && !!B('bizpitch', { pitch: q.id, yes: true }).error && held('orin') === ho, r); check('it flies the whole way home', Math.abs(s.mission.back - clock - s.mission.fly) < 5);
+  clock = s.mission.back + 1; civ.tick(); check('and can go out again', !za.ceo.away && !go().error && !!za.ceo.away, r); home(); S('nova').ships = S('nova').ships.filter(x => !x.mission);
+}
+
 CFG.lightStage = 36; check('stage 36: everything as before', !mine().co && mine().price === za.price && !!A('bizback', { biz: za.id, from: 'orin', n: 1 }).error);
 check('What’s new has the note', !!NEWS.find(x => x.id === 'shares37-1') && NEWS.find(x => x.id === 'shares37-1').points.every(t => /^[A-Z].{20,}[.!]$/.test(t)));
 

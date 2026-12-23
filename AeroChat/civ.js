@@ -1357,7 +1357,9 @@ function reap(planet, owner, p, t, got) {
   p.crop = null; p.planted = 0; p.ready = 0;
   const combined = Object.fromEntries(RES_KEYS.map(k => [k, (owner.res[k] || 0) + (got[k] || 0)]));
   if (on(10) && CROP_OLD[crop]) crop = cropLocked(planet, CROP_OLD[crop]) ? 'carrot' : CROP_OLD[crop];
-  if (!col.farmUp.includes('replant') || cropLocked(planet, crop) || !canPay(combined, CROPS[crop].seed)) return false;
+  if (!col.farmUp.includes('replant')) return false;
+  // col.reseed: the crop the owner picked for the Auto-Replanter. When it can't be planted right now, the same crop goes back in
+  crop = [on(37) && col.reseed, crop].find(c => c && get(CROPS, c) && !cropLocked(planet, c) && canPay(combined, CROPS[c].seed)); if (!crop) return false;
   pay(got, CROPS[crop].seed); // seeds come out of the harvest
   p.crop = crop; p.planted = t; p.ready = t + growMs(planet, crop);
   return true;
@@ -2496,6 +2498,20 @@ function ceoReturn(p, key, s, ms) {
   if (b && b.ceo && b.ceo.away === ms.pitch) b.ceo.away = null;
   if (q) { if (!q.done) logTo(key, '💼', `${b ? ceoOf(b).name : 'Your CEO'} is back home. Nobody took the pitch this time.`); delete E.pitch[ms.pitch]; }
 }
+function ceoRecall(key, biz) { // the owner calls the CEO home, on the way there or while the offer is open: nobody can take it any more
+  const E = exch(), b = get(E.biz, biz); if (!b || b.owner !== key) return 'That isn’t your business.';
+  const ceo = ceoOf(b), q = ceo.away && (E.pitch || {})[ceo.away], t = now(); if (!q) return `${ceo.name} is already home.`;
+  if (q.done || q.ends <= t) return `${ceo.name} is already flying home.`;
+  const ship = world.players[key].ships.find(x => x.id === q.ship), ms = ship && ship.mission, seen = q.opens <= t && ms && ms.arrived;
+  q.done = 'recalled';
+  if (ms && ms.pitch === q.id) {
+    if (ms.arrived) { ms.leave = t; ms.back = t + ms.fly; } // still flying: it turns around where it is
+    else { const out = Math.max(1000, t - ms.depart); ms.arrived = true; ms.arrive = t; ms.back = t + out; ms.leave = Math.min(t, ms.back - ms.fly); }
+  } else ceo.away = null;
+  logTo(key, '💼', `You called ${ceo.name} back. The offer for ${b.name} is off, and the CEO is flying home.`);
+  if (seen) { logTo(q.host, '💼', `${world.players[key].name} took back the offer for ${b.name}. ${ceo.name} is flying home.`); notify(q.host, 'civ', { kind: 'ceogone', planet: q.planet }); }
+  return null;
+}
 function pitchAnswer(key, id, yes) {
   const E = exch(), q = (E.pitch || {})[String(id || '')], t = now();
   if (!q || q.host !== key || q.done || !(q.opens <= t && q.ends > t)) return 'That offer isn’t open any more.';
@@ -3254,7 +3270,7 @@ function ceoView(key) { // stage 34: your businesses' CEOs, your idle Liners, th
     liners: p.ships.filter(s => s.cls === 'tourist' && !s.mission && s.hp > 0 && world.planets[s.at]).map(s => ({ id: s.id, name: s.name, at: pn(s.at) })),
     to: Object.entries(world.players).filter(([k]) => k !== key).flatMap(([k, o]) => o.colonies.filter(id => world.planets[id] && world.planets[id].colony).map(id => ({ id, name: pn(id), owner: o.name }))),
     held: Object.entries((p.ex && p.ex.pitch) || {}).filter(([id, q]) => q.until > t && E.biz[id]).map(([id, q]) => ({ biz: id, name: E.biz[id].name, n: q.n / (isCo(E.biz[id]) ? CFG.co37.unit : 1), until: q.until, lock: q.lock > t ? q.lock : null })),
-    open: Object.values(E.pitch || {}).filter(q => q.host === key && !q.done && q.opens <= t && q.ends > t && E.biz[q.biz]).map(q => ({ id: q.id, name: E.biz[q.biz].name, ceo: ceoOf(E.biz[q.biz]).name, planet: pn(q.planet), planetId: q.planet, ...(on(37) ? { v: visitorsAt(q.planet, key).find(v => v.pitch && v.pitch.id === q.id) } : {}) })),
+    open: Object.values(E.pitch || {}).filter(q => q.host === key && !q.done && q.opens <= t && q.ends > t && E.biz[q.biz]).map(q => ({ id: q.id, biz: q.biz, name: E.biz[q.biz].name, ceo: ceoOf(E.biz[q.biz]).name, planet: pn(q.planet), planetId: q.planet, ...(on(37) ? { v: visitorsAt(q.planet, key).find(v => v.pitch && v.pitch.id === q.id) } : {}) })),
   };
 }
 function dealsView(key) { // the takeover picker, the cost of a new business, offers and bidding wars
@@ -4076,7 +4092,7 @@ function colonyView(planet, viewerKey) {
   const v = {
     planet: planetView(planet, viewerKey), own, owner: col.ownerName, ownerKey: col.owner, founded: col.founded, theme: col.theme || 'day',
     pop: round(col.pop, 2), buildings: col.buildings.map(b => ({ id: b.id, kind: b.kind, level: b.level, done: b.done, started: b.started, dep: b.dep ?? null, ...(own && on(26) && b.top > b.level ? { againMs: buildMs(b.kind, b.level + 1, modsOf(col.owner), b.top) } : {}), ...(own && on(32) && !BUILD[b.kind].decor && b.level >= CFG.maxLevel ? { ...(b.level < CFG.top32 ? { up: upCost(b.kind, b.level + 1), upMs: buildMs(b.kind, b.level + 1, modsOf(col.owner)) } : {}), ...(b.lapse ? { lapse: 1 } : {}) } : {}) })),
-    plots: col.plots.map(p => { const w = wiltAt(planet, p); return { crop: p.crop, planted: p.planted, ready: p.ready, wilt: w === Infinity ? null : w }; }), farmUp: col.farmUp, derived: d, t: col.t,
+    plots: col.plots.map(p => { const w = wiltAt(planet, p); return { crop: p.crop, planted: p.planted, ready: p.ready, wilt: w === Infinity ? null : w }; }), farmUp: col.farmUp, ...(on(37) ? { reseed: col.reseed || '' } : {}), derived: d, t: col.t,
     docked: dockedAt(planet).map(s => ({ id: s.id, cls: s.cls, name: s.name, paint: s.paint })),
     invasion: inv ? { ...invasionView(inv), ...(own && on(8) ? { plan: raidPlan(inv) } : {}) } : null,
     trophies: (world.players[col.owner] || {}).trophies || {},
@@ -4235,6 +4251,7 @@ function staticView() {
     const { museum: _, ...skies } = THEMES; S.THEMES = skies;
   }
   S.FACTIONS = each(FACTIONS, f => { const { profile, counters, buildDef, immuneOn, counterHint, ...old } = f; return on(3) ? { ...f, counterHint: hintOf(f) } : old; });
+  if (on(37)) S.FARM_UP = { ...FARM_UP, replant: { ...FARM_UP.replant, desc: 'Harvested plots plant themselves again with the crop you pick, and ripe crops are brought in just before they wilt.' } };
   if (!on(4)) {
     S.CROPS = each(CROPS, ({ window, ...c }) => c);
     S.BUILD = { ...BUILD, storage: { ...BUILD.storage, desc: 'Holds more between visits, so less goes to waste.' } };
@@ -4561,6 +4578,14 @@ function play(key, name, body) {
       }
       save();
       return ok(key, planet, { planted });
+    }
+    case 'reseed': { // what the Auto-Replanter plants: { crop }, or no crop for the same one again
+      [planet, e] = ownColony(key, body.planet); if (e) return e;
+      const col = planet.colony, crop = String(body.crop || '');
+      if (!on(37)) return err('Unknown request.');
+      if (!col.farmUp.includes('replant')) return err('This colony has no Auto-Replanter yet.');
+      if (crop) { if (!get(CROPS, crop)) return err('Unknown seed.'); const locked = cropLocked(planet, crop); if (locked) return err(locked); col.reseed = crop; } else delete col.reseed;
+      save(); return ok(key, planet, {});
     }
     case 'harvest': {
       [planet, e] = ownColony(key, body.planet); if (e) return e;
@@ -4988,6 +5013,11 @@ function play(key, name, body) {
     case 'bizceo': case 'bizpitch': { // stage 34: send your business's CEO on a Liner with a pitch: { biz, ship, planet, money, lockH } / answer one: { pitch, yes }
       if (!on(34)) return err('Unknown request.');
       const e = t === 'bizceo' ? ceoSend(key, body) : pitchAnswer(key, body.pitch, !!body.yes); if (e) return err(e);
+      save(); return ok(key, null);
+    }
+    case 'bizrecall': { // call a CEO and the offer back: { biz }
+      if (!on(37)) return err('Unknown request.');
+      const e = ceoRecall(key, String(body.biz || '')); if (e) return err(e);
       save(); return ok(key, null);
     }
     case 'bizback': { // stage 37: the owner buys shares back from a player: { biz, from, n }

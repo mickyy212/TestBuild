@@ -133,6 +133,9 @@ app.whenReady().then(async () => {
   await p.js(`const a = document.querySelector('.cv-mkt .cv-buyn'); window.boxBefore = a; a.focus(); a.value = '37'; a.dispatchEvent(new Event('input'));`); civ._spawn(orin, 'crystal'); Object.assign(W.players.orin.res, { metal: 500 });
   const offer = civ.api('orin', 'Orin', { type: 'civ.tradeoffer', give: { metal: 10 }, want: { food: 10 } }); check(offer.code === undefined || offer.code === 200, 'another player posts a trade ' + JSON.stringify(offer).slice(0, 80)); await wait(1600); check(await p.js(`return document.activeElement === window.boxBefore && window.boxBefore.isConnected && window.boxBefore.value === '37';`), 'typing isn’t interrupted by another player’s trade');
   await p.js(`document.activeElement.blur();`); check(await p.until(`!window.boxBefore.isConnected`, 4000), 'and the redraw comes when you stop typing');
+  // the Auto-Replanter's crop
+  { const fu = home.colony.farmUp; home.colony.farmUp = [...fu, 'replant']; check(await openTab('Farm', '.cv-reseed select'), 'Farm: the Auto-Replanter’s crop can be picked'); await p.js(`const s = document.querySelector('.cv-reseed select'); s.value = 'moonberry'; s.dispatchEvent(new Event('change'));`); await wait(900);
+    check(home.colony.reseed === 'moonberry' && await p.js(`return document.querySelector('.cv-reseed select').value === 'moonberry';`), 'the pick is kept'); const b = await fits(); check(!b, 'Farm fits ' + b); await p.js(`document.querySelector('.cv-reseed').scrollIntoView({ block: 'center' });`); await p.shot('reseed'); home.colony.farmUp = fu; delete home.colony.reseed; }
   // Mining
   check(await openTab('Mining', '.cv-mine .cv-row select') && !await scenery(), 'Mining opens'); bad3 = await fits() + await inside(); check(!bad3, 'Mining fits ' + bad3); await p.shot('mining');
   const pit = home.colony.buildings.find(b => b.kind === 'mine'); const want = home.deposits.findIndex((d, i) => i !== pit.dep);

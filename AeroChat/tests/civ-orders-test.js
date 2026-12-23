@@ -99,6 +99,14 @@ fresh(); build('nova', lean); quiet(); N('state'); pl('nova').res.food = 5 * E()
 { // two colonies, one stockpile: the one without a farm does not starve, and the other does not eat everything first
   fresh(); build('nova', lean); quiet(); const two = Object.values(W.planets).find(p => !p.colony); two.explored = true; two.type = home.type; two.deposits = home.deposits; two.colony = JSON.parse(JSON.stringify(home.colony)); pl('nova').colonies.push(two.id); N('state'); pl('nova').res.food = 10 * E(); clock += 10 * H; N('state'); check('two colonies share what there is', near(home.colony.pop, two.colony.pop, 1.5) && home.colony.hungry > 0 && two.colony.hungry > 0, [home.colony.pop, two.colony.pop]); pl('nova').colonies.pop(); two.colony = null; }
 fresh(); build('nova'); home.colony.plots = [{ crop: null }, { crop: null }]; check('Moonberries are still sold (they make Science)', !N('plant', { planet: home.id, plot: 0, crop: 'moonberry' }).error && !N('plant', { planet: home.id, plot: 1, crop: 'carrot' }).error);
+{ // the owner picks what the Auto-Replanter plants
+  const stage = CFG.lightStage; CFG.lightStage = 37; fresh(); build('nova', FARM); quiet(); N('state'); home.colony.farmUp = []; const all = () => N('harvest', { planet: home.id, plot: 'all' }), ripe = () => { home.colony.plots = [0, 1, 2].map(() => ({ crop: 'carrot', planted: clock - H, ready: clock - 1 })); }, now3 = c => home.colony.plots.slice(0, 3).every(p => p.crop === c);
+  check('no pick without the upgrade', !!N('reseed', { planet: home.id, crop: 'corn' }).error); home.colony.farmUp = ['replant']; pl('nova').res.food = 1000;
+  ripe(); all(); check('no pick: carrots stay carrots', now3('carrot')); check('unknown seeds are refused', !!N('reseed', { planet: home.id, crop: 'constructor' }).error);
+  let q = N('reseed', { planet: home.id, crop: 'corn' }); check('corn can be picked, and the page knows', !q.error && home.colony.reseed === 'corn'); ripe(); all(); check('carrots become corn at the harvest', now3('corn'));
+  ripe(); clock += 20 * H; civ._settle(home); check('also when it harvests by itself', now3('corn'));
+  home.colony.reseed = 'crystalflower'; pl('nova').res.minerals = 0; pl('nova').res.food = 1000; ripe(); all(); check('seeds too dear: the same crop again', now3('carrot')); N('reseed', { planet: home.id, crop: '' }); check('back to the same crop', !home.colony.reseed); CFG.lightStage = stage;
+}
 home.colony.plots = [{ crop: 'starfruit', planted: clock - H, ready: clock - 1 }, { crop: 'moonberry', planted: clock - H, ready: clock - 1 }]; home.colony.farmUp = ['replant']; f0 = pl('nova').res.food; r = N('harvest', { planet: home.id, plot: 'all' }); check('Starfruit and Moonberries harvest as before, and the Auto-Replanter keeps them', !r.error && r.got.energy > 0 && r.got.science > 0 && home.colony.plots.map(x => x.crop).join() === 'starfruit,moonberry', r.error || home.colony.plots);
 
 // ---------- saving, and switching it off ----------

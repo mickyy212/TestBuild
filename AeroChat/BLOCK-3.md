@@ -48,3 +48,9 @@ Settings: `co37` in `civ.js`. Lowering `CFG.lightStage` to 36 switches it off. T
 - The desktop app refused cameras: `desktop/main.js` allows them now, so PCs need a new installer for video (browsers and phones don't).
 - No TURN relay is set up, so calls can fail on some mobile networks.
 - Test: `ui-dmcall-test`.
+
+## Replanter, CEO offers on the Exchange, Recall
+
+- The Auto-Replanter plants the crop picked on the Farm page (`civ.reseed`, `col.reseed`), from each plot's next harvest. Without a pick, or when the seeds cost too much, the same crop goes back in.
+- CEO offers show under their business on the Exchange, with Accept and Decline. Owners also send the CEO from there.
+- `civ.bizrecall { biz }`: the owner takes an open offer back. A CEO still on the way turns around; one who has landed flies the whole way home.

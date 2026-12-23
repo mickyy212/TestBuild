@@ -3,6 +3,14 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
+  {
+    id: 'ceorecall-1', at: Date.parse('2026-12-23T01:38:00Z'), icon: '💼', title: 'CEO offers on the Exchange, and Recall',
+    points: ['An offer from a CEO now shows on the Exchange under the business it is for. You can accept or decline it right there.', 'Owners can send their CEO from there too, and press Recall to take an offer back before it is accepted.'],
+  },
+  {
+    id: 'reseed-1', at: Date.parse('2026-12-23T01:34:00Z'), icon: '🔁', title: 'Pick what the Auto-Replanter plants',
+    points: ['On the Farm page you can now choose any crop you have unlocked for the Auto-Replanter. It starts with each plot’s next harvest.'],
+  },
   { // voice calls in DMs.
     id: 'dmcall-1', at: Date.parse('2026-12-23T01:22:00Z'), icon: '📞', title: 'Voice and video calls in your DMs, and no more TCs',
     points: [
