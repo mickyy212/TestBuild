@@ -500,6 +500,7 @@
   let lostToast = false;
   function connect() {
     if (S.es) S.es.close();
+    if (window.AeroExtrasPC) AeroExtrasPC.state = S; // for Bubble Pocket when it is switched on later
     const es = S.es = new EventSource('/events?s=' + encodeURIComponent(S.session));
     const on = (ev, fn) => es.addEventListener(ev, e => { if (S.es === es) fn(JSON.parse(e.data)); });
     on('hello', onHello);
@@ -1508,7 +1509,7 @@
     if (t !== null) api('topic', { text: t });
   };
   $('inviteBtn').onclick = () => openInvite();
-  function setMuteIcon() { $('muteBtn').textContent = S.settings && S.settings.prefs.muted ? '🔇' : '🔊'; }
+  function setMuteIcon() { const m = !!(S.settings && S.settings.prefs.muted); $('muteBtn').textContent = m ? '🔇' : '🔊'; if (window.AeroExtrasPC) AeroExtrasPC.muted = m; }
   $('muteBtn').onclick = () => { S.settings.prefs.muted = !S.settings.prefs.muted; setMuteIcon(); saveSettings(); };
 
   // ---------- me panel & status ----------
@@ -2390,6 +2391,8 @@
       p.append(
         el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', checked: S.settings.prefs.timestamps, onchange: e => { S.settings.prefs.timestamps = e.target.checked; document.body.classList.toggle('nots', !e.target.checked); saveSettings(); } }), 'Show timestamps'),
         el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', id: 'petsInChatIn', checked: S.settings.prefs.petsInChat !== false, onchange: e => { S.settings.prefs.petsInChat = e.target.checked; drawChatPets(true); saveSettings(); } }), 'Show pets in chat'),
+        ...(window.AeroExtrasPC && AeroExtrasPC.can ? [['pocket', 'Bubble Pocket: your pet on a little screen (on this computer)'], ['player', 'Media player bar (on this computer)']] : []).map(([k, t]) =>
+          el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', id: k + 'In', checked: AeroExtrasPC.on(k), onchange: e => AeroExtrasPC.set(k, e.target.checked) }), t)),
         el('div', { class: 'row' }, el('span', { text: 'Show me as idle after' }), idleSel),
         el('div', { class: 'row', style: { marginTop: '10px' } }, el('span', { text: 'Light or dark' }), (() => {
           const t = el('select', { id: 'themeSel' }, [['auto', 'Auto (dark at night)'], ['light', 'Light'], ['dark', 'Dark']].map(([v, x]) => el('option', { value: v, text: x })));

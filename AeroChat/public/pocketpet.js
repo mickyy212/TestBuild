@@ -1,4 +1,4 @@
-// ChrisChat UI mod: "Bubble Pocket", a classic virtual-pet LCD for your real pet, in the pet corner of the chat.
+// From ChrisChat, loaded by pcextras.js: "Bubble Pocket", a classic virtual-pet LCD for your real pet, in the pet corner of the chat.
 // An original design (no other product's name or characters). Click the icons and the choices on the screen.
 // Real: your pet, its Food/Fun/Energy, sleep and sickness come from the server; Feed, Play (wins give a toy),
 // Medicine, Clean and Wake are real care actions; Visit pats or treats the pets of people in your room (real too).
@@ -10,21 +10,27 @@
   const KEY = 'ccPocket', MIN = 60000, H = 60 * MIN;
   const st = Object.assign({ open: true, x: null, y: null, sound: true, lights: true, poops: 0, poopAt: Date.now(), poopFrom: 0,
     sickAt: 0, call: null, mistakes: 0, disc: 0, naughty: false, born: Date.now() }, (() => { try { return JSON.parse(localStorage[KEY] || '{}'); } catch { return {}; } })());
+  const shown = () => !window.AeroExtrasPC || AeroExtrasPC.on('pocket'); // the switch in Preferences
   const save = () => { try { localStorage[KEY] = JSON.stringify(st); } catch { /* private mode */ } };
 
   // ---------- the real pet: session and live updates from the page's own connection ----------
   let session = null, eco = null, petCat = null, myName = '', room = '', people = [], roomPet = null;
   const take = (ev, fn) => e => { try { fn(JSON.parse(e.data)); } catch { /* ignore */ } };
   const OrigES = window.EventSource;
-  const ES = function (url, opts) {
-    const es = new OrigES(url, opts), m = /[?&]s=([^&]+)/.exec(String(url));
-    if (m) session = decodeURIComponent(m[1]);
+  let heard = false; // is it listening to the page's connection yet?
+  const listen = es => {
+    heard = true;
     es.addEventListener('hello', take('hello', d => { if (d.me && d.me.eco) eco = d.me.eco; petCat = d.petCat || petCat; draw(); }));
     es.addEventListener('eco', take('eco', d => { eco = d; draw(); }));
     es.addEventListener('hello', take('hello', d => { if (d.me) myName = d.me.name || myName; }));
     es.addEventListener('room', take('room', d => { room = d.room; people = []; }));
     es.addEventListener('roompet', take('roompet', d => { roomPet = { ...(roomPet || {}), ...d }; if (d.name && (!st.pebble || st.pebble.name !== d.name)) { st.pebble = { name: d.name, species: d.species, color: d.color }; save(); } }));
     es.addEventListener('people', take('people', d => { if (!room || d.room === room) people = d.list || []; }));
+  };
+  const ES = function (url, opts) {
+    const es = new OrigES(url, opts), m = /[?&]s=([^&]+)/.exec(String(url));
+    if (m) session = decodeURIComponent(m[1]);
+    listen(es);
     return es;
   };
   ES.prototype = OrigES.prototype; ES.CONNECTING = 0; ES.OPEN = 1; ES.CLOSED = 2;
@@ -76,7 +82,7 @@
   }
   let actx = null;
   function beep(n = 1) {
-    if (!st.sound) return;
+    if (!st.sound || document.hidden || (window.AeroExtrasPC && AeroExtrasPC.muted)) return; // quiet when the chat is muted or not on screen
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       for (let i = 0; i < n; i++) {
@@ -528,14 +534,20 @@
     if (b && b.dataset.k) { beep(1); return pick(b.dataset.k); }
     if (e.target === cv && screen === 'pet') { const h = document.getElementById('habitat'); if (h && h.onclick) h.onclick(); } // the pet itself opens My Pet
   });
-  setInterval(() => {
+  function live() {
+    { // switched on in Preferences after the sign-on: take over what the page already knows
+      const S = window.AeroExtrasPC && AeroExtrasPC.state;
+      if (S && S.es && !heard) { session = S.session; petCat = petCat || S.petCat || null; myName = myName || (S.me && S.me.name) || ''; room = room || S.room || ''; if (!people.length) people = S.peopleList || []; roomPet = roomPet || S.roomPet || null; listen(S.es); care('view').then(draw); }
+    }
     const pod = document.querySelector('.pet-pod'), so = document.getElementById('signon');
-    const inChat = !!(pod && C() && session && so && getComputedStyle(so).display === 'none');
-    if (!eco && session && frame % 15 === 0) care('view').then(draw); // the connection was made before this mod loaded
+    const inChat = !!(shown() && pod && C() && session && so && getComputedStyle(so).display === 'none');
+    if (shown() && !eco && session && frame % 15 === 0) care('view').then(draw); // the connection was made before this mod loaded
     if (inChat && box.parentNode !== pod) { pod.prepend(box); document.documentElement.classList.add('cc-pocket'); }
     if (!inChat && box.isConnected) { box.remove(); document.documentElement.classList.remove('cc-pocket'); }
     frame++;
-    if (frame % 10 === 0) tick();
+    if (inChat && frame % 10 === 0) tick();
     draw();
-  }, 1000);
+  }
+  setInterval(live, 1000);
+  addEventListener('aero-pcextras', live);
 })();

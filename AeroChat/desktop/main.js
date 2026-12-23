@@ -22,7 +22,7 @@ const SERVER_JS = app.isPackaged
 let win = null, tray = null, quitting = false, toldAboutTray = false;
 let hostError = false;
 
-// Extras (from ChrisChat): movable windows, the media player and Bubble Pocket. Every .js file in the mods folder is added to the
+// Extras (from ChrisChat): movable windows. The media player and Bubble Pocket come with the page (public/pcextras.js). Every .js file in the mods folder is added to the
 // chat page after it loads. They change only this window. The tray menu turns them off and on.
 const fs = require('fs');
 const MODS = app.isPackaged ? path.join(process.resourcesPath, 'mods') : path.join(__dirname, 'mods');
@@ -151,7 +151,7 @@ function updateTray() {
     { type: 'separator' },
   ];
   if (update) items.push({ label: `Get the new version (${update.version})`, click: getUpdate }, { type: 'separator' });
-  items.push({ label: 'Extras: movable windows, media player, Bubble Pocket', type: 'checkbox', checked: extrasOn(), click: m => { saveSettings({ extras: m.checked }); showWindow(); loadChat(); } }, { type: 'separator' });
+  items.push({ label: 'Extras: movable windows', type: 'checkbox', checked: extrasOn(), click: m => { saveSettings({ extras: m.checked }); showWindow(); loadChat(); } }, { type: 'separator' });
   if (hosting) items.push({ label: 'Hosting the chat for your friends', enabled: false }, { type: 'separator' });
   items.push({ label: hosting ? 'Quit (closes the chat for everyone)' : 'Quit', click: quitApp });
   tray.setContextMenu(Menu.buildFromTemplate(items));

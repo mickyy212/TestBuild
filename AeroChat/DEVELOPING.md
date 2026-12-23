@@ -77,6 +77,14 @@ The same page file, downloaded in 5-second runs:
   - A new address means signing in again. On phones: add the app again and turn notifications back on.
   - The server has little memory: check that Caddy fits.
 
+## PC extras: Bubble Pocket and the media player (from ChrisChat)
+- `public/pcextras.js` loads them on computers (browser and desktop app, any version). On by default. The switches in Preferences > General are kept per computer in `localStorage.aeroPcExtras`. Phones and tablets never download them.
+- It writes its script tags while the page loads, before `app.js`: `pocketpet.js` wraps `EventSource` to hear the page's own connection. Switched on later, it takes over from `AeroExtrasPC.state`.
+- `mediaplayer.js` drives the page's own music (`menu.js`), so the `.ph-music` disc stays in the page, hidden while `html.cc-bar` is set. In Star Colonies the bar is covered, so the disc comes back there. `playlist.js` has the 16 songs; its `ORIGINAL` must match `VIDEO` in `menu.js`.
+- Bubble Pocket's food, play, medicine and cleaning are real pet care. Its poops, discipline, bed and friend scores stay on that computer, shared by everyone who signs on there.
+- They used to be in `desktop/mods`. Don't put them back there, or the app would load them twice.
+- Test: `ui-pcextras-test` (port 8878). It uses a stand-in for YouTube, and must open the page without `?quiet` (that skips the music).
+
 ## Gotchas that cost time before
 - Cloud session: `node tools/cloud-setup.js` sets up the tests in one go.
 - PDF viewer (DM "View" button): pdf.js 4.10.38 lives in `public/art/pdfjs-lib.png` + `pdfjs-worker.png` (really .mjs files; the /art route serves new files without a restart). The page fetches them and imports from blob URLs, so the CSP has `blob:` in script-src + `worker-src blob:`. Test: ui-pdf-test (port 8806). If server.js is ever changed anyway, a proper /pdfjs/ route would be cleaner.

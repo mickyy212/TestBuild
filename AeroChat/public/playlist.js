@@ -1,4 +1,4 @@
-// ChrisChat UI mod: the background music plays a shuffled playlist of aero-vibes tracks instead of one song,
+// From ChrisChat, loaded by pcextras.js with the media player: the background music plays a shuffled playlist of aero-vibes tracks instead of one song,
 // shows the song's title, has a ⏭ button, and skips any track YouTube won't play here.
 // Works by adjusting the page's own YouTube player as it is made, so ♪ On/Off, volume and mute still work.
 (() => {

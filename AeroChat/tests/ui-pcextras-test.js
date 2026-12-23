@@ -1,0 +1,77 @@
+// Bubble Pocket and the media player on the page (public/pcextras.js): on by default, switches in Preferences, both layouts, Star Colonies, mute, not on phones.
+// YouTube is a stand-in here, so this doesn't show that real songs play. Port 8878. Shots px-*.png
+process.env.PORT = '8878'; process.env.AEROCHAT_TEST_SIGNUP = '1';
+const { app, BrowserWindow, session } = require('electron');
+const fs = require('fs'), path = require('path');
+const OUT = process.env.SHOTS || path.join(__dirname, '..'), DATA = path.join(__dirname, 'testdata-uipcx'); fs.rmSync(DATA, { recursive: true, force: true });
+const chat = require('../server.js'), B = 'http://127.0.0.1:8878', errors = [];
+let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; }, wait = ms => new Promise(r => setTimeout(r, ms));
+process.on('unhandledRejection', e => { console.log('CRASH ' + e.stack); app.exit(1); });
+const YT = `window.YT = { Player: function (el, o) { const s = { st: 2, i: 0, t: 5, list: [o.videoId, ...String(o.playerVars.playlist).split(',')] }; window.ytSim = s; const ch = () => o.events.onStateChange({ data: s.st });
+  Object.assign(this, { getPlayerState: () => s.st, playVideo() { s.st = 1; ch(); }, pauseVideo() { s.st = 2; ch(); }, nextVideo() { s.i = (s.i + 1) % s.list.length; s.st = 1; ch(); }, previousVideo() { s.i = Math.max(0, s.i - 1); ch(); },
+    seekTo(t) { s.t = t; }, getCurrentTime: () => s.t, getDuration: () => 100, getVideoData: () => ({ title: 'Song ' + s.list[s.i], video_id: s.list[s.i] }), getPlaylist: () => s.list, setVolume(v) { s.vol = v; }, mute() { s.m = 1; }, unMute() { s.m = 0; }, setShuffle() {}, setLoop() {} });
+  setTimeout(() => o.events.onReady({}), 20); } }; window.onYouTubeIframeAPIReady();`;
+app.whenReady().then(async () => {
+  await chat.start({ dataDir: DATA, log() {} });
+  const open = async (part, size, ua) => {
+    const ses = session.fromPartition(part), got = []; ses.setPermissionRequestHandler((_w, _p, cb) => cb(false));
+    ses.protocol.handle('https', () => new Response(YT, { headers: { 'Content-Type': 'text/javascript' } }));
+    ses.webRequest.onBeforeRequest((d, cb) => { got.push(d.url); cb({}); });
+    const w = new BrowserWindow({ ...size, show: false, webPreferences: { offscreen: true, backgroundThrottling: false, partition: part } });
+    if (ua) w.webContents.setUserAgent(ua);
+    w.webContents.on('console-message', e => { if (e.level === 'error') errors.push(`${e.message} (${e.sourceId}:${e.lineNumber})`); });
+    const js = c => w.webContents.executeJavaScript(`(async () => { try { ${c} } catch (e) { return 'STEPERR: ' + e.message; } })()`, true).then(r => { if (String(r).startsWith('STEPERR')) console.log(r); return r; });
+    const until = async (c, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await js(`return !!(${c});`) === true) return true; await wait(100); } return false; };
+    const shot = async n => { await wait(600); fs.writeFileSync(path.join(OUT, `px-${n}.png`), (await w.webContents.capturePage()).toPNG()); };
+    await w.loadURL(B + '/'); await until(`document.querySelector('.genter')`); await js(`document.querySelector('.genter').click();`); await until(`!document.querySelector('.ph-gate')`); // not ?quiet: that page has no music
+    return { w, js, until, shot, got };
+  };
+  const signUp = (p, n) => p.js(`modeBtn.click(); nameIn.value='${n}'; pwIn.value='bubbles1'; pw2In.value='bubbles1'; signonBtn.click();`).then(() => p.until(`app.classList.contains('on') && document.querySelector('#rooms li')`));
+  const closeAll = p => p.js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
+  const fits = `(() => { const r = ccPlayer.getBoundingClientRect(), cols = [...document.querySelectorAll('#app > .col')].filter(c => c.offsetWidth).map(c => c.getBoundingClientRect()), m = msgIn.getBoundingClientRect();
+    return r.height === 70 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && m.width > 100 && cols.length > 1 && cols.every(c => c.bottom <= r.top + 1 && c.height > 200); })()`;
+  const d = await open('pcxa', { width: 1200, height: 800 });
+  check(await d.js(`return !document.documentElement.classList.contains('cc-bar') && !document.querySelector('#ccPocket');`), 'sign-on screen: no bar and no Bubble Pocket');
+  check(await signUp(d, 'Nova'), 'signs on'); await wait(1200); await closeAll(d);
+  check(await d.until(`document.querySelector('.pet-pod #ccPocket') && ccPocket.offsetHeight > 60 && habitat.offsetHeight === 0`), 'Bubble Pocket is on by default, in the pet corner');
+  check(await d.until(`document.querySelector('#app > #ccPlayer')`) && await d.until(fits), 'the player bar is on by default and covers nothing');
+  check(await d.js(`return getComputedStyle(document.querySelector('.ph-music')).display === 'none';`), 'the bar replaces the music disc'); await d.shot('default');
+  // Bubble Pocket: every icon answers, and it knows the real pet
+  check(await d.js(`for (const b of ccPocket.querySelectorAll('[data-k]')) { b.click(); await new Promise(r => setTimeout(r, 60)); } ccPocket.querySelector('[data-k=stats]').click(); return ccPocket.querySelector('.cc-menu').childElementCount > 0;`), 'Bubble Pocket: the icons open their screens'); await d.shot('stats');
+  // food given there is real: the server's own copy of the pet changes
+  const petNow = () => JSON.stringify(chat._accounts.get('nova'));
+  const snack = async () => { const was = petNow(); await d.js(`ccPocket.querySelector('[data-k=feed]').click(); await new Promise(r => setTimeout(r, 100)); [...ccPocket.querySelectorAll('.cc-menu button')].find(b => /Snack/.test(b.textContent)).click();`); await wait(700); const a = JSON.parse(was), b = JSON.parse(petNow()); for (const x of [a, b]) delete x.lastSeen; return JSON.stringify(a) !== JSON.stringify(b); };
+  await d.js(`ccPocket.querySelector('.cc-menu .back')?.click();`); check(await snack(), 'Bubble Pocket: a snack is real');
+  // the player
+  check(await d.until(`window.ytSim && ytSim.st === 1 && document.querySelector('.mp-st').textContent === 'Playing' && /^Song /.test(document.querySelector('.mp-ti').textContent)`), 'player: the music that starts after Enter shows as playing, with its title');
+  check(await d.js(`return new Set(ytSim.list).size;`) === 16, 'player: 16 different songs');
+  check(await d.js(`const a = ytSim.i; document.querySelector('.mp-next').click(); return ytSim.i === a + 1;`), 'player: next song');
+  check(await d.js(`const v = document.querySelector('.mp-vol'); v.value = 25; v.dispatchEvent(new Event('input')); return ytSim.vol == 25 && JSON.parse(localStorage.aeroMusic).vol == 25;`), 'player: the volume is used and saved');
+  await d.js(`document.querySelector('.mp-pp').click();`); check(await d.until(`ytSim.st === 2`), 'player: pauses');
+  // mute
+  check(await d.js(`muteBtn.click(); const a = AeroExtrasPC.muted; muteBtn.click(); return a === true && AeroExtrasPC.muted === false;`), 'the chat’s mute button quiets Bubble Pocket');
+  // the admin's other layout, dark, and a small window
+  await d.js(`AeroDC.set(true);`); await wait(900); check(await d.until(fits), 'new layout: the bar fits'); await d.shot('newlayout'); await d.js(`AeroDC.theme('dark');`); await d.shot('newlayout-dark'); await d.js(`AeroDC.theme('light'); AeroDC.set(false);`);
+  d.w.setContentSize(960, 640); await wait(900); check(await d.until(fits.replace('c.height > 200', 'c.height > 80')), 'small window: the bar fits'); await d.shot('small'); d.w.setContentSize(1200, 800); await wait(600);
+  // Star Colonies: the disc is back, so music can still be paused there
+  await d.js(`coloniesBtn.click();`); check(await d.until(`document.querySelector('#galaxy.on') && !document.documentElement.classList.contains('cc-bar') && document.querySelector('.ph-music').offsetWidth > 0`), 'Star Colonies: the small music disc is there'); await d.shot('colonies');
+  d.w.webContents.reload(); await wait(500); check(await d.until(`app.classList.contains('on') && document.querySelector('#ccPlayer') && document.querySelector('#ccPocket')`, 12000), 'both are back after a reload'); await wait(1200); await closeAll(d);
+  // the switches: at once, and kept
+  await d.js(`prefsBtn.click(); document.querySelector('[data-t=general]').click();`); check(await d.js(`return pocketIn.checked && playerIn.checked;`), 'Preferences has both switches, on'); await d.shot('prefs');
+  await d.js(`pocketIn.click(); playerIn.click();`);
+  check(await d.until(`!document.querySelector('#ccPocket') && !document.querySelector('#ccPlayer') && habitat.offsetHeight > 0 && document.querySelector('.ph-music').offsetWidth > 0`), 'off: the usual pet picture and music disc are back'); await closeAll(d); await d.shot('off');
+  d.got.length = 0; d.w.webContents.reload(); await wait(500); await d.until(`app.classList.contains('on')`, 12000); await wait(1500);
+  check(await d.js(`return !document.querySelector('#ccPocket, #ccPlayer') && habitat.offsetHeight > 0;`) && !d.got.some(u => /pocketpet|mediaplayer|playlist\.js/.test(u)), 'off stays off after a reload, and nothing extra is downloaded'); await closeAll(d);
+  await d.js(`prefsBtn.click(); document.querySelector('[data-t=general]').click(); const es = AeroExtrasPC.state.es, add = es.addEventListener.bind(es); window.heard = []; es.addEventListener = (n, h) => { heard.push(n); add(n, h); }; pocketIn.click(); playerIn.click();`);
+  check(await d.until(`document.querySelector('.pet-pod #ccPocket') && document.querySelector('#app > #ccPlayer') && ccPocket.offsetHeight > 60`, 15000), 'on again without a reload');
+  check(await d.js(`return window.heard.includes('eco');`), 'switched on late, it still follows the real pet');
+  check(await snack(), 'switched on late, a snack is still real');
+  check(!errors.length, 'computer: no console errors ' + errors.slice(0, 5).join(' | ')); errors.length = 0;
+  // a phone
+  const p = await open('pcxb', { width: 390, height: 844 }, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1');
+  await p.js(`localStorage.phoneInstallSeen='1';`); check(await signUp(p, 'Bolt'), 'phone: signs on'); await wait(1500); await closeAll(p);
+  check(await p.js(`return !document.querySelector('#ccPocket, #ccPlayer') && !AeroExtrasPC.can;`) && !p.got.some(u => /pocketpet|mediaplayer|playlist\.js/.test(u)), 'phone: neither shows nor downloads');
+  await p.js(`prefsBtn.click(); document.querySelector('[data-t=general]').click();`); check(await p.js(`return !!document.getElementById('petsInChatIn') && !document.getElementById('pocketIn');`), 'phone: no switches either'); await closeAll(p); await p.shot('phone');
+  check(!errors.length, 'phone: no console errors ' + errors.slice(0, 5).join(' | '));
+  console.log(fails ? fails + ' FAILED' : 'ALL PASS'); app.exit(fails ? 1 : 0);
+});

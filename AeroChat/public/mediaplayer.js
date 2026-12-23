@@ -1,4 +1,4 @@
-// ChrisChat UI mod: a media player bar along the bottom of the chat, in the style of the classic XP-era players'
+// From ChrisChat, loaded by pcextras.js: a media player bar along the bottom of the chat, in the style of the classic XP-era players'
 // control strip, as if it were the player tucked into a small mode. It replaces the little music disc and the
 // ♪ On/Off button, and drives the same background music (the page's own YouTube player and the playlist mod).
 // An original look: an aero bubble orb, no other product's logo. The layout gets a bottom row for it, and the
@@ -9,9 +9,9 @@
   const H = 70;
   const css = document.createElement('style');
   css.textContent = `
-  #app.on { grid-template-rows: minmax(0, 1fr) ${H}px; }
-  #app.on > .col { grid-row: 1; }
-  .ph-music { display: none !important; } /* the old music disc: this bar replaces it */
+  html.cc-bar #app.on { grid-template-rows: minmax(0, 1fr) ${H}px; }
+  html.cc-bar #app.on > .col { grid-row: 1; }
+  html.cc-bar .ph-music { display: none !important; } /* the old music disc: this bar replaces it */
   #ccPlayer { grid-column: 1 / -1; grid-row: 2; position: relative; display: flex; align-items: stretch; height: ${H}px; min-width: 0; box-sizing: border-box;
     border-radius: 12px; overflow: hidden; user-select: none; font: 11px Tahoma, Verdana, sans-serif;
     background: linear-gradient(#fbfdff, #e2ebf5 40%, #c9d7e8 52%, #dde7f2 80%, #aebfd6); border: 1px solid #7f9dc4;
@@ -51,7 +51,7 @@
   #ccPlayer .cc-tbslot .cc-tb button { width: 19px; height: 19px; border-radius: 3px; color: #fff; border: 1px solid #fff; font: bold 11px/16px Tahoma, Verdana, sans-serif;
     background: linear-gradient(#5d9cf5, #2662d8); box-shadow: inset 0 0 2px #fff8; }
   #ccPlayer .cc-tbslot .cc-tb button.x { background: linear-gradient(#e98b6c, #c8401f); }
-  @media (max-width: 1100px) { #app.on { grid-template-rows: minmax(0, 1fr) ${H}px; } }`;
+  @media (max-width: 1100px) { html.cc-bar #app.on { grid-template-rows: minmax(0, 1fr) ${H}px; } }`;
   document.head.appendChild(css);
 
   const bar = document.createElement('div');
@@ -112,9 +112,16 @@
   }
 
   // into the chat screen's grid, below the three columns
-  setInterval(() => {
+  // (cc-bar on the page: the bar is showing. Without it, on the sign-on screen, in Star Colonies and when switched off, the small music disc is back)
+  function live() {
     const A = document.getElementById('app'); if (!A) return;
-    if (bar.parentNode !== A) A.appendChild(bar);
-    if (A.classList.contains('on')) paint();
-  }, 500);
+    const use = !window.AeroExtrasPC || AeroExtrasPC.on('player');
+    if (use && bar.parentNode !== A) A.appendChild(bar);
+    if (!use && bar.isConnected) bar.remove();
+    const show = use && A.classList.contains('on') && !document.querySelector('#galaxy.on');
+    document.documentElement.classList.toggle('cc-bar', show);
+    if (show) paint();
+  }
+  setInterval(live, 500);
+  addEventListener('aero-pcextras', live);
 })();

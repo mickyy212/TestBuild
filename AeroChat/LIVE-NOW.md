@@ -6,6 +6,12 @@
 - **Joey's PC got AeroChat at about 1.5 Mbps; now about 21.** Setting changed on that PC only: `tailscale set --accept-dns=false`. No code or server change. An AeroChat window that was already open keeps the slow route until it is quit from the tray and opened again.
 - Cause, numbers, undo and the next step for more speed: `DEVELOPING.md`, "Connection speed".
 
+## Built, not live: Bubble Pocket and the media player on the page
+
+- Branch `claude/web-extras`, on top of `claude/chrischat-picks`. Page files only, so `node tools/sync.js hot` sends it without a restart. Ask Joey first. How it works: `DEVELOPING.md`, "PC extras".
+- They no longer need the desktop app. Still only in the unreleased desktop app 1.2.0: movable windows.
+- Not taken over from ChrisChat (`chrischat/stage-36-requests` in cldmaude-design/OwnVersion): room backgrounds, text size and window scaling, current buddy icons on old messages, quit-or-tray choice, "Create" button, Linux .deb and AppImage builds.
+
 ## Block 3 (2026-12-22, evening; older note)
 
 - Branch `claude/block3-100-shares`. What is in it: `BLOCK-3.md`. `CFG.lightStage` 37.
