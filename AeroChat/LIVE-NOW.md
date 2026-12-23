@@ -1,15 +1,21 @@
 # What the live server runs (read this first)
 
-## Newest version: Block 3 (2026-12-22, evening)
+## Live now, and connection speed (2026-12-22, 23:00 ET)
 
-- **Newest** = branch `claude/block3-100-shares`. Start new work from this branch. What is in it: `BLOCK-3.md`. `CFG.lightStage` 37.
+- **Live** = branch `claude/chrischat-picks` (3190fbb), two commits on top of Block 3 (af30a30). Start new work from it. Checked by comparing 10 main files on the server with the branch; the service last restarted 22:17 ET and the page loads.
+- **Joey's PC got AeroChat at about 1.5 Mbps; now about 21.** Setting changed on that PC only: `tailscale set --accept-dns=false`. No code or server change. An AeroChat window that was already open keeps the slow route until it is quit from the tray and opened again.
+- Cause, numbers, undo and the next step for more speed: `DEVELOPING.md`, "Connection speed".
+
+## Block 3 (2026-12-22, evening; older note)
+
+- Branch `claude/block3-100-shares`. What is in it: `BLOCK-3.md`. `CFG.lightStage` 37.
 - It is sent with `Send It Live.bat`, which holds the exact commit to send. Joey runs it on the PC, so check the server before saying which commit is live (`node tools/sync.js` lists what differs).
 - Tests on it: `run.js node` 63/63; phone checks ui-mini, ui-shares, ui-phone pass.
 - `main` is the Shared Wrecks mod. AeroChat is not in it and lives only on `claude/...` branches.
 - Open: calls may fail on mobile data (no TURN relay); video on the PC app needs a new installer; raid push not tried on a real phone yet.
 
-## Now (2026-12-22)
-- **Live** = branch `claude/block2-logistics`: everything up to Stage 43, plus Block 2 (`BLOCK-2.md`). Older: start from Block 3 above.
+## Earlier on 2026-12-22 (older note)
+- Was live: branch `claude/block2-logistics`, everything up to Stage 43, plus Block 2 (`BLOCK-2.md`).
 - Send with `node tools/sync.js` (dry run), then `node tools/sync.js server` after Joey's yes. The old send files don't know `store.js`.
 - Not confirmed: the Stage 39 follow-ups (the new backup script on the PC, desktop app 1.1.0). See `STAGE-39-PLAN.md`, "Going live".
 

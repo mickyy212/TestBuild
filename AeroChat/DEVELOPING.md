@@ -57,6 +57,26 @@ How AeroChat is built and what went wrong before. These are notes, not rules. Th
 - To edit the live world by hand: stop the service, edit world.json, start the service.
 - Pre-move PC data: `%APPDATA%\AeroChat` and data-backup-2026-12-17-preserver (frozen, no longer live).
 
+## Connection speed (measured 2026-12-22 from Joey's PC)
+The same page file, downloaded in 5-second runs:
+
+| Route | Mbps |
+|---|---|
+| Server to the internet (upload), without Tailscale | about 325 |
+| Through Funnel: anyone without Tailscale | about 21 |
+| Direct over Tailscale, through Tailscale's web proxy (what `tailscale funnel` sets up) | 1.2 to 2.4 |
+| Direct over Tailscale, skipping that proxy (SSH port forward to 8790) | 68 to 82 |
+
+- **The slow part is Tailscale's web proxy when a PC in the tailnet connects straight to it**, not AeroChat, the Wi-Fi or the server's CPU. Why is not proven; a guess is that its built-in TCP copes badly with packets arriving out of order.
+- With Tailscale DNS on, a tailnet PC looks up the chat's name as the server's private address and takes that slow route. Friends without Tailscale get the Funnel address.
+- **Fix on Joey's PC:** `tailscale set --accept-dns=false`, so the name leads to Funnel. Measured after: 20 to 22 Mbps. Tailscale device names (`aerochat-pc`) no longer work on that PC; Tailscale addresses do, so `tools/sync.js` is not affected. Undo: `tailscale set --accept-dns=true`. Any other tailnet PC that runs AeroChat needs the same setting.
+- **Funnel has a bandwidth limit that can't be changed** (Tailscale's docs, no number given). Not measured: uploads through Funnel, and other people's connections.
+- **To go faster (idea, not built, needs Joey's yes):** a second web address that points straight at the server (DNS only, no proxy), with Caddy for the certificate and ports 80 and 443 open. Keep Funnel running beside it.
+  - `server.js` accepts one public host (`publicHost`, `hostOk`). It has to accept both, or one of the two links stops working.
+  - `desktop/main.js` has the link built in (`REMOTE`; the `AEROCHAT_SERVER` env overrides it), so existing desktop apps stay on Funnel until they get a new installer.
+  - A new address means signing in again. On phones: add the app again and turn notifications back on.
+  - The server has little memory: check that Caddy fits.
+
 ## Gotchas that cost time before
 - Cloud session: `node tools/cloud-setup.js` sets up the tests in one go.
 - PDF viewer (DM "View" button): pdf.js 4.10.38 lives in `public/art/pdfjs-lib.png` + `pdfjs-worker.png` (really .mjs files; the /art route serves new files without a restart). The page fetches them and imports from blob URLs, so the CSP has `blob:` in script-src + `worker-src blob:`. Test: ui-pdf-test (port 8806). If server.js is ever changed anyway, a proper /pdfjs/ route would be cleaner.
