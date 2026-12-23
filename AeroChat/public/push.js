@@ -42,8 +42,9 @@
   setInterval(() => { if (html.classList.contains('phone') && !document.hidden) report(true); }, 30000);
   addEventListener('pagehide', () => report(false));
 
-  // a tap on a notification opens that chat
-  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.dm && window.aeroOpenDM) window.aeroOpenDM(e.data.dm); });
+  // a tap on a notification opens that chat, or Defense for a raid
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.dm && window.aeroOpenDM) window.aeroOpenDM(e.data.dm); if (e.data && e.data.raid && window.aeroOpenRaid) window.aeroOpenRaid(e.data.raid); });
+  const raidLink = () => { const id = new URLSearchParams(location.search).get('raid'); if (!id) return; history.replaceState(null, '', location.pathname); if (window.aeroOpenRaid) window.aeroOpenRaid(id); }; // the app was closed: the tap opened it with the planet in the address
 
   // one friendly nudge, on the phone app only, once the chat is open
   async function nudge() {
@@ -51,7 +52,7 @@
     if (await status() !== 'off') return;
     const box = document.createElement('div');
     box.id = 'pushBanner';
-    box.innerHTML = '<img src="/art/app-192.png" alt=""><span class="grow"><b>Get notified</b><br>Messages, @mentions and friend requests, even when the app is closed. </span><button type="button" title="Not now">✕</button>';
+    box.innerHTML = '<img src="/art/app-192.png" alt=""><span class="grow"><b>Get notified</b><br>Messages, @mentions, friend requests and raids on your colonies, even when the app is closed. </span><button type="button" title="Not now">✕</button>';
     const go = document.createElement('button');
     go.type = 'button'; go.className = 'btn small green'; go.textContent = 'Turn on';
     go.style.cssText = 'font-size:14px;min-height:34px;margin-top:4px;color:#fff';
@@ -60,5 +61,5 @@
     box.querySelector('button[title="Not now"]').onclick = () => { box.remove(); localStorage.setItem('pushAsked', '1'); };
     document.body.appendChild(box);
   }
-  const wait = setInterval(() => { const a = document.getElementById('app'); if (a && a.classList.contains('on')) { clearInterval(wait); report(true); setTimeout(nudge, 4000); } }, 1000);
+  const wait = setInterval(() => { const a = document.getElementById('app'); if (a && a.classList.contains('on')) { clearInterval(wait); report(true); raidLink(); setTimeout(nudge, 4000); } }, 1000);
 })();

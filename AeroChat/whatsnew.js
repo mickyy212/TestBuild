@@ -4,6 +4,10 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   {
+    id: 'view-1', at: Date.parse('2026-12-23T02:30:00Z'), icon: '💖', title: 'Bargain buys, better cheers, raid alerts and a phone colony view',
+    points: ['Bargain buys: three bundles a day on the Hub’s Today page, 25 to 35% cheaper than the Market. The biggest one saves the most.', 'Cheering a friend’s colony now gives you both Food and Money that grow with your income, and their colony makes 5% more for a day. Up to three friends count.', 'Your phone gets a notification when a raid is on its way. Turn notifications on in Settings, under Sounds.', 'Phones have a Colony button: a calm picture of your colony. Tap a building to open its page.'],
+  },
+  {
     id: 'ceorecall-1', at: Date.parse('2026-12-23T01:38:00Z'), icon: '💼', title: 'CEO offers on the Exchange, and Recall',
     points: ['An offer from a CEO now shows on the Exchange under the business it is for. You can accept or decline it right there.', 'Your CEO can also offer unsold shares of your business for any resource or Money. You no longer have to buy them first.', 'Owners can send their CEO from there too, and press Recall to take an offer back before it is accepted.'],
   },

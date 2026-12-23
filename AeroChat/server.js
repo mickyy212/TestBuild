@@ -731,7 +731,7 @@ function pushSend(acc, sub, data) {
   try {
     const body = pushEncrypt(sub, JSON.stringify(data)), u = new URL(sub.endpoint);
     const req = (u.protocol === 'https:' ? https : http).request(u, { method: 'POST', timeout: 10000, headers: {
-      Authorization: vapidAuth(sub.endpoint), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', 'Content-Length': body.length, TTL: '86400', Urgency: 'high' } }, r => {
+      Authorization: vapidAuth(sub.endpoint), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', 'Content-Length': body.length, TTL: String(data.ttl || 86400), Urgency: 'high' } }, r => {
       r.resume();
       if (r.statusCode === 404 || r.statusCode === 410) { acc.push = (acc.push || []).filter(x => x.endpoint !== sub.endpoint); save('accounts'); } // the phone turned it off or removed the app
       else if (r.statusCode >= 300) console.log(`push to ${u.host} failed: ${r.statusCode}`);
@@ -743,9 +743,9 @@ function pushSend(acc, sub, data) {
 }
 // a session that never reports (the desktop app, a PC browser) counts as looking while connected; a phone reports every 30 s while visible
 const looking = x => x.res && !x.idleSince && (x.lookAt === undefined || now() - x.lookAt < 70000);
-function pushTo(key, data) {
+function pushTo(key, data, urgent = false) { // urgent (a raid): a PC that is signed on doesn't hold it back, only a phone that shows the chat right now does
   const a = accounts.get(key);
-  if (!a || !(a.push || []).length || online().some(x => x.key === key && looking(x))) return false;
+  if (!a || !(a.push || []).length || online().some(x => x.key === key && looking(x) && !(urgent && x.lookAt === undefined))) return false;
   for (const sub of a.push.slice()) pushSend(a, sub, data);
   return true;
 }
@@ -758,6 +758,12 @@ const best = list => list.reduce((a, b) => !!a.idleSince !== !!b.idleSince ? (a.
 const sessionOf = key => { const l = devices(key); return l.length ? best(l) : undefined; };
 const onePer = list => { const by = new Map(); for (const s of list) by.set(s.key, [...(by.get(s.key) || []), s]); return [...by.values()].map(best); };
 const tell = (key, event, data, but = null) => { for (const x of devices(key)) if (x !== but) send(x, event, data); };
+function civNotify(k, ev, d) { // the game's news for one player
+  tell(k, ev, d);
+  if (ev !== 'civ' || d.kind !== 'invasion' || !d.inv) return; // a raid on its way: also to the phone. Pointless once it has landed
+  const ms = d.inv.hitAt - now(), mins = Math.max(1, Math.round(ms / 60000));
+  pushTo(k, { title: '🚨 Raid incoming!', body: `${d.inv.name} will reach ${d.inv.planetName} in ${mins} minute${mins === 1 ? '' : 's'}. Tap to get ready.`, tag: 'raid:' + d.inv.id, raid: d.inv.planet, ttl: Math.max(60, Math.round(ms / 1000)) }, true);
+}
 const DEVICES_MAX = 6;
 const PERSON = ['status', 'away', 'mood', 'imFrom', 'autoSent', 'msgTimes', 'callRings', 'petTimes', 'picTimes', 'prevTimes', 'ecoSig'];
 const persons = new Map(); // key -> the shared fields
@@ -2484,7 +2490,7 @@ function start({ dataDir, log = console.log } = {}) {
   findPublicHost();
   civ.init({
     dataDir: DATA_DIR, store,
-    notify: tell,
+    notify: civNotify,
     // game news goes only to its own room (Joey: it was spam in the normal rooms), tagged with the player it's about
     broadcast: (text, who) => pushMsg(GALAXY_ROOM, { sys: 'galaxy', who: who || 'Galaxy', text, ts: now() }),
     award: (key, n) => {
@@ -2538,7 +2544,7 @@ function start({ dataDir, log = console.log } = {}) {
   }));
 }
 
-module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles, _FILES: FILES, _sweepFiles: sweepFiles, _pics: pics, _groups: groups, _test: { privateIp, pushEncrypt }, _petMinute: petMinute, _nights: () => nights, _nightTick: nightTick, _rooms: rooms, _roomPet: () => roomPetGet() }; // _accounts, _sessions: for tests
+module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles, _FILES: FILES, _sweepFiles: sweepFiles, _pics: pics, _groups: groups, _test: { privateIp, pushEncrypt, civNotify }, _petMinute: petMinute, _nights: () => nights, _nightTick: nightTick, _rooms: rooms, _roomPet: () => roomPetGet() }; // _accounts, _sessions: for tests
 
 if (require.main === module) {
   start().then(r => {

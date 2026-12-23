@@ -20,15 +20,15 @@ self.addEventListener('activate', e => {
 // Stage 38: push. Every push must show a notification (iPhone cancels the permission otherwise); the server only sends when you are away.
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch { /* plain text or empty */ }
-  e.waitUntil(self.registration.showNotification(d.title || 'AeroChat', { body: d.body || 'Something new is waiting.', icon: '/art/app-192.png', tag: d.tag, renotify: !!d.tag, data: { dm: d.dm } }));
+  e.waitUntil(self.registration.showNotification(d.title || 'AeroChat', { body: d.body || 'Something new is waiting.', icon: '/art/app-192.png', tag: d.tag, renotify: !!d.tag, data: { dm: d.dm, raid: d.raid } }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const dm = e.notification.data && e.notification.data.dm;
+  const { dm, raid } = e.notification.data || {};
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const c = list.find(x => 'focus' in x);
-    if (c) { if (dm) c.postMessage({ dm }); return c.focus(); }
-    return self.clients.openWindow('/');
+    if (c) { if (dm || raid) c.postMessage({ dm, raid }); return c.focus(); }
+    return self.clients.openWindow(raid ? '/?raid=' + encodeURIComponent(raid) : '/');
   }));
 });
 self.addEventListener('fetch', e => {

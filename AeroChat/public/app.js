@@ -149,7 +149,7 @@
     if (onclick) t.style.cursor = 'pointer';
     setTimeout(gone, ms);
   }
-  window.aeroApi = (...a) => api(...a); window.aeroSess = () => S.session; window.aeroOpenDM = n => openDM(n); // for push.js
+  window.aeroApi = (...a) => api(...a); window.aeroSess = () => S.session; window.aeroOpenDM = n => openDM(n); window.aeroOpenRaid = id => civ.openColony(id, 'defense'); // for push.js
   async function api(type, data = {}, { quiet = false } = {}) {
     if (!S.session) return { ok: false };
     try {
@@ -2331,7 +2331,7 @@
         const st = await AeroPush.status();
         b.style.display = st === 'unsupported' || st === 'install' || st === 'denied' ? 'none' : '';
         b.textContent = st === 'on' ? '🔔 Notifications are on: turn off' : '🔔 Turn on notifications';
-        note.textContent = { on: 'You get a notification for new DMs, calls, @mentions and friend requests while you are away.', off: 'Get a notification for new DMs, calls, @mentions and friend requests while you are away.', denied: 'Notifications are blocked for AeroChat. Turn them on in your phone’s Settings.', install: 'On iPhone, add AeroChat to your Home Screen first (Share, then Add to Home Screen), then open it from there.', unsupported: 'This phone or browser can’t get notifications from AeroChat.' }[st];
+        note.textContent = { on: 'You get a notification for new DMs, calls, @mentions, friend requests and raids on your colonies while you are away.', off: 'Get a notification for new DMs, calls, @mentions, friend requests and raids on your colonies while you are away.', denied: 'Notifications are blocked for AeroChat. Turn them on in your phone’s Settings.', install: 'On iPhone, add AeroChat to your Home Screen first (Share, then Add to Home Screen), then open it from there.', unsupported: 'This phone or browser can’t get notifications from AeroChat.' }[st];
       };
       b.onclick = async () => { b.disabled = true; try { (await AeroPush.status()) === 'on' ? await AeroPush.disable() : await AeroPush.enable(); } catch (e) { toast('Could not change notifications: ' + e.message, { err: true }); } b.disabled = false; upd(); };
       p.append(el('p', { class: 'hint', style: { marginTop: '14px' }, text: 'Phone notifications' }), note, b);

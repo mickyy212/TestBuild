@@ -55,3 +55,10 @@ Settings: `co37` in `civ.js`. Lowering `CFG.lightStage` to 36 switches it off. T
 - CEO offers show under their business on the Exchange, with Accept and Decline. Owners also send the CEO from there.
 - `civ.bizrecall { biz }`: the owner takes an open offer back. A CEO still on the way turns around; one who has landed flies the whole way home.
 - `bizceo` with `kind: 'new'` offers shares nobody holds yet (`swap.fresh`), for a resource or Money that goes to the owner. `kind: 'swap'` offers the owner's own.
+
+## Cheers, raid push, phone colony view
+
+- `CFG.cheer37`: a cheer gives both players Food, Money and more, grown with their own income like the daily crate (up to 20x). The colony makes 5% more per cheer for 24 hours, at most 15% (`col.cheerUp`).
+- Raids go out as a push (`civNotify` in server.js). A signed-on PC doesn't hold it back; a phone that shows the chat does. It expires when the raid lands. A tap opens Defense (`?raid=` when the app was closed).
+- `drawView()` in civ-ui.js: the phone's colony picture. One tile per kind of building, no animation. Friends' colonies open in it too, with Cheer.
+- Bargain buys (`CFG.deals37`, `p.bargains`, `civ.dealbuy`): three bundles a day for Money, 25, 30 and 35% under the player's own Market price, growing with income (up to 20x). Selling one on never pays.

@@ -102,6 +102,24 @@ za.win = null; r = send({ money: 5000, lockH: 24 }); { const q = land(); r = B('
   clock += 1000; S('nova').ships = S('nova').ships.filter(x => !x.mission); r = send({ kind: 'new', shares: 80, res: 'food', amt: 9 }); q = land(); A('extrade', { biz: za.id, n: 5 }); r = B('bizpitch', { pitch: q.id, yes: true }); check('gone if they were sold meanwhile', /sold meanwhile/.test(r.error || '') && held('orin') === 20, r); home();
 }
 
+{ // cheering a friend's colony
+  const pn = S('nova'), po = S('orin'), at = pl('orin'), G = CFG.cheer37, rate = () => civ._derive(at).rates.money; clock += 25 * H; civ.tick(); B('state'); const v0 = A('colony', { planet: at.id }).colony, r0 = rate(), m0 = pn.res.money, f0 = pn.res.food, o0 = po.res.money;
+  check('the page says what a cheer gives', v0.cheerUp && v0.cheerUp.mine.food >= 40 && v0.cheerUp.theirs.money >= 30 && v0.cheerUp.n === 0, v0.cheerUp); r = A('cheer', { planet: at.id });
+  check('both get what it said', !r.error && Math.round(pn.res.food - f0) === v0.cheerUp.mine.food && Math.round(po.res.money - o0) >= v0.cheerUp.theirs.money && Math.round(pn.res.money - m0) >= v0.cheerUp.mine.money, [r.got, v0.cheerUp]); check('at most 20 times the base gift', v0.cheerUp.mine.money <= G.mine.money * 20 && v0.cheerUp.theirs.food <= G.theirs.food * 20);
+  const gain = rate() / r0; check('the colony makes more', gain > 1.03 && gain < 1.06, gain); check('once a day', !!A('cheer', { planet: at.id }).error); C('cheer', { planet: at.id }); check('a second friend adds to it', rate() / r0 > gain + .03 && at.colony.cheerUp.n === 2);
+  at.colony.cheerUp.n = 3; const top = rate(); S('vex').cheered = {}; C('cheer', { planet: at.id }); check('never more than three cheers’ worth', at.colony.cheerUp.n === 3 && rate() === top);
+  clock += 23 * H; civ._settle(at); check('it lasts a day', at.colony.cheerUp && at.colony.cheerUp.n === 3); clock += 2 * H; civ._settle(at); check('and then ends', !at.colony.cheerUp);
+  check('own colony: no', !!A('cheer', { planet: pl('nova').id }).error);
+}
+
+{ // bargain buys
+  clock += 24 * H; const L = A('hub').hub.bargains; check('three bargains a day, the better one costs more', L.length === 3 && L[0].cost < L[1].cost && L[1].cost < L[2].cost, L);
+  const mk = k => A('state').me.market.items.find(i => i.res === k), at = d => Object.entries(d.goods).reduce((a, [k, n]) => a + n * mk(k).buyRate, 0), sold = d => Object.entries(d.goods).reduce((a, [k, n]) => a + n * mk(k).rate, 0);
+  check('25 to 35% under the Market', L.every(d => d.cost <= at(d) * .76 && d.cost >= at(d) * .64), L.map(d => d.cost / at(d))); check('bigger ones save more', L[2].off > L[1].off && L[1].off > L[0].off, L.map(d => d.off)); check('selling one on never pays', L.every(d => d.cost > sold(d)));
+  const n = S('nova'), k = Object.keys(L[2].goods)[0], had = n.res[k], m = n.res.money; r = A('dealbuy', { deal: L[2].id }); check('buying gives the goods for the price', !r.error && Math.round(n.res[k] - had) === L[2].goods[k] && Math.round(m - n.res.money) === L[2].cost, r); check('each one once', !!A('dealbuy', { deal: L[2].id }).error && r.hub.bargains[2].got);
+  n.res.money = 1; check('not without the Money', !!A('dealbuy', { deal: L[0].id }).error); n.res.money = 1e8; const was = L[0].id; clock += 24 * H; A('state'); check('new ones the next day, the old ones are gone', A('hub').hub.bargains.every(d => !d.got) && !!A('dealbuy', { deal: was }).error);
+}
+
 CFG.lightStage = 36; check('stage 36: everything as before', !mine().co && mine().price === za.price && !!A('bizback', { biz: za.id, from: 'orin', n: 1 }).error);
 check('What’s new has the note', !!NEWS.find(x => x.id === 'shares37-1') && NEWS.find(x => x.id === 'shares37-1').points.every(t => /^[A-Z].{20,}[.!]$/.test(t)));
 

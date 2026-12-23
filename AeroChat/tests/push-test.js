@@ -130,6 +130,12 @@ async function until(fn, ms = 3000) { const t = Date.now(); while (Date.now() - 
   check('the 410 one is dropped, the other stays', await until(() => chat._accounts.get('alpha').push.length === 1) && chat._accounts.get('alpha').push[0].endpoint === url);
   const again = await api(a, 'push', { act: 'on', sub: { endpoint: url, keys: ph.keys } });
   check('turning it on twice keeps one', again.code === 204 && chat._accounts.get('alpha').push.length === 1);
+  // a raid on its way
+  { const inv = { id: 'i9', planet: 'p5', planetName: 'Bubbleton', name: 'Crystal Raiders', hitAt: Date.now() + 30 * 60000 }, n = got.length;
+    chat._test.civNotify('alpha', 'civ', { kind: 'invasion', inv }); check('a raid pushes', await until(() => got.length === n + 1)); const r = ph.decrypt(got[n].body);
+    check('raid push: which colony, how long, opens Defense', /Raid/.test(r.title) && /Crystal Raiders will reach Bubbleton in 30 minutes/.test(r.body) && r.raid === 'p5', JSON.stringify(r)); check('it is not delivered after the raid has landed', Math.abs(+got[n].headers.ttl - 1800) < 5, got[n].headers.ttl);
+    await api(a, 'push', { act: 'vis', visible: true }); chat._test.civNotify('alpha', 'civ', { kind: 'invasion', inv }); await wait(300); check('no raid push while the phone shows the chat', got.length === n + 1); chat._test.civNotify('alpha', 'civ', { kind: 'log', entry: {} }); await api(a, 'push', { act: 'vis', visible: false }); chat._test.civNotify('alpha', 'civ', { kind: 'log', entry: {} }); await wait(200); check('other game news does not push', got.length === n + 1);
+    await api(ca, 'push', { act: 'on', sub: { endpoint: `http://127.0.0.1:${FAKE}/dana`, keys: phc.keys } }); chat._test.civNotify('dana', 'civ', { kind: 'invasion', inv }); check('a raid reaches the phone even with the PC signed on', await until(() => got.some(g => g.url === '/dana'))); got.length = 6; }
   await api(a, 'push', { act: 'off', sub: { endpoint: url } });
   await api(b, 'dm', { to: 'Alpha', text: 'five' }); await wait(300);
   check('off: no more pushes', chat._accounts.get('alpha').push.length === 0 && got.length === 6);

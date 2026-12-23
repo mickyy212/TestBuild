@@ -229,3 +229,17 @@ html.phone .win.float.dm .im-head .who-text { flex: 1 1 auto; min-width: 0; } ht
 html.phone.kb .win.float.dm .im-head { min-height: 46px; }
 html.phone #galaxy.civ .cv-reseed { flex-wrap: wrap; } html.phone #galaxy.civ .cv-reseed select { flex: 1 1 100%; width: 100%; min-height: 44px; }
 html.phone #galaxy.civ .cv-swapform .cv-swapamt { width: 120px; }
+/* the menu: 6 to a row, the close button is the last one */
+html.phone #galaxy.civ .gx-bar { display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px !important; } html.phone #galaxy.civ .cv-nav { display: contents !important; } html.phone #galaxy.civ .cv-back { order: 9; min-width: 0; margin: 0; }
+/* the calm colony view */
+html.phone .cv-pic { border-radius: 12px; overflow: hidden; border: 1px solid #fff; box-shadow: 0 0 0 1px rgba(0,60,110,.25); margin-bottom: 8px; }
+html.phone .cv-pic .sky { height: 96px; background: #57aaf5 center bottom / cover no-repeat; image-rendering: pixelated; position: relative; }
+html.phone .cv-pic .sky .nm { position: absolute; left: 8px; bottom: 8px; padding: 3px 9px; border-radius: 8px; background: rgba(0,30,70,.6); color: #fff; } html.phone .cv-pic .sky .nm b { display: block; font-size: 16px; } html.phone .cv-pic .sky .nm small { font-size: 12px; }
+html.phone .cv-pic .land { padding: 10px 8px 8px; background: #8fd36b; border-top: 5px solid #5fae3f; }
+html.phone .cv-pic .land[data-type=crystal] { background: #cdb2f5; border-color: #9b6bff; } html.phone .cv-pic .land[data-type=ocean] { background: #f3e0a6; border-color: #3aa7e8; } html.phone .cv-pic .land[data-type=desert] { background: #f0cf8c; border-color: #d9a04a; }
+html.phone .cv-pic .land[data-type=frozen] { background: #dff2fc; border-color: #9bd0ec; } html.phone .cv-pic .land[data-type=volcanic] { background: #e0a28f; border-color: #a8341f; } html.phone .cv-pic .land[data-type=mystery] { background: #b8ecd9; border-color: #7b5fd6; }
+html.phone .cv-pic .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+html.phone .cv-pic .tile { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 5px 2px; border: 0; border-radius: 10px; background: rgba(255,255,255,.72); color: #0b3354; font: inherit; } html.phone .cv-pic button.tile:active { background: #fff; }
+html.phone .cv-pic .tile span { font-size: 13px; font-weight: 700; } html.phone .cv-pic .tile small { font-size: 12px; } html.phone .cv-pic .tile small.hot { color: #a33d00; font-weight: 700; }
+html.phone .cv-pic .extras, html.phone .cv-pic .folk { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 10px; margin-top: 8px; } html.phone .cv-pic *, html.phone .cv-pic { animation: none !important; }
+html.phone .cv-view .cv-toraid { width: 100%; min-height: 44px; margin-bottom: 8px; white-space: normal; } html.phone .cv-view .cv-getall { min-height: 44px; margin: 6px 0; } html.phone .cv-view .cv-waiting { margin-top: 6px; } html.phone .cv-view .cv-cheer { font-size: 14px; }

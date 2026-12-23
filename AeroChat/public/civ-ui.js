@@ -681,12 +681,12 @@ window.AeroCiv = function (A) {
   }
   // On a phone the game is its menus: Home (the check-in), Hub, Build, Farm, Mining, Research, Logistics, Hangar, Defense and the Star Map. The colony view needs a wide screen.
   const MINI = () => document.documentElement.classList.contains('phone');
-  let phoneView = 'defense'; // phones: what the colony screen shows: 'defense', 'build', 'farm' or 'mine'
+  let phoneView = 'defense'; // phones: what the colony screen shows: 'view', 'defense', 'build', 'farm' or 'mine'
   function nav(active) {
-    if (MINI() && active === 'colony') active = phoneView === 'defense' ? 'colony' : phoneView;
+    if (MINI() && active === 'colony') active = colony && !colony.own ? 'view' : phoneView === 'defense' ? 'colony' : phoneView;
     const b = (k, label, fn) => { const i = label.indexOf(' '); return el('button', { class: 'btn small galaxy' + (k === active ? ' on' : ''), title: `${label.slice(i + 1)}: ${NAV_TIP[k] || ''}`, onclick: fn }, label.slice(0, i), el('span', { class: 'lbl', text: ' ' + label.slice(i + 1) })); };
     const bar = MINI() ? el('span', { class: 'cv-nav' },
-      b('home', '🏠 Home', () => { stopLive(); current = null; closeGalaxy(); A.openCheckin(); }), b('hub', '🌟 Hub', () => openHub()), b('build', '🔨 Build', () => openColony(null, 'build')), b('farm', '🌱 Farm', () => openColony(null, 'farm')), b('mine', '⛏️ Mining', () => openColony(null, 'mine')), b('research', '🧪 Research', () => openResearch()), b('logi', '📦 Logistics', () => openLogistics()), b('hangar', '🛸 Hangar', () => openHangar()), b('colony', '🛡️ Defense', () => openColony(null, 'defense')), b('map', '🗺 Star Map', () => openMap()))
+      b('home', '🏠 Home', () => { stopLive(); current = null; closeGalaxy(); A.openCheckin(); }), b('hub', '🌟 Hub', () => openHub()), b('view', '🏡 Colony', () => openColony(null, 'view')), b('build', '🔨 Build', () => openColony(null, 'build')), b('farm', '🌱 Farm', () => openColony(null, 'farm')), b('mine', '⛏️ Mining', () => openColony(null, 'mine')), b('research', '🧪 Research', () => openResearch()), b('logi', '📦 Logistics', () => openLogistics()), b('hangar', '🛸 Hangar', () => openHangar()), b('colony', '🛡️ Defense', () => openColony(null, 'defense')), b('map', '🗺 Star Map', () => openMap()))
       : el('span', { class: 'cv-nav' },
       ...(S.galaxyOff ? [] : [b('galaxy', '🪐 My Galaxy', () => { stopLive(); current = null; A.showGalaxy(S.me.name, S.me.eco.galaxy); })]), // hidden while My Galaxy is shelved
       b('map', '🗺 Star Map', () => openMap()),
@@ -1161,7 +1161,7 @@ window.AeroCiv = function (A) {
   // Phones: Build, Farm and Mining as their own screens. The same cards and rules as the colony panel's tabs.
   function drawWork() {
     const c = colony, keep = document.querySelector('.cv-mini .body'), sy = keep && keep.dataset.work === phoneView + c.planet.id ? keep.scrollTop : 0;
-    if (!c.own) { phoneView = 'defense'; return drawDefense(); } // someone else's colony: nothing to build or farm there
+    if (!c.own) return drawView(); // someone else's colony: nothing to build or farm there
     const [title, fill] = { farm: ['🌱 Farm', farm], mine: ['⛏️ Mining', mine] }[phoneView] || ['🔨 Build', build], root = frame('colony', title), body = el('div', { class: 'body', 'data-work': phoneView + c.planet.id });
     resBar(root);
     const box = el('div', { class: `win cv-mini cv-work cv-${phoneView}` });
@@ -1172,8 +1172,68 @@ window.AeroCiv = function (A) {
     root.insertBefore(box, root.querySelector('.gx-bar'));
     body.scrollTop = sy;
   }
+  // ---------- cheers ----------
+  const cheerPc = u => Math.round(100 * u.each * u.n);
+  function cheerLine(c) { // your own colony: what friends' cheers do right now
+    const u = c.cheerUp; if (!u || !u.n || u.until <= now()) return [];
+    const left = el('span'), upd = () => { left.textContent = u.until > now() ? fmtDur(u.until - now()) : 'a moment'; }; upd(); live.push(upd);
+    return [el('div', { class: 'cv-cheered', style: { fontSize: '12px', margin: '4px 0' } }, `💖 Friends cheered! +${cheerPc(u)}% production for another `, left, '.')];
+  }
+  function cheerBox(c) { // a friend's colony
+    const u = c.cheerUp, up = u && u.n ? ` It makes ${cheerPc(u)}% more right now.` : '';
+    return el('div', { class: 'cv-cheer' }, el('span', { style: { fontSize: '26px' }, text: '💖' }), el('div', { class: 'grow' }, el('b', { text: `${c.cheers} cheer${c.cheers === 1 ? '' : 's'}` }),
+      el('div', { text: c.cheered ? `You cheered for ${c.owner}’s colonists today. Come back tomorrow!${up}` : u ? `Cheer once a day. You get ${amtList(u.mine)}. ${c.owner} gets ${amtList(u.theirs)}, and this colony makes ${Math.round(u.each * 100)}% more for ${u.hours} hours (up to ${Math.round(u.each * u.most * 100)}% with more friends).${up}` : `Cheer for ${c.owner}’s colonists! You both get a little something, once a day.` })),
+      el('button', { class: 'btn small green', disabled: c.cheered, text: c.cheered ? '💖 Cheered' : '📣 Cheer', onclick: async () => { const r = await act('cheer'); if (r && r.got) toast(`💖 ${c.owner}’s colonists loved it! You got ${amtList(r.got)}.`); } }));
+  }
+  // Phones: the colony as one calm picture. One tile per kind of building, nothing moves; a tap opens the page for it.
+  function drawView() {
+    const c = colony, d = c.derived, P = c.planet, tier = ST.CFG.tiers[d.tier], keep = document.querySelector('.cv-view .body'), sy = keep && keep.dataset.view === P.id ? keep.scrollTop : 0;
+    const root = frame('colony', c.own ? `🏡 ${P.name}` : `👋 ${c.owner}’s colony`), body = el('div', { class: 'body', 'data-view': P.id }), box = el('div', { class: 'win cv-mini cv-view' });
+    if (c.own) resBar(root);
+    const go = view => { phoneView = view; drawColony(); };
+    if (c.own && me.colonies.length > 1 && !mapPlanets.size) loadPlanets().then(() => { if (current === 'colony' && MINI() && phoneView === 'view' && mapPlanets.size) drawColony(); }); // their names
+    if (c.own && me.colonies.length > 1) box.appendChild(el('div', { class: 'tabs' }, me.colonies.map(id => el('button', { class: 'tab' + (id === P.id ? ' on' : ''), text: planetName(id), onclick: () => openColony(id) }))));
+    if (c.invasion && c.own) body.appendChild(el('button', { class: 'btn red cv-toraid', text: `🚨 ${c.invasion.name} ${c.invasion.hitAt > now() ? `arrive in ${fmtDur(c.invasion.hitAt - now())}` : 'are here'}. Get ready`, onclick: () => go('defense') }));
+    else if (c.invasion) body.appendChild(invasionBanner(c.invasion, false));
+    // the picture
+    const pic = el('div', { class: 'cv-pic' }, el('div', { class: 'sky', style: { backgroundImage: `url(/art/px-sky-${c.theme || 'day'}.png)` } }, el('div', { class: 'nm' }, el('b', { text: P.name }), el('small', { text: `${tier.emoji} ${tier.name} · ${Math.floor(c.pop)} colonists` }))));
+    const land = el('div', { class: 'land', 'data-type': P.type }), tiles = el('div', { class: 'tiles' }), extras = el('div', { class: 'extras' }), kinds = new Map();
+    for (const b of c.buildings) kinds.set(b.kind, [...(kinds.get(b.kind) || []), b]);
+    const ripe = c.plots.filter(p => p.crop && p.ready <= now()).length;
+    for (const [k, L] of kinds) {
+      const def = ST.BUILD[k], top = Math.max(...L.map(b => b.level)), busy = L.filter(b => b.done && b.done > now()).sort((a, b) => a.done - b.done)[0];
+      if (def.decor) { if (extras.childNodes.length < 8 && top) extras.appendChild(pxImg('px-b-' + k, 28)); continue; }
+      const to = { farm: 'farm', mine: 'mine', turret: 'defense', shield: 'defense' }[k] || 'build', note = el('small');
+      if (busy) { const upd = () => { note.textContent = busy.done > now() ? `🏗️ ${fmtDur(busy.done - now())}` : 'Done!'; }; upd(); live.push(upd); } else if (k === 'farm' && ripe && c.own) { note.textContent = `${ripe} ripe`; note.className = 'hot'; } else note.textContent = `Level ${top}`;
+      tiles.appendChild(el(c.own ? 'button' : 'div', { class: 'tile', 'data-kind': k, title: `${def.name}${L.length > 1 ? ` ×${L.length}` : ''}`, ...(c.own ? { type: 'button', onclick: () => go(to) } : {}) },
+        pxImg('px-b-' + (top ? k : 'build'), 46), el('span', { text: `${BLD_SHORT[k] || def.name}${L.length > 1 ? ` ×${L.length}` : ''}` }), note));
+    }
+    const folk = el('div', { class: 'folk' }, (c.people || []).slice(0, 5).map((who, k) => (c.suits && who in c.suits ? folkSprite(c.suits[who], (c.kidNames || []).includes(who) ? 8 : 30) : colonistSVG(k * 67 % 360))));
+    if (c.own && c.pet !== false && S.me.eco) folk.appendChild(petSVG(S.me.eco.pet, 34));
+    if (!kinds.size) tiles.appendChild(el('p', { text: c.own ? 'Nothing built yet.' : 'Nothing built here yet.' }));
+    land.append(tiles); if (extras.childNodes.length) land.append(extras); if (folk.childNodes.length) land.append(folk);
+    pic.appendChild(land); body.appendChild(pic);
+    if (!c.own) body.appendChild(cheerBox(c));
+    // how it is doing, in a few lines
+    const sec = el('div', { class: 'cv-sec' }, el('div', { class: 'kv' }, el('b', { text: 'Habitability' }), el('span', { text: `${d.habTotal} of 100` }), el('b', { text: 'Colonists' }), el('span', { text: `${Math.floor(c.pop)} of ${d.housing}` }), el('b', { text: 'Building spots' }), el('span', { text: `${d.slotsUsed} of ${d.slots}` })));
+    if (c.own) {
+      const waiting = Object.fromEntries(Object.keys(d.rates).map(k => [k, Math.floor(bufNow(k))]).filter(([, v]) => v > 0));
+      if (Object.keys(waiting).length) sec.append(el('div', { class: 'cv-waiting', text: `📦 Waiting: ${amtList(waiting)}` }), el('button', { class: 'btn green cv-getall', text: '✨ Collect everything', onclick: async () => { const r = await act('collect', {}, { sound: false }); if (!r) return; const txt = amtList(r.got); if (txt) ding([784, 988, 1319]); toast(txt ? `📦 Collected ${txt}.` : 'Nothing to collect yet.'); } }));
+      if (d.powerEff < 1) sec.appendChild(el('div', { class: 'cv-warn', text: '⚡ Not enough power! Build or upgrade an Energy Generator.' }));
+      if (d.crewEff < 1) sec.appendChild(el('div', { class: 'cv-warn', text: '👾 Not enough colonists for every job.' }));
+      if (c.hunger) sec.appendChild(mealLine(c, d));
+      if (c.feast) sec.appendChild(feastBox(c));
+      sec.append(...cheerLine(c));
+    }
+    body.appendChild(sec);
+    for (const v of c.visitors || []) if (v.kind === 'ceo' && v.pitch) body.appendChild(el('div', { class: 'cv-sec' }, el('div', { text: `💼 CEO ${v.name} of ${v.biz} is here with an offer. ` }), el('button', { class: 'btn small green', text: 'See the offer', onclick: () => ceoPop(v) })));
+    if (!c.own) body.appendChild(defenseSec(c));
+    box.appendChild(body);
+    root.insertBefore(box, root.querySelector('.gx-bar'));
+    body.scrollTop = sy;
+  }
   function drawColony() {
-    if (MINI()) return phoneView === 'defense' ? drawDefense() : drawWork();
+    if (MINI()) return !colony.own || phoneView === 'view' ? drawView() : phoneView === 'defense' ? drawDefense() : drawWork();
     const c = colony, P = c.planet;
     const keepScroll = document.querySelector('.cv-side .body')?.scrollTop || 0;
     const root = frame('colony', c.own ? `🏡 ${P.name}` : `👋 ${c.owner}’s colony`);
@@ -1878,14 +1938,14 @@ window.AeroCiv = function (A) {
     if (c.own && c.hunger) pp.appendChild(mealLine(c, d));
       else if (c.own && d.eats != null) pp.appendChild(el('div', { class: 'cv-meals', style: { fontSize: '12px', margin: '4px 0' }, text: d.fed ? `🍲 Well fed: +${Math.round(LT().mealBonus * 100)}% production, and colonists move in ${Math.round(LT().mealGrowth * 100)}% faster. They eat ${d.eats} Food an hour${d.tier ? ` (more than in a ${ST.CFG.tiers[0].name} colony: ${ST.CFG.tiers[d.tier].name} colonists like to dine well)` : ''}.` : `🍲 No meals right now. With more than ${LT().mealReserve} Food in your stockpile they eat ${d.eats} an hour and make ${Math.round(LT().mealBonus * 100)}% more. Nobody starves without it.` }));
     if (c.own && c.feast) pp.appendChild(feastBox(c));
+    if (c.own) pp.append(...cheerLine(c));
     if (c.own && d.powerEff < 1) pp.appendChild(el('div', { class: 'cv-warn', text: '⚡ Not enough power! Build or upgrade an Energy Generator.' }));
     if (c.own && d.crewEff < 1) pp.appendChild(el('div', { class: 'cv-warn', text: '👾 Not enough colonists for every job. More move in over time, faster when habitability is high.' }));
     body.appendChild(pp);
 
     body.appendChild(defenseSec(c));
     if (!c.own) {
-      body.appendChild(el('div', { class: 'cv-cheer' }, el('span', { style: { fontSize: '26px' }, text: '💖' }), el('div', { class: 'grow' }, el('b', { text: `${c.cheers} cheer${c.cheers === 1 ? '' : 's'}` }), el('div', { text: c.cheered ? `You cheered for ${c.owner}’s colonists today. Come back tomorrow!` : `Cheer for ${c.owner}’s colonists! You both get a little something, once a day.` })),
-        el('button', { class: 'btn small green', disabled: c.cheered, text: c.cheered ? '💖 Cheered' : '📣 Cheer', onclick: () => act('cheer') })));
+      body.appendChild(cheerBox(c));
       body.appendChild(el('div', { class: 'cv-sec' }, el('h4', { text: '🏗️ Buildings' }), el('div', { style: { fontSize: '12px' }, text: c.buildings.map(b => `${ST.BUILD[b.kind].icon} ${ST.BUILD[b.kind].name}${b.level > 1 ? ' ' + b.level : ''}`).join(' · ') })));
       body.appendChild(el('p', { style: { fontSize: '12px', color: '#3d6584' }, text: `Founded ${new Date(c.founded).toLocaleDateString()}. Say hi to ${c.owner} in chat! 👋` }));
       return;
@@ -2982,6 +3042,14 @@ window.AeroCiv = function (A) {
     if (Q.friends.length) card.append(el('h4', { style: { margin: '12px 0 0' }, text: `🤝 Friends could use a hand · ${Q.helps} of ${ST.ORDER.helps} left today` }), ...Q.friends.map(orderBox));
     return card;
   }
+  function dealsCard() { // Hub, Today: supply orders the other way round
+    const L = hub.bargains || []; if (!L.length) return null;
+    const card = el('div', { class: 'cv-sec cv-supply cv-bargains' }, el('h4', { text: '🏷️ Bargain buys' }), el('div', { style: { fontSize: '12px' }, text: 'Bundles for less than the Market asks. The bigger the bundle, the better the deal. Each one once a day, new ones tomorrow.' }));
+    for (const d of L) card.appendChild(el('div', { class: 'cv-order cv-deal37' + (d.got ? ' got' : ''), 'data-deal': d.id }, el('b', { text: `${d.icon} ${d.name}` }), el('span', { class: 'cv-tag', style: { marginLeft: '6px' }, text: `${d.off}% off` }),
+      el('div', { style: { margin: '4px 0' }, text: Object.entries(d.goods).map(([k, n]) => `${R(k).icon} ${fmtN(n)} ${R(k).name}`).join(' · ') }),
+      el('div', { class: 'ft' }, el('button', { class: 'btn small green', disabled: d.got || !canPay({ money: d.cost }), text: d.got ? '✅ Bought' : `Buy · 🪙 ${fmtN(d.cost)}`, onclick: () => hubAct('dealbuy', { deal: d.id }, () => { ding([523, 659, 784]); toast(`🏷️ You got ${amtList(d.goods)}.`); }) }), el('span', { text: `The Market asks 🪙 ${fmtN(d.worth)}` }))));
+    return card;
+  }
   function hubMuseum(body) {
     const M = hub.museum, all = Object.values(ST.SETS).reduce((n, g) => n + g.finds.length, 0), n = Object.keys(M.finds).length, full = n >= all;
     body.appendChild(el('div', { class: 'cv-sec cv-museum' }, el('h4', { text: `🏛️ The Discovery Museum · ${n} of ${all}` }), el('div', { class: 'cv-bar big' }, el('i', { style: { width: n / all * 100 + '%' } })),
@@ -3064,6 +3132,7 @@ window.AeroCiv = function (A) {
     if (lit(14)) { const a = arkCard(); if (a) body.appendChild(a); const m = monumentCard(); if (m) body.appendChild(m); }
     body.appendChild(eventCard());
     const orders = ordersCard(); if (orders) body.appendChild(orders);
+    const bargains = dealsCard(); if (bargains) body.appendChild(bargains);
     if (trips && !waiting) body.appendChild(trips);
     body.appendChild(projectCard());
     if ((me.tut || []).length < CHAPTERS.length) body.appendChild(el('div', { class: 'cv-row', style: { marginBottom: '12px' } }, el('div', { class: 'ic', text: '📖' }), el('div', { class: 'grow' }, el('b', { text: 'New here, or forgot something?' }), el('div', { style: { color: '#3d6584' }, text: `The tutorial walks you through everything, with a small reward per chapter. ${(me.tut || []).length} / ${CHAPTERS.length} done.` })), el('div', { class: 'acts' }, el('button', { class: 'btn tiny green', text: '📖 Tutorial', onclick: () => openTutMenu() }))));
