@@ -77,10 +77,13 @@ app.whenReady().then(async () => {
   check(bad[0] === 400 && bad[1] === 400 && chat._accounts.get('marina').icon.a.hair === 3, 'server rejects out-of-range avatar parts ' + JSON.stringify(bad));
   await js(a, `document.querySelectorAll('.float .xbtn').forEach(x => x.click());`);
 
-  // 6. IM with a sticker
+  // 6. a DM with a sticker (only friends can DM each other)
+  for (const [x, y] of [['marina', 'coralie'], ['coralie', 'marina']]) chat._accounts.get(x).friends = [y];
+  for (const w of [a, b]) { w.webContents.reload(); await wait(2500); await js(w, `if (!document.getElementById('app').classList.contains('on')) { nameIn.value = '${w === a ? 'Marina' : 'Coralie'}'; pwIn.value = 'bubbles123'; signonBtn.click(); await new Promise(r => setTimeout(r, 1500)); } document.querySelectorAll('.float .xbtn').forEach(x => x.click());`); }
   await js(b, `const li = [...document.querySelectorAll('#people li')].find(li => /Marina/.test(li.textContent)); li.click(); await new Promise(r => setTimeout(r, 500));
     const f = [...document.querySelectorAll('.float form')].pop(); f.querySelector('input').value = 'hey :swan: :sparkle:'; f.requestSubmit();`);
   await wait(1200);
+  await js(a, `AeroDCHooks.openDM('Coralie'); await new Promise(r => setTimeout(r, 700));`);
   const im = await js(a, `return [...document.querySelectorAll('.float .px-emo')].length;`);
   check(im >= 2, 'stickers show in IM windows (' + im + ')');
   await shot(a, '3-im');

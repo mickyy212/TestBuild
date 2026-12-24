@@ -1372,6 +1372,7 @@ function logCall(id, end) { // end: 'missed', 'declined' or 'ended'. One line pe
   convPush(c, a, { id: rand(8), from: a.name, text: '', ts: now(), call: { ...(C.video ? { video: true } : {}), ...(C.live ? { secs: Math.max(1, Math.round((now() - C.live) / 1000)) } : { [end === 'declined' ? 'declined' : 'missed']: true }) } });
 }
 setInterval(() => { for (const [id, C] of callLog) if (!C.live && now() - C.at > CALL_RING + 15000) logCall(id, 'missed'); else if (C.live && now() - C.live > 86400000) callLog.delete(id); }, 15000).unref();
+const swapped = new Set(); // calls taken back because both called at once: on a slow connection the call itself can arrive after that
 const calls = new Map(); // call id -> { person: the device they are using for this call }
 function api(req, res) {
   readBody(req, res, async body => {
@@ -1495,6 +1496,8 @@ function api(req, res) {
         const t = sessionOf(lower(body.to));
         const id = String(body.id || '').slice(0, 40);
         if (!id) return fail(res, 400, 'Missing call id.');
+        if (kind === 'hangup' && body.swap) { swapped.add(s.key + ' ' + id); if (swapped.size > 200) swapped.delete(swapped.values().next().value); }
+        if (kind === 'ring' && swapped.has(s.key + ' ' + id)) return ok();
         const away = !t || !visible(t), tk = lower(clean(body.to, 20)), C0 = callLog.get(id), mineC = C0 && (C0.from === s.key ? C0.to : C0.to === s.key ? C0.from : '') === tk;
         if (away && kind === 'ring' && tk !== s.key && isFriend(acc, tk) && accounts.has(tk) && !blocks(accounts.get(tk), s.key) && !blocks(acc, tk)) { // a friend who isn't on: their phone gets a notification, and it rings if they open the app in time
           s.callRings = (s.callRings || []).filter(x => now() - x < 60000);

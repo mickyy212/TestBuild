@@ -37,6 +37,7 @@ app.whenReady().then(async () => {
 
   const K = chat._accounts; K.get('coralie').friends = ['marlowe']; K.get('marlowe').friends = ['coralie'];
   for (const w of [A, B]) { await w.js(`location.reload();`).catch(() => {}); await wait(2500); if (!await w.js(`return document.getElementById('app').classList.contains('on')`)) await w.js(`nameIn.value = ${w === A ? "'Coralie'" : "'Marlowe'"}; pwIn.value = 'bubbles12'; signonBtn.click();`); await wait(1800); await w.js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click()); document.querySelector('#phoneInstall button[title="Not now"]')?.click();`); }
+  await B.js(`localStorage.setItem('phoneInstallSeen', '1'); document.getElementById('phoneInstall')?.remove();`); // the "Get the app" tip comes at its own time and would cover the buttons
   const until = async f => { for (let i = 0; i < 40; i++) { if (await f()) return true; await wait(250); } return false; };
   const live = () => until(async () => (await st(A))?.state === 'live' && (await st(B))?.state === 'live');
   const seen = sel => `(() => { const n = document.querySelector('${sel}'); if (!n) return false; const r = n.getBoundingClientRect(); const e = r.width && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && (n.contains(e) || e.contains(n)); })()`;
@@ -56,8 +57,8 @@ app.whenReady().then(async () => {
   check(await B.js(`return ['.vc-name', '.vc-state'].every(q => { const n = document.querySelector('.win.vc ' + q), r = n.getBoundingClientRect(); return r.width > 20 && getComputedStyle(n).color === 'rgb(255, 255, 255)' && getComputedStyle(n.closest('.vc-body')).backgroundColor === 'rgba(0, 0, 0, 0)'; });`), 'phone: name and timer can be read');
   // small, while chatting
   await B.js(`document.querySelector('.vc-mini').click();`); await wait(700);
-  const bar = () => B.js(`const p = document.querySelector('.win.vc').getBoundingClientRect(), d = document.querySelector('.win.dm').getBoundingClientRect(), i = document.querySelector('.win.dm form input[type=text]').getBoundingClientRect(); return { h: p.height, under: d.top >= p.bottom - 1, bottom: d.bottom, box: i.bottom <= innerHeight && ${seen('.win.dm form input[type=text]')}, x: ${seen('.win.dm .dm-back')}, end: ${seen('.vc .vc-r.red')} };`);
-  let q = await bar(); check(q.h < 80 && q.under && q.bottom <= 845 && q.box && q.x && q.end, 'phone: made small it is a bar, the chat and its box are free ' + JSON.stringify(q)); await B.shot('dmcall-bar');
+  const bar = () => B.js(`const p = document.querySelector('.win.vc').getBoundingClientRect(), d = document.querySelector('.win.dm').getBoundingClientRect(), i = document.querySelector('.win.dm form input[type=text]').getBoundingClientRect(); return { h: p.height, under: d.top >= p.bottom - 1, bottom: d.bottom, inner: innerHeight, box: i.bottom <= innerHeight && ${seen('.win.dm form input[type=text]')}, x: ${seen('.win.dm .dm-back')}, end: ${seen('.vc .vc-r.red')} };`);
+  let q = await bar(); check(q.h < 80 && q.under && q.bottom <= q.inner + 1 && q.box && q.x && q.end, 'phone: made small it is a bar, the chat and its box are free ' + JSON.stringify(q)); await B.shot('dmcall-bar');
   await B.js(`document.querySelector('.win.dm').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));`); q = await bar(); check(q.end, 'tapping the chat doesn’t hide the call any more');
   await B.js(`Object.defineProperty(window.visualViewport, 'height', { configurable: true, get: () => 480 }); visualViewport.dispatchEvent(new Event('resize'));`); await wait(400); q = await bar(); check(q.under && q.bottom <= 481 && q.box && q.end, 'phone: also with the keyboard up ' + JSON.stringify(q)); await B.shot('dmcall-keyboard');
   await B.js(`delete window.visualViewport.height; visualViewport.dispatchEvent(new Event('resize')); document.querySelector('.win.dm .dm-back').click();`); await wait(300);
@@ -92,6 +93,11 @@ app.whenReady().then(async () => {
   const rested = () => { for (const x of chat._sessions.values()) x.callRings = []; }; rested(); // six calls a minute are allowed
   // both at once: one call, one line
   const n0 = chat._dms.get('coralie|marlowe').length; await Promise.all([A.js(`window.aeroVoice.start('Marlowe')`), B.js(`window.aeroVoice.start('Coralie')`)]); check(await live(), 'calling each other at once connects'); await A.js(`window.aeroVoice.end()`); await wait(900); check(chat._dms.get('coralie|marlowe').length === n0 + 1, 'and is one line in the DM');
+  { // the same on a slow connection: the call that gave way reaches the server last
+    await until(async () => !(await st(A)) && !(await st(B))); rested(); const n1 = chat._dms.get('coralie|marlowe').length;
+    await B.js(`const of = window.fetch; window.fetch = async (u, o) => { if (o && /"kind":"ring"/.test(o.body || '')) await new Promise(r => setTimeout(r, 400)); return of(u, o); }; window.__of = of;`);
+    await Promise.all([A.js(`window.aeroVoice.start('Marlowe')`), B.js(`window.aeroVoice.start('Coralie')`)]); const on = await live(); await wait(600); await A.js(`window.aeroVoice.end()`); await wait(900); await B.js(`window.fetch = window.__of;`);
+    const got = chat._dms.get('coralie|marlowe').slice(n1).map(m => m.call); check(on && got.length === 1 && got[0].secs, 'on a slow connection too, without a false missed call ' + JSON.stringify(got)); }
 
   // the app is closed: it rings when it is opened in time
   await B.loadURL('about:blank'); await wait(900); await A.js(`window.aeroVoice.start('Marlowe')`); await wait(900); check((await st(A))?.state === 'out' && /Calling/.test(await A.js(`return document.querySelector('.vc-state').textContent`)), 'a friend who isn’t on can be called');

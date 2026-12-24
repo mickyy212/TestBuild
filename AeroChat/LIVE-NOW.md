@@ -5,7 +5,7 @@
 - **Live** = 6217970, branch `claude/pixel-drafts`, on top of `claude/web-extras` (517c555). Start new work from it. Sent with `server` (one restart). Not on GitHub.
 - Pictures: `tools/pixel-more.js` (px-more.png and small ones) and `tools/pixel-emoji.js` (px-emoji.png, the rest of the emoji picker). When a sheet changes, give it a new file name: browsers keep pictures for a day.
 - The emoji picker's tabs and buttons used to be blank (`handmade.js` hid emoji in all buttons); fixed.
-- Screen tests that also failed before the art: ui-pixel2 (stickers in DMs), ui-dmcall (chat 2 px too tall in a phone call).
+- Not live yet: `server.js` no longer leaves a false "missed call" in the DM when two friends call each other at once on a slow connection (tested in ui-dmcall). Needs `server` (a restart).
 
 ## Live now, and connection speed (2026-12-22, 23:00 ET)
 
