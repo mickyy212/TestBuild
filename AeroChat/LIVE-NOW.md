@@ -2,10 +2,10 @@
 
 ## Live now: pixel art stage 6 (2026-12-23, late evening ET)
 
-- **Live** = 6217970, branch `claude/pixel-drafts`, on top of `claude/web-extras` (517c555). Start new work from it. Sent with `server` (one restart). Not on GitHub.
+- **Live** = bf1bef6 (the art itself: 6217970), branch `claude/pixel-drafts`, on top of `claude/web-extras` (517c555). Start new work from it. Sent with `server` (a restart each). Not on GitHub.
 - Pictures: `tools/pixel-more.js` (px-more.png and small ones) and `tools/pixel-emoji.js` (px-emoji.png, the rest of the emoji picker). When a sheet changes, give it a new file name: browsers keep pictures for a day.
 - The emoji picker's tabs and buttons used to be blank (`handmade.js` hid emoji in all buttons); fixed.
-- Not live yet: `server.js` no longer leaves a false "missed call" in the DM when two friends call each other at once on a slow connection (tested in ui-dmcall). Needs `server` (a restart).
+- Also live: `server.js` no longer leaves a false "missed call" in the DM when two friends call each other at once on a slow connection (tested in ui-dmcall).
 
 ## Live now, and connection speed (2026-12-22, 23:00 ET)
 
