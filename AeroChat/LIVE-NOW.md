@@ -1,8 +1,15 @@
 # What the live server runs (read this first)
 
+## Live now: pixel art stage 6 (2026-12-23, late evening ET)
+
+- **Live** = 6217970, branch `claude/pixel-drafts`, on top of `claude/web-extras` (517c555). Start new work from it. Sent with `server` (one restart). Not on GitHub.
+- Pictures: `tools/pixel-more.js` (px-more.png and small ones) and `tools/pixel-emoji.js` (px-emoji.png, the rest of the emoji picker). When a sheet changes, give it a new file name: browsers keep pictures for a day.
+- The emoji picker's tabs and buttons used to be blank (`handmade.js` hid emoji in all buttons); fixed.
+- Screen tests that also failed before the art: ui-mention (7 checks, cause unknown), ui-pixel2 (stickers in DMs), ui-dmcall (chat 2 px too tall in a phone call).
+
 ## Live now, and connection speed (2026-12-22, 23:00 ET)
 
-- **Live** = 517c555, branch `claude/web-extras`, on top of `claude/chrischat-picks`. Start new work from it. Before that, 3190fbb, two commits on top of Block 3 (af30a30): checked by comparing 10 main files on the server with the branch; the service last restarted 22:17 ET and the page loads.
+- Was live: 517c555, branch `claude/web-extras`, on top of `claude/chrischat-picks`. Start new work from it. Before that, 3190fbb, two commits on top of Block 3 (af30a30): checked by comparing 10 main files on the server with the branch; the service last restarted 22:17 ET and the page loads.
 - **Joey's PC got AeroChat at about 1.5 Mbps; now about 21.** Setting changed on that PC only: `tailscale set --accept-dns=false`. No code or server change. An AeroChat window that was already open keeps the slow route until it is quit from the tray and opened again.
 - Cause, numbers, undo and the next step for more speed: `DEVELOPING.md`, "Connection speed".
 
