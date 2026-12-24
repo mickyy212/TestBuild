@@ -31,9 +31,6 @@ app.whenReady().then(async () => {
   await w.loadURL(`${BASE}/?quiet`);
   await wait(500);
   await js(`modeBtn.click(); nameIn.value='Nova'; pwIn.value='bubbles1'; pw2In.value='bubbles1'; signonBtn.click();`);
-  await w.loadURL(`${BASE}/?quiet`);
-  await wait(500);
-  await js(`modeBtn.click(); nameIn.value='Nova'; pwIn.value='bubbles1'; pw2In.value='bubbles1'; signonBtn.click();`);
   await wait(1500);
   await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
   const room = await js(`return document.getElementById('roomTitle').textContent.replace('🔒 ', '');`);
