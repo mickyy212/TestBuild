@@ -9,8 +9,8 @@
   // Rule 5: no emoji in chrome. Emoji are wrapped in a hidden span, so textContent (which the tests
   // and the tutorial use) stays the same. Icon-only buttons get a short word from their title instead.
   const CHROME = 'button, .btn, .tab, .tb-btn, .titlebar, .gx-bar .title, .group-h, .pane-title';
-  const SKIP = '.bicon, .emo-ok, #log, .imlog, .item .prev, .fmt, .habitat, .cv-pl, .icon-grid, .ph-music, .hm-emo, .cv-scene:not(.cv-sw), .cv-ground, .cvp, .cv-pt-art';
-  const EMO = /(\p{Extended_Pictographic}|\p{Regional_Indicator})(️|‍\p{Extended_Pictographic}|\p{Emoji_Modifier})*\s?/gu;
+  const SKIP = '.emoji-pop, .bicon, .emo-ok, #log, .imlog, .item .prev, .fmt, .habitat, .cv-pl, .icon-grid, .ph-music, .hm-emo, .cv-scene:not(.cv-sw), .cv-ground, .cvp, .cv-pt-art';
+  const EMO = /(✎|\p{Extended_Pictographic}|\p{Regional_Indicator})(️|‍\p{Extended_Pictographic}|\p{Emoji_Modifier})*\s?/gu;
   const WORD = { addBuddyBtn: 'Add', galaxyBtn2: 'Galaxy', dirBtn: 'People', prefsBtn: 'Options', lockBtn: 'Private', muteBtn: 'Sound', pinBtn: 'Pins', searchBtn: 'Search', newGroupBtn: 'New group' };
   const short = b => b.dataset.hmWord || WORD[b.id] || (b.title || b.getAttribute('aria-label') || '').split(/[:(,&]/)[0].trim().split(' ').slice(0, 2).join(' ');
 

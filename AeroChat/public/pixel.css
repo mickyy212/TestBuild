@@ -246,6 +246,12 @@ html.px {
 html.px body .px-ic { --s: 16px; }
 html.px :where(#log, .imlog, .float, .fmt, #habitat, #app, .toast, .dc-card) .px-ic { width: 16px; height: 16px; width: max(16px, round(1.1em, 16px)); height: max(16px, round(1.1em, 16px)); vertical-align: -3px; }
 html.px :is(.care-thing .ic, .book-st, .hab-prop, .emoji-grid button) .px-ic { width: 32px; height: 32px; vertical-align: middle; }
+html.px .emoji-tabs .px-ic { width: 16px; height: 16px; vertical-align: middle; }
+html.px .emoji-pop { border-radius: 0; border: 2px solid #1d4f8f; box-shadow: 3px 3px 0 rgba(13, 47, 92, .35); }
+html.px .emoji-pop button { border-radius: 0; }
+html.px .emoji-tabs { gap: 0; } html.px .emoji-tabs button { padding: 3px; }
+html.px .emoji-grid:not(.pxgrid, .classic) { grid-template-columns: repeat(8, 1fr); }
+html.px .emoji-grid.classic .px-ic { width: 16px; height: 16px; }
 html.px .care-story .big .px-ic { width: 48px; height: 48px; }
 /* status dots: 12 x 12, as drawn */
 html.px .st { width: 12px; height: 12px; border: 0 !important; border-radius: 0; box-shadow: none; background: var(--px-dots-offline) center / 12px 12px no-repeat !important; image-rendering: pixelated; }

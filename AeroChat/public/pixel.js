@@ -88,31 +88,37 @@
     '💼': 'signs-briefcase', '🚚': 'signs-truck', '🛳': 'signs-liner', '🎉': 'signs-party', '🍽': 'signs-dinner', '🍼': 'signs-bottle', '⚠': 'signs-warning', '🎂': 'signs-cake', '🕯': 'signs-candle', '🏷': 'signs-tag', '👉': 'signs-point', '🌷': 'signs-tulip', '🦈': 'signs-shark', '📸': 'signs-camera', '💕': 'signs-hearts', '🖐': 'signs-hand', '👪': 'signs-family', '👤': 'signs-person', '👥': 'signs-people', '🧒': 'signs-kid', '👶': 'signs-baby', '⏳': 'signs-hourglass', '⏩': 'signs-ffwd', '❓': 'signs-question', '➕': 'signs-plus', '➖': 'signs-minus', '❌': 'signs-cross', '🛒': 'signs-cart', '🏪': 'signs-store', '🌡': 'signs-thermometer', '⛲': 'signs-fountain', '🗿': 'signs-statue', '🎐': 'signs-chime', '🧤': 'signs-glove', '🪟': 'signs-window', '🧬': 'signs-dna', '🚁': 'signs-helicopter', '📻': 'signs-radio', '🔰': 'signs-beginner', '🏫': 'signs-school', '🏚': 'signs-ruin', '🍭': 'signs-lollipop', '🤠': 'signs-cowboy', '⛑': 'signs-helmet', '🎓': 'signs-gradcap', '📣': 'signs-megaphone', '📺': 'signs-tv', '👔': 'signs-tie', '🎗': 'signs-ribbon', '💾': 'signs-floppy', '🥈': 'signs-silver', '🥉': 'signs-bronze', '📰': 'signs-newspaper', '📭': 'signs-mailbox', '📨': 'signs-inbox', '✍': 'signs-pen', '🖌': 'signs-brush', '🛠': 'signs-tools', '💤': 'signs-sleepz', '🗑': 'signs-trash', '📒': 'signs-scrapbook', '🏁': 'signs-crossedflags', '🌼': 'signs-daisy', '🥀': 'signs-wilted', '✉': 'signs-letter', '💬': 'signs-speech', '👀': 'signs-eyes2',
     '🖍': 'buttons-highlighter', '🖼': 'buttons-picture', '📌': 'buttons-pin', '🔍': 'buttons-search', '🎧': 'buttons-headphones', '🎤': 'buttons-mic', '🎥': 'buttons-cam', '📞': 'buttons-call', '🖥': 'buttons-screen',
   };
-  const ALL = { ...ICONS, ...MORE };
+  // every other emoji in the picker and the app's labels, in the order they sit in their own picture (tools/pixel-emoji.js writes this list)
+  const EMO = '😃 😄 😁 😆 😅 🤣 🙃 😇 🥰 🤩 😗 😚 😙 😋 😜 🤪 😝 🤑 🤗 🤭 🤫 🤐 🤨 😐 😑 😶 😏 😒 🙄 😬 😌 😔 😪 🤤 😷 🤒 🤕 🤢 🤮 🥵 🥶 🥴 😵 🤯 🤓 🧐 😕 😟 🙁 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😠 🤬 👿 🥲 🫠 🫢 🫣 🫡 🤥 🤡 💩 💀 ☺ 😶‍🌫 😮‍💨 😵‍💫 😺 😸 😹 😻 😼 🙀 😿 😾 🐱 🐶 🐼 🐸 🐧 🐢 🐨 🐰 🦁 🐯 🐮 🐷 🐵 🙈 🙉 🙊 🐭 🐹 🐺 🐗 🐔 🐦 🐤 🐣 🐝 🦋 🐌 🐍 🦑 🐟 🐡 🐊 🐘 🦒 🦘 🐕 🦜 🦢 🦩 🐴 🦓 🦌 🐑 🐫 🦙 🦥 🦦 🦨 🦇 🕊 🦖 🦕 🐛 🐜 🦗 🕷 🦂 🦭 🐋 🪼 ♥ 🧡 💛 💚 💙 💜 🤎 🖤 🤍 🩷 🩵 🩶 💗 💓 💞 💘 💝 💟 ❣ 💋 ❤‍🔥 ❤‍🩹 🫶 🌹 💐 🥂 💑 💏 ✋ 🤚 🖖 👌 🤌 ✌ 🤞 🤟 🤘 🤙 ☝ 👆 🖕 👇 👈 🫵 ✊ 👊 🤛 🤜 👐 🙌 🤲 💅 🫂 🫰 🫱 🫲 🤏 🤷 🤦 🙋 🙆 🙅 🙎 🙍 🧏 🙇 🧑‍🔧 💃 🕺 🏃 🧘 🏄 🏊 🏂 🚴 🦾 🦵 🦶 👂 👃 👅 👄 🌎 🌏 🌕 🌑 🌗 🌝 🌞 ☀ 🌤 ⛅ ☁ 🌧 ⛈ 🌩 ☃ 🌊 🌋 🌪 🌬 🏝 🌴 🏜 🌵 🏔 🌳 ☘ 🍀 🍃 🍂 🪷 🪴 🌻 🏵 💦 🍏 🍐 🍊 🍋 🍌 🍇 🍒 🍑 🥭 🍍 🥝 🍅 🥑 🍞 🧀 🧇 🥓 🍳 🍔 🍟 🌭 🌮 🌯 🍝 🍣 🍱 🍰 🍩 🍬 🍫 🧁 🧋 🥤 🍹 🍾 🥐 🥨 🥯 🥖 🧈 🥗 🥪 🥙 🧆 🍛 🥟 🍤 🍘 🍡 🥧 🍨 🍧 🍯 🥛 🍵 🧃 🍺 🍷 🏀 🏈 ⚾ 🏐 🎱 🏓 🏸 ⛳ 🎣 🛹 ⛸ 🎿 🎮 🕹 ♟ 🎳 🎸 🎻 🎹 🎺 🎵 🎬 🎭 🎪 🪅 🎊 🚗 🚕 🚓 🚌 🚑 🚒 🏎 🛴 🏍 ⛵ 🚂 🗽 🗼 🎢 🏥 🏨 ⛺ 🌃 🌆 🌇 🌉 🎇 🏳‍🌈 🏴‍☠ ⌚ 📱 💻 ⌨ 🖱 📀 📼 📹 ☎ 📟 📠 🔋 🔦 💸 💵 🧲 📚 ✂ 📬 ⏰ ⌛ 🎒 🔊 🔇 📎 📝 💊 📊 📈 🚪 🎀 🧽 🎟 ✏ 🔑 🧵 📍 🔕 👢 🧹 📤 ⚖ 🛏 📢 ❗ ‼ ⁉ 💢 💭 🗯 ♻ 🚫 ⛔ ✖ ✔ ➗ ♾ 💲 © ® ™ 🔴 🟠 🟡 🔵 🟣 ⚫ ⚪ 🔺 🔻 🔶 🟫 ⭕ 🆗 🆒 ℹ ↩ ⏭ ⏮ 🤠 ✍ 🌫 🎼 ▶ ◀';
+  const EMO_LIST = EMO.split(' '), EMO_SHEET = '/art/px-emoji.png', EMO_ROWS = Math.ceil(EMO_LIST.length / 16);
+  const ALL = { ...Object.fromEntries(EMO_LIST.map((e, i) => [e, i])), ...ICONS, ...MORE };
   // all of them in one picture, 16 across, in this order; one small download, asked for as the page starts, so icons don't pop in one by one
-  const SHEET = '/art/px-more.png', SHEET_NAMES = [...new Set(Object.values(ALL))], COLS = 16, ROWS = Math.ceil(SHEET_NAMES.length / COLS);
+  const SHEET = '/art/px-more.png', SHEET_NAMES = [...new Set(Object.values({ ...ICONS, ...MORE }))], COLS = 16, ROWS = Math.ceil(SHEET_NAMES.length / COLS);
   new Image().src = SHEET;
-  // these pictures only fit what the emoji means in Star Colonies (a hat, a tuning fork...), so chat keeps the normal emoji
+  // these pictures only fit what the emoji means in Star Colonies (a hat, a tuning fork...), so chat uses the ones in the emoji sheet
   const CIV_ONLY = new Set(['🤠', '🌫', '🎼', '✍', '▶', '◀']);
-  // an emoji that is part of a longer one (👩‍🚀, ❤️‍🔥) or has a skin colour (👍🏽) stays as typed
-  const IC_RE = new RegExp('(' + Object.keys(ALL).join('|') + ')\uFE0F?(?![\uFE0F\u200D]|\uD83C[\uDFFB-\uDFFF])', 'g');
+  // these are ordinary signs in writing unless typed as an emoji
+  const EMO_ONLY = new Set(['©', '®', '™', '‼', '⁉', '▶', '◀']);
+  // an emoji that is part of a longer one without a picture (👩‍🚀) or has a skin colour (👍🏽) stays as typed; longer ones are looked for first
+  const IC_RE = new RegExp('(' + Object.keys(ALL).sort((a, b) => b.length - a.length).map(k => k.split('\u200D').join('\uFE0F?\u200D')).join('|') + ')\uFE0F?(?![\uFE0F\u200D]|\uD83C[\uDFFB-\uDFFF])', 'g');
   const IC_SCOPE = '#galaxy.civ, .cv-tip, .cv-tut, .cv-tutmenu, .cv-float, .ph-float';
   const IC_SKIP = 'option, select, textarea, input, script, style, svg, .px-ic, .hm-emo, .cc-icons, #ccPlayer, [contenteditable]';
   // outside Star Colonies the hand-made layer hides emoji in buttons, titles and notices (handmade.js, rules 5 and 5b): leave those to it
   const IC_CHROME = 'button, .btn, .tab, .tb-btn, .titlebar, .gx-bar .title, .group-h, .pane-title, #toasts .toast, .float[data-zone] .tabs';
-  const IC_SHOWN = '.t-orb, .bicon, .emo-ok, #log, .imlog, .item .prev, .fmt, .habitat, .icon-grid';
+  const IC_SHOWN = '.emoji-pop, .t-orb, .bicon, .emo-ok, #log, .imlog, .item .prev, .fmt, .habitat, .icon-grid';
   function iconText(t) {
     const p = t.parentElement; if (!p) return;
     const s = t.data; IC_RE.lastIndex = 0; if (!IC_RE.test(s) || p.closest(IC_SKIP)) return;
     const civ = !!p.closest(IC_SCOPE); if (!civ && p.closest(IC_CHROME) && !p.closest(IC_SHOWN)) return;
     IC_RE.lastIndex = 0; const frag = document.createDocumentFragment(); let at = 0, m;
     while ((m = IC_RE.exec(s))) {
-      if ((!civ && CIV_ONLY.has(m[1])) || s[m.index - 1] === '\u200D') continue;
+      const key = m[1].replace(/\uFE0F/g, '');
+      if ((!(civ && ICONS[key]) && EMO_ONLY.has(key) && !m[0].endsWith('\uFE0F')) || s[m.index - 1] === '\u200D') continue;
       if (m.index > at) frag.appendChild(document.createTextNode(s.slice(at, m.index)));
       const sp = document.createElement('span'); sp.className = 'px-ic'; sp.textContent = m[0];
-      const n = ALL[m[1]], i = SHEET_NAMES.indexOf(n);
-      if (civ && ICONS[m[1]]) sp.style.backgroundImage = 'url(/art/px-ic-' + n + '.png)';
-      else { sp.dataset.ic = n; Object.assign(sp.style, { backgroundImage: 'url(' + SHEET + ')', backgroundSize: COLS * 100 + '% ' + ROWS * 100 + '%', backgroundPosition: (i % COLS) / (COLS - 1) * 100 + '% ' + Math.floor(i / COLS) / (ROWS - 1) * 100 + '%' }); }
+      const n = !civ && CIV_ONLY.has(key) ? EMO_LIST.indexOf(key) : ALL[key], own = typeof n === 'number', i = own ? n : SHEET_NAMES.indexOf(n), rows = own ? EMO_ROWS : ROWS;
+      if (civ && ICONS[key]) sp.style.backgroundImage = 'url(/art/px-ic-' + n + '.png)';
+      else { sp.dataset.ic = n; Object.assign(sp.style, { backgroundImage: 'url(' + (own ? EMO_SHEET : SHEET) + ')', backgroundSize: COLS * 100 + '% ' + rows * 100 + '%', backgroundPosition: (i % COLS) / (COLS - 1) * 100 + '% ' + Math.floor(i / COLS) / (rows - 1) * 100 + '%' }); }
       frag.appendChild(sp); at = m.index + m[0].length;
     }
     if (!at) return; // nothing swapped: leave the text alone (putting it back would wake the watcher again, for ever)
@@ -138,6 +144,7 @@
   }
 
   function start() {
+    setTimeout(() => { new Image().src = EMO_SHEET; }, 4000); // fetched once the page has settled, ready for the emoji picker
     if (window.AeroScene) window.AeroScene.roomPhoto = roomIcon;
     bubbles(document.getElementById('sky'), 10);
     bubbles(document.getElementById('signonScene'), 8);
@@ -151,5 +158,5 @@
   const EMOJI = ['heart', 'star', 'sparkle', 'bubble', 'globe', 'drop', 'cloud', 'sun', 'moon', 'rainbow', 'daisy', 'butterfly', 'dolphin', 'goldfish', 'clownfish', 'jellyfish', 'slime', 'cd', 'phone', 'pc', 'gamepad', 'note', 'gem', 'cherry', 'kitty', 'swan', 'penguin'];
   // a planet's ring: one half behind the planet, one in front
   const ring = size => ['back', 'front'].map(k => { const i = document.createElement('img'); i.className = 'pxring ' + k; i.alt = ''; i.draggable = false; i.src = '/art/px-big-ring-' + k + '.png'; i.style.width = size * 1.7 + 'px'; i.style.height = size * .8 + 'px'; return i; });
-  window.AeroPixel = { applyCursor, roomIcon, EMOJI, ICONS, MORE, iconTree, ring };
+  window.AeroPixel = { applyCursor, roomIcon, EMOJI, ICONS, MORE, EMO: EMO_LIST, iconTree, ring };
 })();

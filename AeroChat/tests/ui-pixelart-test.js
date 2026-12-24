@@ -24,6 +24,7 @@ app.whenReady().then(async () => {
   await fetch(BASE + '/login', { method: 'POST', body: JSON.stringify({ name: 'Pip', password: 'pw123456', create: true }) });
 
   const w = new BrowserWindow({ width: 1280, height: 860, show: false, webPreferences: { offscreen: true, backgroundThrottling: false } });
+  await w.webContents.session.clearCache(); // pictures are kept for a day: always look at the current ones
   w.webContents.setAudioMuted(true);
   w.webContents.on('console-message', e => { if (e.level === 'error') errors.push(e.message); });
   const js = code => w.webContents.executeJavaScript(`(async () => { ${code} })()`, true).catch(e => { check(false, 'step failed: ' + code.trim().slice(0, 100) + ' ' + e.message); });
@@ -43,9 +44,11 @@ app.whenReady().then(async () => {
     check(await js(`const i = new Image(); i.src = '/art/px-more.png'; await i.decode(); return i.naturalWidth === 256 && i.naturalHeight === ${Math.ceil(n / 16) * 16};`), `the icon sheet holds all ${n} icons`); }
 
   // chat: swapped where a picture exists, everything else as typed, and no endless swapping
-  const typed = ['Hi 😀 👍 🍕 ❤️', 'as typed 👍🏽 👩‍🚀 ❤️‍🔥 🤠 🥲', 'secret ||🍕🎉|| ok', '`🍕` code'];
+  const typed = ['new 🤠 🥲 ❤️‍🔥 🏴‍☠️ ☎️ ©️ ♥', 'Hi 😀 👍 🍕 ❤️', 'as typed 👍🏽 👩‍🚀 © ™ ▶', 'secret ||🍕🎉|| ok', '`🍕` code'];
   for (const t of typed) { await js(`msgIn.value = ${JSON.stringify(t)}; sendBtn.click();`); await wait(350); }
-  const lines = await js(`return [...document.querySelectorAll('#log .line')].slice(-4).map(l => ({ t: l.textContent, ic: [...l.querySelectorAll('.px-ic')].map(i => i.textContent), hid: [...l.querySelectorAll('.spoiler .px-ic')].map(i => getComputedStyle(i).visibility) }));`);
+  const lines = await js(`return [...document.querySelectorAll('#log .line')].slice(-5).map(l => ({ t: l.textContent, ic: [...l.querySelectorAll('.px-ic')].map(i => i.textContent), hid: [...l.querySelectorAll('.spoiler .px-ic')].map(i => getComputedStyle(i).visibility) }));`);
+  check(lines[0].ic.join(' ') === '🤠 🥲 ❤️‍🔥 🏴‍☠️ ☎️ ©️ ♥' && lines[0].t.includes(typed[0]), 'chat: the rest of the emoji are pixel art, joined ones too ' + JSON.stringify(lines[0]));
+  lines.shift(); typed.shift();
   check(lines[0].ic.join('') === '😀👍🍕❤️' && lines[0].t.includes(typed[0]), 'chat: pixel emoji, same text underneath ' + JSON.stringify(lines[0]));
   check(!lines[1].ic.length && lines[1].t.includes(typed[1]), 'chat: skin colours, joined emoji and ones without a picture stay as typed ' + JSON.stringify(lines[1]));
   check(lines[2].hid.length === 2 && lines[2].hid.every(v => v === 'hidden'), 'chat: a spoiler keeps its emoji hidden ' + JSON.stringify(lines[2]));
@@ -57,7 +60,15 @@ app.whenReady().then(async () => {
   await uses('#ccPocket [data-k=feed]', 'px-pocket-feed', 'Bubble Pocket: feed'); await uses('#ccPocket [data-k=visit]', 'px-pocket-friends', 'Bubble Pocket: friends');
   check(await js(`const b = document.querySelector('#ccPlayer').getBoundingClientRect(); return [...document.querySelectorAll('#ccPlayer .mp-ctl button')].every(x => { const r = x.getBoundingClientRect(); return !r.width || (r.top >= b.top && r.bottom <= b.bottom + .5); });`), 'media player: every button fits in the bar');
   await shot('chat');
-  await js(`document.querySelector('.fbtn[title="Emoji"]').click();`); await wait(500); await shot('picker'); await js(`document.body.click(); document.querySelectorAll('.pop, .popup').forEach(p => p.remove());`);
+  await js(`document.querySelector('.fbtn[title="Emoji"]').click();`); await wait(500); await shot('picker');
+  const cats = await js(`const seen = [], bs = [...document.querySelectorAll('.emoji-tabs button')]; for (const b of bs) { b.click(); await new Promise(r => setTimeout(r, 60)); const g = [...document.querySelectorAll('.emoji-grid button')]; const gr = document.querySelector('.emoji-grid'); seen.push({ wide: gr.scrollWidth > gr.clientWidth, tab: b.textContent, ok: b.dataset.cat === ':-)' || !!b.querySelector('.px-ic, img'), n: g.length, bad: g.filter(x => { const i = x.querySelector('.px-ic, img'); return !i || !i.offsetWidth; }).map(x => x.textContent) }); } bs[2].click(); return seen;`);
+  check(cats.length >= 10 && cats.every(c => c.ok && c.n && !c.bad.length && !c.wide), 'emoji picker: every tab and button shows its picture ' + JSON.stringify(cats.filter(c => !c.ok || !c.n || c.bad.length || c.wide)) + ' ' + cats.length);
+  await shot('picker-cat');
+  { const { LIST } = require('../tools/pixel-emoji.js');
+    check(JSON.stringify(await js(`return AeroPixel.EMO;`)) === JSON.stringify(LIST), `pixel.js has the same ${LIST.length} extra emoji as tools/pixel-emoji.js`);
+    check(await js(`const i = new Image(); i.src = '/art/px-emoji.png'; await i.decode(); return i.naturalWidth === 256 && i.naturalHeight === ${Math.ceil(LIST.length / 16) * 16};`), 'the extra emoji sheet is the right size');
+    const left = await js(`const out = [], d = document.createElement('div'); d.id = 'pxprobe'; const src = await (await fetch('/app.js')).text(); const block = src.slice(src.indexOf('const ICON_EMOJI'), src.indexOf('// Classic text smileys')); const all = [...new Set([...block.matchAll(/'([^'a-zA-Z0-9#]+)'/g)].map(m => m[1]).filter(e => /\\p{Extended_Pictographic}/u.test(e)))]; for (const e of all) { const s = document.createElement('p'); s.textContent = e; d.appendChild(s); } document.body.appendChild(d); await new Promise(r => setTimeout(r, 100)); for (const s of d.children) if (!s.querySelector('.px-ic') || [...s.childNodes].some(n => n.nodeType === 3 && n.data.trim())) out.push(s.textContent); const n = all.length; d.remove(); return { n, out };`);
+    check(left.n > 500 && !left.out.length, 'emoji picker: every emoji has a picture ' + JSON.stringify(left)); } await js(`document.body.click(); document.querySelectorAll('.pop, .popup').forEach(p => p.remove());`);
 
   await js(`document.querySelector('#ccPocket canvas, #habitat').click();`); await wait(900);
   const care = await js(`const f = [...document.querySelectorAll('.float')].find(x => x.querySelector('.care-things')); if (!f) return null; const q = [...f.querySelectorAll('.care-thing .ic')]; return { all: q.length, px: q.filter(x => x.querySelector('.px-ic')).length, wide: f.scrollWidth <= f.clientWidth + 1, size: q[0].querySelector('.px-ic').offsetWidth };`);

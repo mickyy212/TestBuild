@@ -259,4 +259,4 @@ if (require.main === module) {
   fs.writeFileSync(f, css.slice(0, css.indexOf(a)) + [a, 'html.px {', ...vars, '}', ''].join(nl) + css.slice(css.indexOf(z)));
   console.log(names.length + ' icons in the sheet, ' + vars.length + ' small pictures in pixel.css');
 }
-module.exports = { G, MORE_MAP, NAMED };
+module.exports = { G, MORE_MAP, NAMED, H: { sh, poly, oval, D, R, Y, O, L, dots, arc, star, eyes, heart, sm, face, note, flat, P, K, W } };
