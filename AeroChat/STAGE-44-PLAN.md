@@ -1,4 +1,4 @@
-# Stage 44: foundations (server live since 2026-12-27; relay and desktop app not)
+# Stage 44: foundations (server live since 2026-12-27, desktop app 1.3.0 up since 2026-12-28; relay not)
 
 Branch `claude/stage-44-foundations`, on top of live bf1bef6 / 600335b. `CFG.lightStage` 38.
 
