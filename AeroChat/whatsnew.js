@@ -3,8 +3,8 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
-  { // stage 44: set `at` to the send time before it goes live
-    id: 'crew44-1', at: Date.parse('2026-12-28T03:00:00Z'), icon: '🤝', title: 'Crew goals, and calls that come back',
+  { // stage 44
+    id: 'crew44-1', at: Date.parse('2026-12-28T04:49:00Z'), icon: '🤝', title: 'Crew goals, and calls that come back',
     points: [
       'Star Colonies has a crew goal on the Hub’s Today page: something small that two or three people can finish together in two days. Everybody who helps gets Bubbles and supplies.',
       'New captains get a short first-day path there, one step at a time, with a reward at the end.',
