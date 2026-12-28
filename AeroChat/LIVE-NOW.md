@@ -5,7 +5,7 @@
 - **Live** = 7b83be5, branch `claude/stage-44-foundations`. Start new work from it. What is in it: `STAGE-44-PLAN.md`. Sent with `server`; `CFG.lightStage` 38.
 - Every test passed on GitHub on 7dbfe96 (the same code but for the What's new date), seven screen tests on their second try. GitHub runs them all on each push that touches AeroChat.
 - Desktop app 1.3.0 is up for download since 2026-12-28 (`/app/latest.json`). A real update from one version to the next is not tried yet; 1.0.0 must be replaced by hand.
-- NOT done yet, needs Joey's yes: the call relay (`node tools/turn-setup.js go`).
+- The call relay is on since 2026-12-28 (coturn on the chat's server; undo: `node tools/turn-setup.js off`, restarts the chat). Tested from the PC with relay-only calls: voice and video over UDP and TCP, a wrong login refused. Not tried on a phone on mobile data.
 
 ## Before that: pixel art stage 6 (2026-12-23, late evening ET)
 
@@ -32,7 +32,7 @@
 - It is sent with `Send It Live.bat`, which holds the exact commit to send. Joey runs it on the PC, so check the server before saying which commit is live (`node tools/sync.js` lists what differs).
 - Tests on it: `run.js node` 63/63; phone checks ui-mini, ui-shares, ui-phone pass.
 - `main` is the Shared Wrecks mod. AeroChat is not in it and lives only on `claude/...` branches.
-- Open: calls may fail on mobile data (no TURN relay); video on the PC app needs a new installer; raid push not tried on a real phone yet.
+- Open then: calls on mobile data (relay on since 2026-12-28); video on the PC app needs a new installer; raid push not tried on a real phone yet.
 
 ## Earlier on 2026-12-22 (older note)
 - Was live: branch `claude/block2-logistics`, everything up to Stage 43, plus Block 2 (`BLOCK-2.md`).
