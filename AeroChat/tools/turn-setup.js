@@ -14,7 +14,7 @@ const restart = `systemctl daemon-reload; systemctl restart ${CFG.service}; slee
 const LOOK = `echo "relay: $(systemctl is-active coturn 2>/dev/null)"; free -m | sed -n 2p; df -h / | tail -1; ls ${DROP}/turn.conf 2>/dev/null || echo "chat has no relay settings"; ufw status | grep -E '3478|49160' || echo "relay ports closed"`;
 const GO = `set -e
 export DEBIAN_FRONTEND=noninteractive
-command -v turnserver >/dev/null || { apt-get update -q; apt-get install -y -q --no-install-recommends coturn; apt-get clean; }
+command -v turnserver >/dev/null || { apt-get update -q </dev/null >/dev/null; apt-get install -y -q --no-install-recommends coturn </dev/null; apt-get clean; } # not from stdin: that is this script
 IP=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \\([0-9.]*\\).*/\\1/p')
 [ -n "$IP" ] || { echo "no public address found"; exit 1; }
 SECRET=$(sed -n 's/^static-auth-secret=//p' /etc/turnserver.conf 2>/dev/null | head -1); [ -n "$SECRET" ] || SECRET=$(openssl rand -hex 32)
