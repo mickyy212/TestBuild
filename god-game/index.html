@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tiny Genesis</title>
+<meta name="claude:search" content="A living pixel art god game and civilization simulator. You shape land, pour water and lava, call down disasters and turn the climate, while little people farm, invent, trade, fight and adapt over generations. Answer prayers, raise heroes, free beasts and earn deeds. The world is a model landscape built into a wooden cabinet in a dark lamplit study, seen across the room or at eye level. Similar to a sandbox world box, god simulator, falling sand or ant farm game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* The gods' table: walnut, brass and candlelight. One palette in both themes. */
+:root{color-scheme:dark;--deep:#2b1813;--panel:#452a1e;--raise:#64402c;--line:#b98a45;--bone:#fbf0d8;--soft:#dfc6a2;--coral:#f0744a;--sun:#ffd166;--edge:#1c100e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--bone);font:500 16px/1.35 "Pixelify Sans","Trebuchet MS",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+canvas{image-rendering:pixelated;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#game{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr) auto}
+.box{background:var(--panel);box-shadow:inset 0 0 0 2px var(--line),inset 0 0 0 4px var(--panel),inset 0 -6px 0 var(--edge)}
+header{grid-column:1/-1;display:flex;align-items:center;gap:6px 16px;padding:8px 14px 12px;flex-wrap:wrap}
+h1{margin:0;font-size:26px;line-height:1;font-weight:700}
+#stats{display:flex;gap:16px;font-size:17px;color:var(--soft);white-space:nowrap}
+#stats b{color:var(--bone);font-weight:600}
+#speed{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
+.b{min-height:36px;min-width:38px;padding:3px 10px 6px;background:var(--raise);box-shadow:inset 0 -4px 0 rgba(28,16,14,.55),inset 0 2px 0 rgba(255,255,255,.10);font-size:16px}
+.b:hover{background:#7d5236}
+.b.on{background:var(--coral);color:#2b0f0a;box-shadow:inset 0 4px 0 rgba(90,20,10,.35)}
+#stage{position:relative;overflow:hidden;background:#120c1c}
+#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:0}
+#over{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#dof{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}#dof i{position:absolute;left:0;right:0;top:0;height:38%;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);-webkit-mask:linear-gradient(#000 55%,transparent);mask:linear-gradient(#000 55%,transparent)}#dof i+i{top:auto;bottom:0;height:18%;-webkit-mask:linear-gradient(transparent,#000 70%);mask:linear-gradient(transparent,#000 70%)}
+#mini{position:absolute;left:12px;top:12px;width:176px;height:110px;box-shadow:0 0 0 2px var(--bone),0 0 0 5px var(--edge);cursor:pointer;touch-action:none}
+#stage.tv #mini{display:none}#stage.tv #tray{top:12px}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;pointer-events:none;width:min(440px,56%)}
+#toast button{pointer-events:auto;font-size:16px}#toast .hero{background:#5a4a16}
+#tray{position:absolute;left:12px;top:134px;width:236px;display:grid;gap:6px;pointer-events:none}
+#tray button{pointer-events:auto;text-align:left;background:rgba(28,16,14,.90);border-left:6px solid;padding:7px 10px 9px;font-size:15.5px;line-height:1.2;animation:pop .25s steps(4)}#tray button:hover{background:var(--raise)}#tray b{font-weight:600;color:var(--sun)}#tray small{display:block;color:var(--soft);font-size:14px;margin:3px 0 6px}#tray i{display:block;height:5px;background:var(--edge)}#tray u{display:block;height:100%;background:var(--coral)}
+.t.lock{opacity:.55;cursor:default}.t.lock:hover{background:var(--deep)}
+#toast div,#toast button{background:var(--edge);padding:6px 14px 8px;text-align:center;animation:pop .25s steps(4)}
+#toast .great{background:var(--sun);color:#3a2500}#toast .war,#toast .bad{background:#8e2f2a}
+@keyframes pop{from{transform:translateY(-14px);opacity:0}}
+#lens{display:flex;gap:5px;align-items:center}#lens .b{flex:none;min-height:46px;padding-inline:16px}#lens #cl{margin-left:14px}
+#hint{position:absolute;left:12px;bottom:10px;background:rgba(28,16,14,.82);padding:5px 11px 7px;font-size:15px;color:var(--soft);max-width:calc(100% - 24px);pointer-events:none}
+#boot{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:var(--deep);text-align:center;padding:20px;z-index:5}
+#boot p{margin:0;font-size:20px}
+#bar{width:220px;height:16px;box-shadow:0 0 0 3px var(--line);background:var(--edge)}#bar i{display:block;height:100%;width:8%;background:var(--coral)}
+</style>
+<div id="game">
+  <header>
+    <h1>Tiny Genesis</h1>
+    <div id="stats"><span>Year <b id="sY">0</b></span><span><b id="sP">0</b> people</span><span id="xT"><b id="sT">0</b> towns</span></div>
+    <div id="speed" role="group" aria-label="Time and menu">
+      <button class="b" data-sp="0" id="sp0">Pause</button><button class="b on" data-sp="1">1x</button><button class="b" data-sp="3">3x</button><button class="b" data-sp="8">8x</button><button class="b" data-sp="20">20x</button>
+      <button class="b" id="moreB" aria-expanded="false">Menu</button>
+      <div id="more" class="box" hidden>
+        <button class="b" id="sideB">Peoples and history</button><button class="b" id="watchB" aria-pressed="false">Follow the story</button><button class="b" id="mapB" aria-pressed="false">Small map</button><button class="b" id="snd" aria-pressed="false">Sound off</button><button class="b" id="menuB">Worlds and saving</button>
+        <p id="sR" title="Measured on your computer"></p>
+      </div>
+    </div>
+  </header>
+  <main id="stage">
+    <canvas id="view" tabindex="0" aria-label="The world. Drag to move, scroll to zoom, use the powers below to change it."></canvas>
+    <canvas id="over" aria-hidden="true"></canvas>
+    <div id="dof" aria-hidden="true"><i></i><i></i></div>
+    <canvas id="mini" width="176" height="110" aria-label="World map. Click to travel."></canvas>
+    <div id="tray" role="group" aria-label="Prayers. Select one to go there."></div>
+    <div id="toast" aria-live="polite"></div>
+    <div id="hint"></div>
+    <div id="boot"><canvas id="egg" width="16" height="16" style="width:96px;height:96px"></canvas><p id="bootT">Raising the continents</p><div id="bar"><i></i></div></div>
+  </main>
+
+<style>
+aside{width:312px;display:grid;grid-template-rows:auto minmax(0,1fr);padding:10px 10px 14px;gap:8px}
+aside[hidden]{display:none}
+#tabs{display:grid;grid-template-columns:repeat(4,auto);gap:4px}#tabs .b{padding-inline:4px}
+.deed{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;padding:7px 6px 9px;font-size:15px}.deed b{font-size:17px;font-weight:600}.deed em{font-style:normal;color:var(--sun)}.deed span{color:var(--soft);grid-column:1/-1}.deed .mt{margin-top:5px;height:8px}.deed.ok{background:#5a4322}.log.hero span{color:#ffe7a3}
+#pane{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding-right:4px}
+#pane h2{font-size:21px;line-height:1.1;margin:6px 0 4px;font-weight:600}
+#pane p{margin:4px 0;color:var(--soft)}
+.civ{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:0 9px;width:100%;text-align:left;padding:7px 6px 8px;align-items:center}
+.civ:hover,.log:hover{background:var(--raise)}
+.sw{width:18px;height:18px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.28)}
+.civ b{font-size:18px;font-weight:600;line-height:1.15}.civ small{font-size:14.5px;color:var(--soft);grid-column:2/-1}
+.civ em{font-style:normal;font-size:18px}
+#graph{width:100%;height:84px;background:var(--edge);margin-top:6px}
+.log{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;width:100%;text-align:left;padding:5px 6px 7px;font-size:15.5px;line-height:1.25}
+.log i{font-style:normal;color:var(--soft)}
+.log.great span{color:var(--sun)}.log.adapt span{color:#8ff0c4}.log.bad span,.log.war span{color:#ffab98}.log.pray span{color:#d9c4ff}
+.row{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px;padding:3px 0;font-size:15.5px}.row span:first-child{color:var(--soft)}
+.mt{height:10px;background:var(--edge);align-self:center}.mt i{display:block;height:100%;background:var(--coral)}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.tags span{background:var(--raise);padding:2px 8px 4px;font-size:14.5px}.tags .ad{background:#1c6b55}.tags .no{background:var(--edge);color:var(--soft)}
+.acts{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+</style>
+  <aside class="box" id="side" hidden><div id="tabs"><button class="b on" data-t="civ">Peoples</button><button class="b" data-t="log">History</button><button class="b" data-t="look">Look</button><button class="b" data-t="deeds">Deeds</button></div><div id="pane"></div><button class="b" id="shut">Close</button></aside>
+
+<style>
+footer{grid-column:1/-1;padding:9px 12px 13px;display:grid;gap:7px}
+#cats{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;align-items:center}
+#cats .b{flex:none}
+#brush{margin-left:auto;flex:none;display:flex;align-items:center;gap:8px;font-size:15px;color:var(--soft);padding-left:12px}
+input[type=range]{appearance:none;-webkit-appearance:none;height:28px;background:none;width:100%;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;background:var(--edge);box-shadow:0 2px 0 var(--line)}
+input[type=range]::-moz-range-track{height:8px;background:var(--edge);box-shadow:0 2px 0 var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:22px;margin-top:-7px;background:var(--coral);box-shadow:inset 0 -5px 0 rgba(90,20,10,.4)}
+input[type=range]::-moz-range-thumb{width:16px;height:22px;border:0;border-radius:0;background:var(--coral);box-shadow:inset 0 -5px 0 rgba(90,20,10,.4)}
+#size{width:110px}
+#tools{display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;min-height:78px;align-items:stretch}
+.t{flex:none;width:76px;display:grid;justify-items:center;align-content:center;gap:3px;padding:6px 2px 8px;background:var(--deep);box-shadow:inset 0 -4px 0 var(--edge);font-size:14.5px;line-height:1.05}
+.t canvas{width:36px;height:36px}
+.t:hover{background:var(--raise)}.t.on{background:var(--bone);color:#3a2118;box-shadow:inset 0 -4px 0 #c9b98f}
+#clim{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr));gap:2px 18px;flex:1;min-width:0}
+#clim label{display:grid;font-size:15px;color:var(--soft)}#clim label b{color:var(--bone);font-weight:600}
+#clim .pre{grid-column:1/-1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}#clim .pre .b{flex:none}
+#menu{position:absolute;inset:0;display:grid;place-items:center;background:rgba(28,16,14,.72);z-index:6;padding:16px}
+#menu[hidden]{display:none}#menu>div{width:min(430px,100%);max-height:100%;overflow:auto;padding:20px 22px 26px;display:grid;gap:12px}
+#menu h2{margin:0;font-size:30px;line-height:1.05}#menu p{margin:0;color:var(--soft)}
+#menu .b{min-height:46px;font-size:18px}
+#menu label{display:grid;gap:4px;color:var(--soft)}#menu input[type=text]{font:inherit;font-size:18px;padding:8px 10px;background:var(--edge);border:0;color:var(--bone);width:100%;-webkit-user-select:text;user-select:text}
+#menu .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:860px){aside{position:absolute;right:0;top:0;bottom:0;width:min(300px,88vw);z-index:4}#game{grid-template-columns:minmax(0,1fr)}#stage{grid-column:1}#sideHost{position:relative}}
+@media (max-width:480px){#sR{display:none}}
+@media (max-width:760px){h1{font-size:20px}#stats{font-size:15px;gap:10px}header{padding:6px 10px 10px}#speed{margin-left:0;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#speed .b{flex:none}#mini{width:112px;height:70px;left:8px;top:8px}#tray{left:8px;top:90px;width:190px}#tray button{font-size:14.5px;padding:5px 8px 7px}#tray button:nth-child(n+3),#tray small{display:none}.t{width:66px}#clim{grid-template-columns:repeat(5,132px)}#clim .pre{grid-column:1/-1;max-width:none}#tools{min-height:74px}#size{width:78px}#hint{font-size:14px}}
+</style>
+  <footer><div id="tools" class="box" hidden></div><div id="cats"></div></footer>
+<style>
+/* Quiet by default: the scene fills the window, and controls float over it only when asked for. */
+#game{display:block}#stage{position:absolute;inset:0}
+header{position:absolute;z-index:3;left:0;right:0;top:0;padding:12px 14px;pointer-events:none;flex-wrap:nowrap;align-items:flex-start;gap:14px;text-shadow:0 2px 0 var(--edge)}
+header h1{display:none}#stats{padding:6px 12px 8px;gap:14px;font-size:16px;background:rgba(43,24,19,.72);text-shadow:none}#speed{position:relative;pointer-events:auto;gap:3px;flex-wrap:nowrap}
+#speed>.b{background:rgba(43,24,19,.78);box-shadow:none;min-height:36px;padding:4px 10px 6px}#speed>.b:hover{background:var(--raise)}#speed>.b.on{background:var(--coral)}#moreB{margin-left:8px}
+#more{position:absolute;right:0;top:44px;width:210px;padding:10px 10px 14px;display:grid;gap:5px;text-shadow:none}#more[hidden]{display:none}#more .b{text-align:left;min-height:40px}#more p{margin:4px 2px 0;font-size:14px;color:var(--soft)}
+footer{position:absolute;z-index:3;left:0;right:0;bottom:0;padding:0 12px 14px;display:grid;gap:8px;justify-items:center;pointer-events:none}
+#cats{pointer-events:auto;max-width:100%;gap:3px}#cats .b{background:rgba(43,24,19,.82);box-shadow:none;min-height:42px;padding:5px 14px 8px}#cats .b:hover{background:var(--raise)}#cats .b.on{background:var(--coral)}
+#tools{pointer-events:auto;max-width:100%;min-height:0;padding:9px 10px 13px;gap:5px;flex-wrap:nowrap}#tools[hidden]{display:none}
+.t{width:70px;background:none;box-shadow:none;padding:5px 2px 6px}
+#brush{margin:0 4px 0 8px;padding:0;display:grid;gap:0;align-content:center;font-size:14px}#size{width:90px}
+aside{position:absolute;z-index:4;right:14px;top:60px;bottom:72px;width:min(300px,calc(100vw - 28px));grid-template-rows:auto minmax(0,1fr) auto}
+#hint{left:50%;transform:translateX(-50%);bottom:72px;top:auto;background:rgba(28,16,14,.7);transition:opacity .6s;white-space:normal;text-align:center}#stage.dock #hint{bottom:176px}
+#tray,#stage.tv #tray{left:14px;top:56px;width:220px}#tray button{padding:6px 10px 8px;font-size:15px;background:rgba(28,16,14,.78)}#tray small{display:none}#tray button:hover small,#tray button:focus-visible small{display:block}
+#mini{display:none;top:auto;bottom:72px;left:14px;width:140px;height:88px;box-shadow:0 0 0 2px rgba(251,240,216,.6)}#stage.map #mini,#stage.tv.map #mini{display:block}
+#toast{top:58px}#toast div,#toast button{font-size:15px;padding:5px 12px 7px}
+@media (max-width:760px){#speed{margin-left:auto;width:auto;overflow:visible}#speed>.b{padding-inline:7px;min-width:32px}#xT{display:none}#stats{font-size:14px;gap:0;display:grid;padding:3px 9px 5px}#cats{justify-self:stretch}#clim{grid-template-columns:repeat(5,132px)}#toast{width:86%}}
+@media (max-width:430px){#speed [data-sp="3"]{display:none}}
+</style>
+  <div id="menu" hidden><div class="box">
+    <h2>A new world</h2><p>The same seed always raises the same continents.</p>
+    <label>Seed<input type="text" id="seed" maxlength="12" autocomplete="off"></label>
+    <label><span>Tribes at the start: <b id="nT">3</b></span><input type="range" id="tribes" min="0" max="8" value="3"></label>
+    <div class="two"><button class="b on" id="mk">Create world</button><button class="b" id="close">Back</button></div>
+    <div class="two"><button class="b" id="save">Save now</button><button class="b" id="load">Load last save</button></div>
+    <p id="saveN">Your world is saved in this browser every two minutes.</p>
+  </div></div>
+</div>
+<script src="js/world.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/civ.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/render.js"></script>
+<script src="js/overview.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/saga.js"></script>
+<script src="js/table.js"></script>
+</body>
+</html>

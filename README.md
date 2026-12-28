@@ -116,4 +116,14 @@ It needs BepInEx already installed in the game folder. Copy the new `SharedWreck
 
 ---
 
+## God game
+
+[`god-game/`](god-game/) is a separate project: **Tiny Genesis**, a pixel art civilization simulator that you play as
+a god. Shape the land, call down disasters, change the climate, and watch little people adapt over generations.
+
+Open [`god-game/index.html`](god-game/index.html) in a browser to play. There is nothing to install. Controls and a
+file guide are in [`god-game/README.md`](god-game/README.md).
+
+---
+
 Copyright (c) 2026 Nick Co. All rights reserved. See [COPYRIGHT](COPYRIGHT).
