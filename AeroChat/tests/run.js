@@ -46,7 +46,7 @@ const stop = p => { // the whole family: Electron starts helpers of its own
 function run(name) {
   return new Promise(done => {
     const ui = name.startsWith('ui-'), t = Date.now(); let out = '', timedOut = false;
-    const p = spawn(ui ? ELECTRON : process.execPath, [fileOf(name)], { cwd: ROOT, detached: process.platform !== 'win32', windowsHide: true, env: { ...process.env, AEROCHAT_TEST_SIGNUP: '1', ELECTRON_ENABLE_LOGGING: '' } });
+    const p = spawn(ui ? ELECTRON : process.execPath, [...(ui ? ['--force-prefers-no-reduced-motion'] : []), fileOf(name)], { cwd: ROOT, detached: process.platform !== 'win32', windowsHide: true, env: { ...process.env, AEROCHAT_TEST_SIGNUP: '1', ELECTRON_ENABLE_LOGGING: '' } });
     const timer = setTimeout(() => { timedOut = true; stop(p); }, ui ? 240000 : 120000);
     p.stdout.setEncoding('utf8').on('data', d => { out += d; }); p.stderr.setEncoding('utf8').on('data', d => { out += d; });
     let over = false;
@@ -61,6 +61,7 @@ function run(name) {
     p.on('close', end);
   });
 }
+// (the flag: people and pets stand still where Windows has animations off, as on GitHub's machines)
 const show = (r, note = '') => {
   console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name.padEnd(20)} ${r.secs.toFixed(0).padStart(3)}s  ${r.last}${note}`);
   if (!r.ok) for (const f of r.fails.slice(0, 5)) console.log('       ' + f.slice(0, 160));

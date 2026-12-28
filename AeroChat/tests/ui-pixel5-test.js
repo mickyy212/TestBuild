@@ -103,10 +103,10 @@ app.whenReady().then(async () => {
     const b = d.querySelectorAll('.px-ic').length, t = d.textContent; d.remove(); return a + ',' + b + ',' + t;`);
   check(live === '2,1,🏆 won', 'new and changed text is swapped, text kept ' + live);
 
-  // 6. chat outside Star Colonies is not touched
+  // 6. chat has pixel emoji too (since 2026-12-23), but from the shared sheets: the Star Colonies files stay in the game
   await js(`document.querySelector('#galaxy .gx-bar .btn.silver, #galaxy .xbtn')?.click(); await new Promise(r => setTimeout(r, 400));`);
-  const outside = await js(`return [...document.querySelectorAll('.px-ic')].filter(x => !x.closest('#galaxy, .cv-tip, .cv-tut, .cv-tutmenu, .cv-float, .ph-float')).length;`);
-  check(outside === 0, 'no pixel icons outside Star Colonies ' + outside);
+  const outside = await js(`return [...document.querySelectorAll('.px-ic')].filter(x => !x.closest('#galaxy, .cv-tip, .cv-tut, .cv-tutmenu, .cv-float, .ph-float') && /px-ic-/.test(x.style.backgroundImage)).length;`);
+  check(outside === 0, 'no Star Colonies icon files outside the game ' + outside);
 
   // 7. ?classic: no swap
   await w.loadURL(`${BASE}/?quiet&classic`);

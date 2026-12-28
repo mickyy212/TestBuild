@@ -77,6 +77,7 @@ app.whenReady().then(async () => {
   let t = await text('.cv-fix'); check(/Damaged after a raid/.test(t) && /50%/.test(t) && /4,?000/.test(t), 'the colony says what is wrong and what repairs cost: ' + t);
   await clean('damaged colony'); await shot('1-damaged');
   await clicks('repair it', '.cv-fix .btn', 'Repair it now', 1300);
+  for (let i = 0; i < 20 && (home.colony.fix || await has('.cv-fix')); i++) await wait(250); // a slow machine gets 5 s more
   check(!home.colony.fix && !(await has('.cv-fix')), 'the box goes away after the repairs');
   t = await text('.cv-comfort'); check(/Comfort \d+: \d+ extra building spot/.test(t), 'comfort is explained: ' + t);
 

@@ -41,6 +41,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: A screen as big as a PC's
+        shell: powershell
+        continue-on-error: true
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Start-Sleep 2; Get-DisplayResolution
       - name: Get Electron
         shell: bash
         run: |
@@ -55,5 +61,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: logs-screen-${{ matrix.part }}
-          path: AeroChat/tests/.runlogs
+          path: |
+            AeroChat/tests/.runlogs
+            AeroChat/*.png
           include-hidden-files: true
