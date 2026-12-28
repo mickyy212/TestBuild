@@ -1,8 +1,14 @@
 # What the live server runs (read this first)
 
-## Live now: pixel art stage 6 (2026-12-23, late evening ET)
+## Live now: stage 44, foundations (2026-12-27, 23:49 ET)
 
-- **Live** = bf1bef6 (the art itself: 6217970), branch `claude/pixel-drafts`, on top of `claude/web-extras` (517c555). Start new work from it. Sent with `server` (a restart each). Not on GitHub.
+- **Live** = 7b83be5, branch `claude/stage-44-foundations`. Start new work from it. What is in it: `STAGE-44-PLAN.md`. Sent with `server`; `CFG.lightStage` 38.
+- Every test passed on GitHub on 7dbfe96 (the same code but for the What's new date), seven screen tests on their second try. GitHub runs them all on each push that touches AeroChat.
+- NOT done yet, each needs Joey's yes: the call relay (`node tools/turn-setup.js go`) and the desktop app 1.3.0 (`node tools/sync.js app`, built in `desktop/dist`).
+
+## Before that: pixel art stage 6 (2026-12-23, late evening ET)
+
+- Was live: bf1bef6 (the art itself: 6217970), branch `claude/pixel-drafts`, on top of `claude/web-extras` (517c555). Start new work from it. Sent with `server` (a restart each). Not on GitHub.
 - Pictures: `tools/pixel-more.js` (px-more.png and small ones) and `tools/pixel-emoji.js` (px-emoji.png, the rest of the emoji picker). When a sheet changes, give it a new file name: browsers keep pictures for a day.
 - The emoji picker's tabs and buttons used to be blank (`handmade.js` hid emoji in all buttons); fixed.
 - Also live: `server.js` no longer leaves a false "missed call" in the DM when two friends call each other at once on a slow connection (tested in ui-dmcall).

@@ -1,4 +1,4 @@
-# Stage 44: foundations (NOT live)
+# Stage 44: foundations (server live since 2026-12-27; relay and desktop app not)
 
 Branch `claude/stage-44-foundations`, on top of live bf1bef6 / 600335b. `CFG.lightStage` 38.
 
@@ -21,4 +21,4 @@ Branch `claude/stage-44-foundations`, on top of live bf1bef6 / 600335b. `CFG.lig
 4. `node tools/sync.js app` puts the installer up.
 
 ## Not tried
-The relay on the real server, a real update from one version to the next, a call on real mobile data, the GitHub tests on GitHub.
+The relay on the real server, a real update from one version to the next, a call on real mobile data.
