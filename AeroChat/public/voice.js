@@ -6,7 +6,9 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
   // STUN, plus the chat server's TURN relay when it has one (sent with 'hello'), for strict networks.
   const ice = () => (S.ice && S.ice.length ? S.ice : [{ urls: 'stun:stun.l.google.com:19302' }]);
   const RING_MS = 40000;        // give up on an unanswered call
-  const DROP_MS = 8000;         // a dropped connection gets this long to come back
+  const DROP_MS = 30000;        // a dropped connection gets this long to come back
+  const RETRY_MS = 5000;        // and a new try this often
+  async function freshIce() { const r = await Promise.race([api('ice', {}, { quiet: true }), new Promise(ok => setTimeout(ok, 3000))]); if (r && r.ok && r.body && r.body.ice) S.ice = r.body.ice; } // relay logins last a day
   let call = null;              // the one call at a time
 
   // ---------- look ----------
@@ -192,7 +194,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     const { w, state, btns } = c.ui;
     w.classList.toggle('ringing', c.state === 'in');
     w.classList.toggle('off', c.muted);
-    state.textContent = { out: c.rings ? 'Ringing…' : 'Calling…', in: c.video ? 'is video calling you…' : 'is calling you…', connecting: 'Connecting…', live: (c.muted ? 'Muted · ' : '') + fmt(Date.now() - c.liveAt) }[c.state];
+    state.textContent = { out: c.rings ? 'Ringing…' : 'Calling…', in: c.video ? 'is video calling you…' : 'is calling you…', connecting: 'Connecting…', live: c.lost ? 'Reconnecting…' : (c.muted ? 'Muted · ' : '') + fmt(Date.now() - c.liveAt) }[c.state];
     const key = [c.state, !!c.muted, !!c.screen, !!c.cam].join(); if (c.ui.key === key && btns.children.length) return; c.ui.key = key; // the timer runs every second: the buttons only change when something did
     btns.innerHTML = '';
     if (c.state === 'in') {
@@ -288,15 +290,34 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       if (call !== c) return;
       const st = pc.connectionState;
       if (st === 'connected') {
-        clearTimeout(c.dropT); c.dropT = null;
+        clearTimeout(c.dropT); clearInterval(c.retryT); c.dropT = c.retryT = null; if (c.lost) { c.lost = false; drawState(); }
         if (c.state !== 'live') { c.state = 'live'; c.liveAt = Date.now(); c.tick = setInterval(drawState, 1000); sendCam(); drawState(); }
+      } else if (st === 'failed' && c.state === 'live') { lost(c); reconnect(c);
       } else if (st === 'failed') {
-        step('hangup'); finish(c.state === 'live' ? 'Call dropped' : 'Couldn’t connect the call. A network or firewall may be blocking it.', true);
-      } else if (st === 'disconnected' && !c.dropT) {
-        c.dropT = setTimeout(() => { if (call === c && pc.connectionState !== 'connected') { step('hangup'); finish('Call dropped', true); } }, DROP_MS);
-      }
+        step('hangup'); finish('Couldn’t connect the call. A network or firewall may be blocking it.', true);
+      } else if (st === 'disconnected') lost(c);
     };
     return pc;
+  }
+  // The connection went away (other Wi-Fi, a tunnel, a phone switching to mobile data): look for a new way to each other while the call stays open.
+  function lost(c) {
+    if (c.dropT) return;
+    c.lost = true; drawState();
+    c.dropT = setTimeout(() => { if (call === c && c.pc.connectionState !== 'connected') { step('hangup'); finish('Call dropped', true); } }, DROP_MS);
+    c.retryT = setInterval(() => reconnect(c), RETRY_MS);
+  }
+  async function reconnect(c, asked) { // only the caller makes offers, so two can't cross; the other side asks for one
+    if (call !== c || !c.pc || c.mending || (c.pc.connectionState === 'connected' && !asked)) return; // asked: they lost us, even if it still looks fine from here
+    if (c.role !== 'caller') { step('restart', { want: true }); return; }
+    c.mending = true;
+    try {
+      await freshIce(); if (call !== c) return;
+      c.pc.setConfiguration({ iceServers: ice() });
+      const offer = await c.pc.createOffer({ iceRestart: true });
+      await c.pc.setLocalDescription(offer);
+      c.offerN = (c.offerN || 0) + 1;
+      if (call === c) step('offer', { type: offer.type, sdp: offer.sdp, n: c.offerN });
+    } catch { /* the next try comes in RETRY_MS */ } finally { c.mending = false; }
   }
   function meter(stream) {
     const c = call;
@@ -338,6 +359,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     c.mic = mic;
     fillDevices(); // names show once the mic is allowed
     if (video) { const cam = await getCam(); if (call !== c) { if (cam) cam.getTracks().forEach(t => t.stop()); return; } c.cam = cam; drawVideo(); }
+    await freshIce(); if (call !== c) return;
     const r = await api('call', { to: name, kind: 'ring', id: c.id, video: !!video });
     if (call !== c) return;
     if (!r.ok) return finish(null);
@@ -354,6 +376,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     c.mic = mic;
     fillDevices(); // names show once the mic is allowed
     if (c.video) { const cam = await getCam(); if (call !== c) { if (cam) cam.getTracks().forEach(t => t.stop()); return; } c.cam = cam; drawVideo(); }
+    await freshIce(); if (call !== c) return;
     makePeer();
     step('accept');
   }
@@ -369,7 +392,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     const c = call; if (!c) return;
     c.ending = true;
     call = null;
-    clearInterval(c.ring); clearInterval(c.tick); clearInterval(c.meterT); clearTimeout(c.giveUp); clearTimeout(c.dropT);
+    clearInterval(c.ring); clearInterval(c.tick); clearInterval(c.meterT); clearTimeout(c.giveUp); clearTimeout(c.dropT); clearInterval(c.retryT);
     if (c.mic) c.mic.getTracks().forEach(t => t.stop());
     if (c.screen) c.screen.getTracks().forEach(t => t.stop());
     stopCam(c);
@@ -491,7 +514,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     const v = vr, key = lower(name);
     const old = v.peers.get(key); if (old) vDrop(key);
     const pc = new RTCPeerConnection({ iceServers: ice() });
-    const p = { name, pc, pendingIce: [] };
+    const p = { name, pc, pendingIce: [], offerer, tries: old ? old.tries || 0 : 0 };
     v.peers.set(key, p);
     v.mic.getTracks().forEach(t => pc.addTrack(t, v.mic));
     if (offerer) pc.addTransceiver('video', { direction: 'sendrecv' });
@@ -504,8 +527,12 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       p.audio.srcObject = st; playNow(p.audio);
       p.level = levelOf(st);
     };
-    pc.onconnectionstatechange = () => { if (vr === v && v.peers.get(key) === p) { p.bad = pc.connectionState === 'failed'; vDraw(); } };
+    pc.onconnectionstatechange = () => { if (vr === v && v.peers.get(key) === p) { p.bad = pc.connectionState === 'failed'; vDraw(); if (pc.connectionState === 'connected') p.tries = 0; else if (p.bad && p.offerer) vAgain(p); } };
     return p;
+  }
+  function vAgain(p) { // the one who made the first offer makes a new connection: after 2, 4, 8, 16 and 30 seconds, then it stays marked with a warning
+    const v = vr, key = lower(p.name); if (p.tries >= 5) return;
+    setTimeout(async () => { if (vr !== v || v.peers.get(key) !== p) return; p.tries++; await freshIce(); if (vr === v && v.peers.get(key) === p) vOffer(p.name).catch(() => {}); }, Math.min(30000, 2000 * 2 ** p.tries));
   }
   async function vOffer(name) {
     const v = vr, p = vPeer(name, true);
@@ -712,15 +739,16 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
         await flushIce();
         const ans = await c.pc.createAnswer();
         await c.pc.setLocalDescription(ans);
-        if (call === c) step('answer', { type: ans.type, sdp: ans.sdp });
+        if (call === c) step('answer', { type: ans.type, sdp: ans.sdp, n: d.data.n });
         return;
       }
       case 'answer': {
-        if (!c.pc) return;
+        if (!c.pc || c.pc.signalingState !== 'have-local-offer' || (d.data.n !== undefined && d.data.n !== c.offerN)) return; // the answer to an older try
         await c.pc.setRemoteDescription(d.data);
         await flushIce();
         return;
       }
+      case 'restart': return c.state === 'live' ? reconnect(c, true) : undefined;
       case 'ice': return addIce(d.data);
       case 'screen': {
         if (d.data && d.data.cam) { c.theirCam = !!d.data.on; if (c.theirCam) { c.theirScreen = false; unwatch('call'); } drawVideo(); return; }

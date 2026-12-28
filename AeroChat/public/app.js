@@ -971,7 +971,7 @@
     const from = el('input', { type: 'text', placeholder: 'From (name)', maxlength: 20 });
     const day = el('input', { type: 'date', title: 'Only this day' });
     const go = el('button', { class: 'btn small green', text: 'Search' });
-    const info = el('div', { class: 'sr-info', text: withName ? 'Searches all saved messages in this chat.' : 'Searches this room’s last 1000 messages.' });
+    const info = el('div', { class: 'sr-info', text: withName ? 'Searches this chat’s messages, older ones too.' : 'Searches this room’s messages, older ones too.' });
     const list = el('div', { class: 'sr-list' });
     const run = async () => {
       const data = { q: q.value, from: from.value };
@@ -1010,6 +1010,7 @@
       if (!w.more) break;
       await w.load(w.msgs[0].id);
     }
+    if (!w.msgs.some(x => x.id === m.id)) return toast(`That message is older than the chat shown here. ${m.from}: ${String(m.text).slice(0, 80)}`, { ms: 6000 });
     jumpLog(w.log, m.id);
   }
   $('searchBtn').onclick = () => openSearch(null);

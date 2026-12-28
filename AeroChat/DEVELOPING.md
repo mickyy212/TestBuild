@@ -9,11 +9,13 @@ How AeroChat is built and what went wrong before. These are notes, not rules. Th
 
 **Stage 41: phones.** Star Colonies on a phone is menus only: `checkin.js` (Home, timers) and `civ-ui.js` with `MINI()`. Menus (Block 3): Home, Hub, Build, Farm, Mining, Research, Logistics, Hangar, Defense, Star Map; no colony view. `drawColony` draws `drawDefense` or `drawWork` (Build, Farm, Mining). The keyboard: `phone.js` sets `--appH`/`--appTop` and keeps the newest messages in view, or in Star Colonies the box you type in (`showField`); live redraws wait while you type (`whenIdle`). Every text box needs a 16px font, or iPhones zoom in. Test: `ui-mini-test`.
 
+**Stage 44: `civ.js` is a folder now, the desktop app updates itself, calls reconnect.** See `STAGE-44-PLAN.md`.
+
 ## Where things live
 | What | File | Notes |
 |---|---|---|
 | Chat server, accounts, rooms, Bubbles shop, static files | `server.js` | New page file? Add it to `STATIC` (l.~737) **and** a `<script>`/`<link>` in `public/index.html`. |
-| Star Colonies rules (server) | `civ.js` | All numbers in `CFG` at the top. One `api()` switch: `case 'name':` = page call `civ.name`. |
+| Star Colonies rules (server) | `civ/*.js`, loaded by `civ.js` | Which file holds what: top of `civ.js`. All numbers in `CFG` in `civ/data.js`. One `api()` switch in `civ/api.js`: `case 'name':` = page call `civ.name`. Another file's names are on `civ`. |
 | Star Colonies screens | `public/civ-ui.js` | One closure `window.AeroCiv(A)`; nothing in it is global (tests must click through the UI). |
 | Chat page | `public/index.html` | One big inline script. **Never put a `//` comment inside a one-line statement**: it broke sign-on once. |
 | Pet sim | `pet.js` | Server-side, must stay in `desktop/package.json` extraResources. |
@@ -22,7 +24,7 @@ How AeroChat is built and what went wrong before. These are notes, not rules. Th
 | Desktop app | `desktop/` | Bundles server + page as extraResources. |
 
 ## How a Star Colonies feature is built (the pattern)
-1. **Rules first, in `civ.js`.** Numbers go in `CFG`. Player fields added later get a default in `player()` (old saves).
+1. **Rules first, in the `civ` folder** (a new system gets its own file, see `civ/together.js`). Numbers go in `CFG`. Player fields added later get a default in `player()` (old saves).
    New `case` in `api()`; validate everything (`get()`, `clean(text, max)`, integer checks), return `err(msg, code)` on bad input.
    Return `ok(key, planet, extra)` or `{ me: playerView(key), ... }` so the page can `setMe()`.
 2. **Data the page needs** goes in `colonyView` / `playerView` / `STATIC`. Keep views small.

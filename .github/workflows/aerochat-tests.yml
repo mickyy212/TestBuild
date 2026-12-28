@@ -1,0 +1,59 @@
+# AeroChat's tests, on every push that touches it: the server tests on one machine, the screen tests split over six.
+# The server and its tests need only Node. The screen tests also get Electron, the version the desktop app uses.
+name: AeroChat tests
+on:
+  push:
+    paths: ['AeroChat/**', '.github/workflows/aerochat-tests.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: aerochat-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  server:
+    runs-on: windows-latest # the same system the tests are written on
+    timeout-minutes: 15
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node tests/run.js node -j4
+        working-directory: AeroChat
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-server
+          path: AeroChat/tests/.runlogs
+          include-hidden-files: true
+  screen:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false # one bad part doesn't hide the others
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Get Electron
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/el" && cd "$RUNNER_TEMP/el" && npm init -y > /dev/null
+          npm install --no-audit --no-fund electron@45.7.0
+          node node_modules/electron/install.js
+          test -f node_modules/electron/dist/electron.exe
+          echo "AEROCHAT_ELECTRON=$(cygpath -m "$PWD")/node_modules/electron/dist/electron.exe" >> "$GITHUB_ENV"
+      - run: node tests/run.js ui -j2 -s${{ matrix.part }}/6
+        working-directory: AeroChat
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-screen-${{ matrix.part }}
+          path: AeroChat/tests/.runlogs
+          include-hidden-files: true

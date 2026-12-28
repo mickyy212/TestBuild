@@ -1,6 +1,6 @@
 // Sends a COMMIT to the live server. The files come out of git, never from loose files in a folder, so what is live always has a commit.
 //   node tools/sync.js            -> only shows what the live server runs and what would change
-//   node tools/sync.js server     -> sends this commit (no data backup), restarts the chat (a few seconds). Ask Joey first.
+//   node tools/sync.js server     -> saves a small copy of the data, sends this commit, restarts the chat (a few seconds). Ask Joey first.
 //   node tools/sync.js hot        -> the same without a restart; refused when a server file changed
 //   node tools/sync.js rollback   -> puts back the code from before the last send and restarts
 //   node tools/sync.js app        -> puts desktop/dist/AeroChat-Setup.exe up as the newest desktop app (apps then tell people about it)
@@ -16,8 +16,9 @@ try { CFG = JSON.parse(fs.readFileSync(CFG_FILE, 'utf8').replace(/^\uFEFF/, ''))
 if (!CFG || !(CFG.host && CFG.key && CFG.root && CFG.service)) { console.error(`Missing or incomplete ${CFG_FILE}: nothing was sent.`); process.exit(1); }
 const KEY = path.join(os.homedir(), '.ssh', CFG.key), HOST = CFG.host, SERVICE = CFG.service;
 const BASE = CFG.root, APP = BASE + '/app';
-const SERVER_FILES = ['server.js', 'civ.js', 'pet.js', 'whatsnew.js', 'store.js']; // changing these needs a restart
-const isLive = f => SERVER_FILES.includes(f) || /^public\/.+\.(js|css|html|png|jpg|svg|webp)$/.test(f);
+const SERVER_FILES = ['server.js', 'civ.js', 'pet.js', 'whatsnew.js', 'store.js', 'archive.js']; // changing these needs a restart
+const isServer = f => SERVER_FILES.includes(f) || /^civ\/[\w-]+\.js$/.test(f); // the game's own files are in civ/
+const isLive = f => isServer(f) || /^public\/.+\.(js|css|html|png|jpg|svg|webp)$/.test(f);
 const mode = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : '', FORCE = process.argv.includes('--force');
 const stop = m => { console.log('STOPPED: ' + m + '\nNothing was sent.'); process.exit(1); };
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
@@ -80,12 +81,12 @@ const missing = SERVER_FILES.filter(f => !tree.has(f)); if (missing.length) stop
 // what the server runs
 const remote = new Map();
 // every file's hash, then for text files the hash without \r (files sent the old way have Windows line endings)
-const listing = ssh(`cd ${APP} && find . -type f -exec sha256sum {} + && echo == && for f in *.js public/*.js public/*.css public/*.html; do [ -f "$f" ] && echo "$(tr -d '\\r' < "$f" | sha256sum | cut -c1-64)  ./$f"; done; true`).split('\n==\n');
+const listing = ssh(`cd ${APP} && find . -type f -exec sha256sum {} + && echo == && for f in *.js civ/*.js public/*.js public/*.css public/*.html; do [ -f "$f" ] && echo "$(tr -d '\\r' < "$f" | sha256sum | cut -c1-64)  ./$f"; done; true`).split('\n==\n');
 listing.forEach((part, i) => { for (const line of part.split('\n')) { const m = /^(\w{64}) [ *]\.\/(.+)$/.exec(line); if (m) { const r = remote.get(m[2]) || [m[1], m[1]]; r[i] = m[1]; remote.set(m[2], r); } } });
 const live = ssh(`cat ${APP}/COMMIT 2>/dev/null; true`).trim();
 const text = f => /\.(js|css|html|svg)$/.test(f);
 const diff = [...tree].filter(([f, b]) => { const r = remote.get(f); return !r || (text(f) ? r[1] !== sha(Buffer.from(b.toString('latin1').replace(/\r/g, ''), 'latin1')) : r[0] !== sha(b)); }).map(([f]) => f); // line endings don't count
-const needsRestart = diff.filter(f => SERVER_FILES.includes(f));
+const needsRestart = diff.filter(isServer);
 console.log(`this commit: ${head.slice(0, 7)} ${String(git('log', '-1', '--format=%s')).trim()}`);
 console.log(`live server: ${live ? live.slice(0, 7) : 'no commit recorded (sent the old way)'}`);
 console.log(diff.length ? `${diff.length} file(s) to send: ${diff.join(', ')}` : 'in sync');
@@ -105,10 +106,14 @@ try {
   const t = spawnSync('tar', ['-czf', '-', '-C', tmp, '.'], { maxBuffer: 1 << 28 });
   if (t.status !== 0) stop('tar failed: ' + t.stderr);
   if (mode === 'server') {
-    // No data backups on the server any more (the owner's choice, 2026-12-22). Old backups stay, without the files and pictures people sent: those are kept for 24 hours only
+    // A copy of the data first, without what people sent (kept 24 hours only) and the archive of old messages: under 1 MB. The newest 10 stay (the owner's choice, 2026-12-28).
+    // Put one back by hand: stop the service, unpack it in data, start the service. rollback only changes the code.
     if (!/^\/[\w-]+\/[\w./-]*[\w-]$/.test(BASE) || BASE.includes('..')) stop('the root in the server settings looks wrong: ' + BASE);
     ssh(`rm -rf ${BASE}/backups/*/dmfiles ${BASE}/backups/*/pics`);
-    console.log('no data backup was made; sent files and pictures were removed from the old backups');
+    const U = `${BASE}/backups/updates`, name = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.tgz';
+    // tar's 1 means a file was saved while it read: fine, they are swapped in whole. Anything worse stops the send
+    const size = ssh(`umask 077; mkdir -p ${U} && { tar -czf ${U}/${name}.part --exclude=./pics --exclude=./dmfiles --exclude=./archive -C ${BASE}/data . || [ $? -eq 1 ]; } && tar -tzf ${U}/${name}.part | grep -qx ./accounts.json && mv ${U}/${name}.part ${U}/${name} && ls -1 ${U}/*.tgz | sort -r | tail -n +11 | xargs -r rm -- && stat -c %s ${U}/${name}`).trim();
+    console.log(`data copy: backups/updates/${name} (${Math.ceil(size / 1024)} KB)`);
   }
   ssh(`set -e; rm -rf ${APP}.prev; cp -a ${APP} ${APP}.prev; tar -xzf - -C ${APP}; chown -R ${SERVICE}:${SERVICE} ${APP}`, t.stdout);
   console.log(`sent ${diff.length} file(s) of ${head.slice(0, 7)}`);

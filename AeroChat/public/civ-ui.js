@@ -3149,6 +3149,8 @@ window.AeroCiv = function (A) {
         dots,
         el('div', { style: { fontSize: '11px', color: '#3d6584' }, text: 'Open one every day for a bigger crate. Day 7 includes Quantum Cores.' })),
       dy.opened ? null : el('button', { class: 'btn green', text: '📦 Open', onclick: () => hubAct('daily', {}, b => { ding([523, 659, 784, 1047]); toast(`📦 Day ${b.streak}! You got ${amtList(b.got)}`, { ms: 5000 }); }) })));
+    const first = firstCard(); if (first) body.appendChild(first);
+    const crew = crewCard(); if (crew) body.appendChild(crew);
     const waiting = (me.exps || []).some(x => x.mine && x.here), trips = expCard(); if (trips && waiting) body.appendChild(trips); // a choice to make comes first
     const nest = nestCard(); if (nest) body.appendChild(nest);
     if (lit(14)) { const a = arkCard(); if (a) body.appendChild(a); const m = monumentCard(); if (m) body.appendChild(m); }
@@ -3168,6 +3170,24 @@ window.AeroCiv = function (A) {
           : el('button', { class: 'btn tiny green', disabled: !q.done, text: q.done ? '🎁 Claim' : 'Not yet', onclick: () => hubAct('quest', { quest: q.id }, b => { ding([660, 880, 1100]); toast(`🎁 ${amtList(b.got)}${b.bubbles ? `  🫧 ${b.bubbles}` : ''}`); }) }))));
     }
     body.appendChild(sec);
+  }
+  // ---------- stage 38: the first-day path and the crew goal ----------
+  function firstCard() {
+    const F = hub.first; if (!F) return null;
+    const next = F.steps.find(s => !s.done), n = F.steps.filter(s => s.done).length;
+    const card = el('div', { class: 'cv-sec cv-first' }, el('h4', { text: `🌱 Your first day · ${n} / ${F.steps.length}` }));
+    for (const s of F.steps) card.appendChild(el('div', { class: 'cv-row' + (s.done ? ' dim' : s === next ? ' hl' : '') }, el('div', { class: 'ic', text: s.done ? '✅' : s.icon }), el('div', { class: 'grow' }, el('b', { text: s.name })),
+      el('div', { class: 'acts' }, s === next && (s.go === 'map' || !MINI()) ? el('button', { class: 'btn tiny green cv-firstgo', text: 'Show me', onclick: () => (s.go === 'map' ? openMap() : startTutorial(s.go)) }) : null)));
+    card.appendChild(F.ready ? el('button', { class: 'btn green cv-firstdone', text: `🎁 Collect 🫧 ${F.bubbles} and ${amtList(F.loot)}`, onclick: () => hubAct('first', {}, b => { ding([523, 659, 784, 1047]); toast(`🎁 Well done, Captain! ${amtList(b.got)}  🫧 ${b.bubbles}`, { ms: 5000 }); }) })
+      : el('div', { class: 'cv-why', style: { fontSize: '12px' }, text: `Finish all five for 🫧 ${F.bubbles} and ${amtList(F.loot)}.` }));
+    return card;
+  }
+  function crewCard() {
+    const C = hub.crew; if (!C) return null;
+    return el('div', { class: 'cv-sec cv-event cv-crew' },
+      el('div', { class: 'h' }, el('span', { class: 'big', text: C.icon }), el('div', { class: 'grow' }, el('h4', { text: `Crew goal: ${C.name}` }), el('div', { style: { fontSize: '12px' }, text: C.done ? `Done! The next one starts in ${fmtDur(C.end - now())}.` : `${C.how} Everybody’s count together, ${fmtDur(C.end - now())} left.` }))),
+      el('div', { class: 'cv-vs', style: { margin: '6px 0 2px' } }, el('div', { class: 'cv-bar big' }, el('i', { style: { width: Math.min(100, C.have / C.need * 100) + '%' } })), el('span', { text: `${C.have} / ${C.need} ${C.what}` })),
+      el('div', { style: { fontSize: '11px', color: '#3d6584' }, text: `${C.by.length ? `Helping: ${C.by.join(', ')}. ` : 'Nobody yet: be the first. '}Everybody who helps gets 🫧 ${C.bubbles} and ${amtList(C.loot)}.` }));
   }
   // ---------- month: ranks and weekly goals (stage 11) ----------
   function hubMonth(body) {

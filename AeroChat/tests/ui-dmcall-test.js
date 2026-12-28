@@ -99,6 +99,22 @@ app.whenReady().then(async () => {
     await Promise.all([A.js(`window.aeroVoice.start('Marlowe')`), B.js(`window.aeroVoice.start('Coralie')`)]); const on = await live(); await wait(600); await A.js(`window.aeroVoice.end()`); await wait(900); await B.js(`window.fetch = window.__of;`);
     const got = chat._dms.get('coralie|marlowe').slice(n1).map(m => m.call); check(on && got.length === 1 && got[0].secs, 'on a slow connection too, without a false missed call ' + JSON.stringify(got)); }
 
+  { // the connection goes away in the middle of a call: it comes back by itself, whoever notices (the state is faked, the new connection is real)
+    await until(async () => !(await st(A)) && !(await st(B))); rested();
+    for (const w of [A, B]) await w.js(`if (!window.__R) { window.__R = window.RTCPeerConnection; window.RTCPeerConnection = class extends window.__R { constructor(c) { super(c); window.__pc = this; } }; }`);
+    await A.js(`window.aeroVoice.start('Marlowe')`); await until(async () => (await st(B))?.state === 'in'); await click(B, 'Answer'); check(await live(), 'a call to break');
+    const ufrag = w => w.js(`return /a=ice-ufrag:(\\S+)/.exec(window.__pc.localDescription.sdp)[1]`);
+    const cut = w => w.js(`const p = window.__pc; Object.defineProperty(p, 'connectionState', { configurable: true, get: () => 'failed' }); p.onconnectionstatechange(); const t = document.querySelector('.vc-state').textContent; delete p.connectionState; return t;`);
+    const back = w => w.js(`window.__pc.onconnectionstatechange(); return document.querySelector('.vc-state').textContent;`);
+    for (const [w, who] of [[A, 'the caller'], [B, 'the one who was called']]) {
+      const a = await ufrag(A), b = await ufrag(B), said = await cut(w);
+      const fresh = await until(async () => await ufrag(A) !== a && await ufrag(B) !== b && await A.js(`return window.__pc.signalingState === 'stable' && window.__pc.connectionState === 'connected'`)); const n = await B.js(`return window.aeroVoice.bytesIn()`);
+      await wait(900); check(/Reconnecting/.test(said) && fresh && await B.js(`return window.aeroVoice.bytesIn()`) > n, `${who} loses the connection: a new one is made and the sound goes on ` + JSON.stringify([said, fresh])); check(/\d:\d\d/.test(await back(w)) && (await st(A))?.state === 'live', 'and the call shows its time again');
+    }
+    await A.js(`window.aeroVoice.end()`); await wait(900);
+    const ice = await A.js(`const r = await fetch('/api', { method: 'POST', body: JSON.stringify({ s: sessionStorage.x, type: 'ice' }) }); return r.status;`); check(ice === 401, 'relay logins only for people who are signed on');
+  }
+
   // the app is closed: it rings when it is opened in time
   await B.loadURL('about:blank'); await wait(900); await A.js(`window.aeroVoice.start('Marlowe')`); await wait(900); check((await st(A))?.state === 'out' && /Calling/.test(await A.js(`return document.querySelector('.vc-state').textContent`)), 'a friend who isn’t on can be called');
   await B.loadURL('http://127.0.0.1:8877/?quiet'); await wait(1200); if (!await B.js(`return document.getElementById('app').classList.contains('on')`)) await B.js(`nameIn.value = 'Marlowe'; pwIn.value = 'bubbles12'; signonBtn.click();`);

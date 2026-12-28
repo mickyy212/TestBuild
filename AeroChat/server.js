@@ -15,6 +15,7 @@ const dns = require('dns');
 const civ = require('./civ');
 const petLife = require('./pet');
 const store = require('./store'); // safe saving: damaged files, failed saves
+const archive = require('./archive');
 const WHATS_NEW = require('./whatsnew'); // What's new notes, newest first: each player sees the ones since they last read it, once
 const layoutNews = acc => layout.on && !acc.layoutSeen && (acc.created || 0) < layout.onAt ? [{ ...WHATS_NEW.layout, at: layout.onAt }] : []; // the new layout's note, once, for people who knew the old one
 // Stage 35: a note with `for: [lower names]` is only for those players; {gxRefund} in its text becomes the Bubbles they got back.
@@ -248,7 +249,7 @@ function load() {
   for (const a of read('accounts.json') || []) accounts.set(a.name.toLowerCase(), a);
   {
     for (const r of read('rooms.json') || []) {
-      rooms.set(r.name, { name: r.name, topic: r.topic || '', private: !!r.private, perm: !!r.perm, messages: (r.messages || []).slice(-ROOM_KEEP).map(m => m.id ? m : { ...m, id: rand(6) }), pins: Array.isArray(r.pins) ? r.pins : [], pending: Array.isArray(r.pending) ? r.pending : [] });
+      rooms.set(r.name, { name: r.name, topic: r.topic || '', private: !!r.private, perm: !!r.perm, messages: (r.messages || []).map(m => m.id ? m : { ...m, id: rand(6) }), pins: Array.isArray(r.pins) ? r.pins : [], pending: Array.isArray(r.pending) ? r.pending : [] });
     }
   }
   { const a = read('admin.json') || {}; nights = Array.isArray(a.nights) ? a.nights : []; removedRooms = a.removedRooms || []; if (a.shelf && typeof a.shelf === 'object') shelf = { galaxy: a.shelf.galaxy !== false }; if (a.layout && typeof a.layout === 'object') layout = { on: !!a.layout.on, onAt: Number(a.layout.onAt) || 0 }; if (Array.isArray(a.cats)) cats = a.cats.filter(c => c && c.id && c.name).map(c => ({ id: String(c.id), name: String(c.name), rooms: (c.rooms || []).map(String) })); }
@@ -412,7 +413,7 @@ function convTell(c, ev, d) { for (const k of c.members) tell(k, ev, { with: con
 function convPush(c, fromAcc, m) {
   const fk = lower(fromAcc.name), arr = dms.get(c.key) || [];
   arr.push(m);
-  if (arr.length > DM_KEEP) dropPicsOf(arr.splice(0, arr.length - DM_KEEP));
+  trimOld('dm', c.key, arr, DM_KEEP);
   dms.set(c.key, arr);
   save('dms');
   if (!m.sys && !(m.call && !m.call.missed)) for (const k of c.members) { // of the calls, only a missed one counts as unread
@@ -605,6 +606,14 @@ function dropPic(id) {
   fs.unlink(path.join(picDir(), id), () => {});
 }
 const dropPicsOf = list => { for (const m of list || []) if (m && m.pic) dropPic(m.pic.id); };
+// The oldest messages leave memory 100 at a time and go to the archive (archive.js). If that can't be saved they stay a while longer.
+const TRIM = 100;
+function trimOld(kind, key, list, keep) {
+  if (list.length < keep + TRIM) return;
+  const old = list.slice(0, list.length - keep);
+  try { archive.add(kind, key, old); } catch (e) { console.error(`Could not archive old messages: ${e.message}`); if (list.length < keep + 2000) return; }
+  dropPicsOf(list.splice(0, old.length));
+}
 const picSide = v => Math.max(1, Math.min(20000, Math.round(Number(v)) || 0)) || undefined;
 
 // POST /pic?s=<session>&room=<room> or &to=<friend or group>[&w=&h=&reply=<id>], body = the raw picture (png, jpeg, gif, webp)
@@ -843,7 +852,7 @@ function roomsFor(viewer) {
   }));
 }
 
-const CALL_KINDS = ['ring', 'accept', 'decline', 'busy', 'hangup', 'offer', 'answer', 'ice', 'screen'];
+const CALL_KINDS = ['ring', 'accept', 'decline', 'busy', 'hangup', 'offer', 'answer', 'ice', 'screen', 'restart'];
 // STUN + short-lived TURN logins (coturn "use-auth-secret": user = expiry:name, password = HMAC-SHA1)
 function iceServers(s) {
   const list = [{ urls: 'stun:stun.l.google.com:19302' }];
@@ -869,7 +878,7 @@ function leaveVoice(s, quiet) {
   send(s, 'voice', { room, list: voiceView(room), left: true });
   voiceTell(room);
   const r = rooms.get(room);
-  if (r && !DEFAULT_ROOMS.includes(room) && !r.perm && countIn(room) === 0 && !voiceIn(room).length) { dropPicsOf(r.messages); rooms.delete(room); save('rooms'); dropMentions(room); }
+  if (r && !DEFAULT_ROOMS.includes(room) && !r.perm && countIn(room) === 0 && !voiceIn(room).length) { dropPicsOf(r.messages); archive.drop('room', room); rooms.delete(room); save('rooms'); dropMentions(room); }
   if (!quiet) refresh();
 }
 function send(s, event, data) { if (s.res) s.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); }
@@ -1048,7 +1057,7 @@ function pushMsg(roomName, msg) {
   if (!r) return;
   if (!msg.id) msg.id = rand(6);
   r.messages.push(msg);
-  if (r.messages.length > ROOM_KEEP) dropPicsOf(r.messages.splice(0, r.messages.length - ROOM_KEEP));
+  trimOld('room', roomName, r.messages, ROOM_KEEP);
   save('rooms');
   for (const s of online()) if (s.room === roomName) send(s, 'msg', { room: roomName, ...msg });
 }
@@ -1068,7 +1077,7 @@ function leaveRoom(s) {
     }, LEAVE_GRACE).unref());
   }
   const or = rooms.get(old);
-  if (!DEFAULT_ROOMS.includes(old) && or && !or.perm && countIn(old) === 0 && !voiceIn(old).length) { dropPicsOf(or.messages); rooms.delete(old); save('rooms'); dropMentions(old); } // empty member rooms vanish
+  if (!DEFAULT_ROOMS.includes(old) && or && !or.perm && countIn(old) === 0 && !voiceIn(old).length) { dropPicsOf(or.messages); archive.drop('room', old); rooms.delete(old); save('rooms'); dropMentions(old); } // empty member rooms vanish
 }
 function enterRoom(s, name) {
   if (s.room === name) return;
@@ -1490,6 +1499,7 @@ function api(req, res) {
         return ok();
       }
       case 'im': case 'imdel': case 'imtyping': return fail(res, 410, 'TCs are gone: use DMs. Reload AeroChat to get the new version.');
+      case 'ice': return json(res, 200, { ice: iceServers(s) }); // fresh relay logins (they last a day; a PC can stay signed on longer)
       case 'call': { // voice call steps, relayed between two signed-on people; the audio itself is peer-to-peer
         const kind = String(body.kind || '');
         if (!CALL_KINDS.includes(kind)) return fail(res, 400, 'Unknown call step.');
@@ -2107,20 +2117,25 @@ function api(req, res) {
         const words = lower(clean(body.q, 80)).split(/\s+/).filter(Boolean), from = lower(clean(body.from, 20));
         const after = Number(body.after) || 0, before = Number(body.before) || Infinity;
         if (!words.length && !from && !after && before === Infinity) return fail(res, 400, 'Type a word or a name to search for.');
-        let list = [];
+        let list = [], past = null;
         if (body.with) {
           const c = convOf(s, body.with);
           if (!c || !c.canRead) return fail(res, 403, 'You can’t search that chat.');
-          list = dms.get(c.key) || [];
-        } else if (rooms.get(s.room)) list = rooms.get(s.room).messages;
-        const out = [];
-        for (let i = list.length - 1; i >= 0 && out.length < 50; i--) {
-          const m = list[i];
-          if (m.sys || m.ts < after || m.ts >= before || (from && lower(m.from) !== from)) continue;
+          list = dms.get(c.key) || []; past = ['dm', c.key];
+        } else if (rooms.get(s.room)) { list = rooms.get(s.room).messages; past = ['room', s.room]; }
+        const out = [], look = m => {
+          if (m.sys || m.ts < after || m.ts >= before || (from && lower(m.from) !== from)) return;
           const text = m.poll ? '📊 ' + m.poll.q : m.file ? '📎 ' + m.file.name : m.pic ? '🖼 Picture' : String(m.text || '');
           const hay = lower(m.poll ? text + ' ' + m.poll.opts.map(o => o.t).join(' ') : text);
-          if (words.some(w => !hay.includes(w))) continue;
+          if (words.some(w => !hay.includes(w))) return;
           out.push({ id: m.id, from: m.from, text: text.slice(0, 300), ts: m.ts });
+        };
+        const seen = new Set(list.map(m => m.id));
+        for (let i = list.length - 1; i >= 0 && out.length < 50; i--) look(list[i]);
+        if (past && out.length < 50 && s.searching) return fail(res, 429, 'Still searching. One moment.');
+        if (past && out.length < 50) { // then the archive, one search at a time for each person
+          s.searching = true;
+          try { await archive.each(past[0], past[1], { after, before }, m => { if (!seen.has(m.id)) { seen.add(m.id); look(m); } return out.length < 50; }); } finally { s.searching = false; }
         }
         return json(res, 200, { list: out, searched: list.length });
       }
@@ -2181,7 +2196,7 @@ function api(req, res) {
           if (acc.dmUnread) delete acc.dmUnread[g.id];
           save('accounts');
           if (!g.members.length) {
-            groups.delete(g.id); dms.delete(g.id); save('dms');
+            groups.delete(g.id); dms.delete(g.id); archive.drop('dm', g.id); save('dms');
             for (const [fid, f] of [...dmFiles]) if (f.to === g.id) dropDmFile(fid);
             for (const [pid, p] of [...pics]) if (p.conv === g.id) dropPic(pid);
           }
@@ -2318,7 +2333,7 @@ function api(req, res) {
         if (act === 'delroom') {
           if (r.name === 'Lobby' || r.name === GALAXY_ROOM || r.name === REQ_ROOM) return fail(res, 400, `${r.name} can’t be deleted.`);
           for (const x of voiceIn(r.name)) leaveVoice(x, true);
-          dropPicsOf(r.messages);
+          dropPicsOf(r.messages); archive.drop('room', r.name);
           rooms.delete(r.name);
           dropMentions(r.name);
           if (DEFAULT_ROOMS.includes(r.name)) { removedRooms.push(r.name); save('admin'); }
@@ -2337,7 +2352,7 @@ function api(req, res) {
           return json(res, 200, { done: 'Message deleted.' });
         }
         if (act === 'clearroom') {
-          dropPicsOf(r.messages); r.messages = []; r.pins = []; save('rooms'); sendPins(r);
+          dropPicsOf(r.messages); archive.drop('room', r.name); r.messages = []; r.pins = []; save('rooms'); sendPins(r);
           for (const x of online()) if (x.room === r.name) send(x, 'clearroom', { room: r.name });
           return json(res, 200, { done: `Cleared the chat in "${r.name}".` });
         }
@@ -2488,6 +2503,7 @@ function tailscaleIPs() {
 // in use (say, another copy of the server) is reported in `failed` instead.
 function start({ dataDir, log = console.log } = {}) {
   if (dataDir) { fs.mkdirSync(dataDir, { recursive: true }); DATA_DIR = dataDir; }
+  archive.init(DATA_DIR);
   load();
   clearFilesOnce(log); sweepFiles();
   findPublicHost();
@@ -2529,6 +2545,7 @@ function start({ dataDir, log = console.log } = {}) {
   });
   setInterval(petMinute, 60000).unref();
   setInterval(nightTick, 60000).unref();
+  setInterval(() => { const text = civ.dayLine(); if (text) pushMsg('Lobby', { sys: 'galaxy', who: 'Galaxy', text, ts: now() }); }, 60000).unref(); // one line an evening, only when somebody played
   setInterval(sweepFiles, 600000).unref();
   // Forget sessions that have been disconnected for an hour.
   setInterval(() => { for (const [t, s] of sessions) if (!s.res && now() - s.made > 3600000) sessions.delete(t); }, 600000).unref();

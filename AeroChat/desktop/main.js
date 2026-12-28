@@ -1,7 +1,9 @@
 // AeroChat desktop app: a window onto the AeroChat server, with a tray icon and notifications.
 const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImage, dialog, powerMonitor, desktopCapturer } = require('electron');
 const path = require('path');
-const { isChat, isWeb, newer } = require('./links');
+const { spawn } = require('child_process');
+const { isChat, isWeb } = require('./links');
+const updates = require('./update');
 
 // The chat server: the host's PC, reachable from anywhere through Tailscale Funnel.
 // HOST_IP is the host's Tailscale address, used only to tell whether this PC is the host.
@@ -39,7 +41,7 @@ function addExtras() {
     win.webContents.executeJavaScript(code).catch(e => console.log(`Extra ${f} failed: ${e.message}`));
   }
 }
-let update = null; // { version }: a newer app is waiting on the server
+let update = null; // { version, size, sha256, busy: percent or null, file }: a newer app is waiting on the server
 let hosting = null; // the running chat server, when this PC is the host
 
 // If this PC owns the host's Tailscale address, run the chat server inside the app.
@@ -150,31 +152,51 @@ function updateTray() {
     { label: 'Reconnect', click: () => { showWindow(); loadChat(); } },
     { type: 'separator' },
   ];
-  if (update) items.push({ label: `Get the new version (${update.version})`, click: getUpdate }, { type: 'separator' });
+  if (update) items.push(update.busy != null ? { label: `Getting version ${update.version}… ${update.busy}%`, enabled: false } : { label: `Update to version ${update.version}`, click: getUpdate }, { type: 'separator' });
   items.push({ label: 'Extras: movable windows', type: 'checkbox', checked: extrasOn(), click: m => { saveSettings({ extras: m.checked }); showWindow(); loadChat(); } }, { type: 'separator' });
   if (hosting) items.push({ label: 'Hosting the chat for your friends', enabled: false }, { type: 'separator' });
   items.push({ label: hosting ? 'Quit (closes the chat for everyone)' : 'Quit', click: quitApp });
   tray.setContextMenu(Menu.buildFromTemplate(items));
 }
 
-// A newer app on the server? Tell the person once per version and put it in the tray menu. They download and run it themselves:
-// the installer isn't signed, so nothing installs without them.
+// A newer app on the server? Tell the person once per version and put it in the tray menu. One click fetches it, checks it against latest.json (update.js),
+// and asks before restarting. The installer isn't signed, so nothing is fetched or installed without them.
 async function checkUpdate() {
   try {
     const r = await fetch(SERVER + '/app/latest.json', { signal: AbortSignal.timeout(15000) });
     if (!r.ok) return;
     const d = await r.json();
-    if (!newer(d.version, app.getVersion()) || (update && update.version === d.version)) return;
-    update = { version: d.version };
+    const u = updates.offer(d, app.getVersion());
+    if (!u || (update && (update.busy != null || update.sha256 === u.sha256))) return;
+    update = { ...u, busy: null };
     updateTray();
     if (Notification.isSupported()) {
-      const n = new Notification({ title: `AeroChat ${d.version} is out`, body: 'Click to download it, then run it. You stay signed on.', icon: ICON, silent: true });
+      const n = new Notification({ title: `AeroChat ${u.version} is out`, body: 'Click to update. You stay signed on.', icon: ICON, silent: true });
       n.on('click', getUpdate);
       n.show();
     }
   } catch { /* offline: next time */ }
 }
-function getUpdate() { shell.openExternal(SERVER + '/app/AeroChat-Setup.exe'); }
+async function getUpdate() {
+  const u = update; if (!u || u.busy != null) return;
+  u.busy = 0; updateTray();
+  let file;
+  try { file = await updates.download(SERVER + '/app/AeroChat-Setup.exe', u, path.join(app.getPath('userData'), 'updates'), { progress: p => { if (p % 5 === 0 && u.busy !== p) { u.busy = p; updateTray(); } } }); }
+  catch (e) {
+    u.busy = null; updateTray();
+    update = null; // the next check looks at the server again
+    const c = await dialog.showMessageBox({ type: 'warning', buttons: ['Download in the browser', 'Not now'], defaultId: 0, cancelId: 1, title: 'AeroChat', message: 'The update didn’t work.', detail: `${e.message}. You can get it in your browser instead.` });
+    if (c.response === 0) shell.openExternal(SERVER + '/app/AeroChat-Setup.exe');
+    return;
+  }
+  u.busy = null; updateTray();
+  const c = await dialog.showMessageBox({ type: 'info', buttons: ['Restart and update', 'Later'], defaultId: 0, cancelId: 1, title: 'AeroChat', message: `AeroChat ${u.version} is ready.`, detail: 'AeroChat closes, updates and opens again. That takes about half a minute. A call you’re on will end.' });
+  if (c.response !== 0) return;
+  if (!await updates.good(file, u)) { update = null; return; } // changed on the disk since: start over
+  const child = spawn(file, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore' }); // what the installer understands: silent, and open AeroChat afterwards
+  child.on('error', () => shell.openPath(file)); // Windows wouldn't start it that way: open it like a double-click
+  child.on('spawn', () => { child.unref(); quitApp(); });
+}
 
 function quitApp() {
   if (hosting && hosting.online() > 1) {
@@ -202,7 +224,7 @@ ipcMain.on('aero:notify', (_e, d) => {
   if (!win || (win.isVisible() && win.isFocused())) return;
   win.flashFrame(true);
   if (d && (d.kind === 'im' || d.kind === 'alert') && Notification.isSupported()) {
-    const title = d.kind === 'im' ? `IM from ${String(d.from).slice(0, 40)}` : String(d.from).slice(0, 60);
+    const title = d.kind === 'im' ? `DM from ${String(d.from).slice(0, 40)}` : String(d.from).slice(0, 60);
     const n = new Notification({ title, body: String(d.text).slice(0, 200), icon: ICON, silent: true });
     n.on('click', showWindow);
     n.show();
