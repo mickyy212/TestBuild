@@ -1,8 +1,14 @@
 # What the live server runs (read this first)
 
-## Live now: stage 44, foundations (2026-12-27, 23:49 ET)
+## Live now: Bubble Pocket stands in for My Pet (2026-12-29, 00:53 ET)
 
-- **Live** = 7b83be5, branch `claude/stage-44-foundations`. Start new work from it. What is in it: `STAGE-44-PLAN.md`. Sent with `server`; `CFG.lightStage` 38.
+- **Live** = 6b2cdab, branch `claude/bubble-pocket-replaces-my-pet`, on top of stage 44. Start new work from it. Sent with `server` (a restart). Undo: `node tools/sync.js rollback`.
+- My Pet buttons lead to Bubble Pocket, on phones and tablets too; its More button opens the old window. How it works: `DEVELOPING.md`, "PC extras".
+- Every test passed on GitHub on 866424c (the same code but for the What's new date). Not tried on a real phone.
+
+## Before that: stage 44, foundations (2026-12-27, 23:49 ET)
+
+- Was live: 7b83be5, branch `claude/stage-44-foundations`. What is in it: `STAGE-44-PLAN.md`. Sent with `server`; `CFG.lightStage` 38.
 - Every test passed on GitHub on 7dbfe96 (the same code but for the What's new date), seven screen tests on their second try. GitHub runs them all on each push that touches AeroChat.
 - Desktop app 1.3.0 is up for download since 2026-12-28 (`/app/latest.json`). A real update from one version to the next is not tried yet; 1.0.0 must be replaced by hand.
 - The call relay is on since 2026-12-28 (coturn on the chat's server; undo: `node tools/turn-setup.js off`, restarts the chat). Tested from the PC with relay-only calls: voice and video over UDP and TCP, a wrong login refused. Not tried on a phone on mobile data.
