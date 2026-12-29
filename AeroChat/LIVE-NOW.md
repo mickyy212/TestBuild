@@ -2,7 +2,7 @@
 
 ## Live now: Bubble Pocket stands in for My Pet (2026-12-29, 00:53 ET)
 
-- **Live** = 6b2cdab, branch `claude/bubble-pocket-replaces-my-pet`, on top of stage 44. Start new work from it. Sent with `server` (a restart). Undo: `node tools/sync.js rollback`.
+- **Live** = ae2c8c1, branch `claude/bubble-pocket-replaces-my-pet`, on top of stage 44. Start new work from it. First sent as 6b2cdab with `server`; the readable text (ae2c8c1) followed with `hot`, no restart. Every test passed on GitHub on ae2c8c1. Undo: `node tools/sync.js rollback`.
 - My Pet buttons lead to Bubble Pocket, on phones and tablets too; its More button opens the old window. How it works: `DEVELOPING.md`, "PC extras".
 - Every test passed on GitHub on 866424c (the same code but for the What's new date). Not tried on a real phone.
 
