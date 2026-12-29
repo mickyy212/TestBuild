@@ -127,7 +127,7 @@
   #ccPocket .cc-menu button:hover{border-color:#1f2a17}
   #ccPocket .cc-menu .row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
   #ccPocket .cc-menu .hearts{letter-spacing:2px}
-  #ccPocket .cc-menu .back{position:absolute;top:1px;right:3px;padding:0 4px;font-size:11px}
+  #ccPocket .cc-menu .back{position:absolute;top:0;right:0;padding:0 4px;font-size:14px}
   #ccPocket .cc-snd{all:unset;position:absolute;top:-1px;right:-1px;cursor:pointer;font-size:10px;padding:0 3px;color:#1f2a17;opacity:.7}
   #ccPocket .cc-more{all:unset;display:block;width:100%;box-sizing:border-box;cursor:pointer;margin-top:2px;padding:2px 0;text-align:center;font:bold 11px/1.2 Tahoma,Verdana,sans-serif;color:#1f2a17;border-top:1px solid #56663f}
   #ccPocket .cc-more:hover{background:#0000000f}
@@ -139,6 +139,7 @@
   html.phone.phone #ccPocket .cc-icons button{width:44px;height:36px;line-height:36px;font-size:20px}
   html.phone.phone #ccPocket .cc-menu{font-size:16px;gap:4px}
   html.phone.phone #ccPocket .cc-menu button{padding:5px 10px}
+  html.phone.phone #ccPocket .cc-menu .back{font-size:18px}
   html.phone.phone #ccPocket .cc-menu .sub{font-size:13px}
   html.phone.phone #ccPocket .cc-menu .note{font-size:14px}
   html.phone.phone #ccPocket .cc-more{height:32px;padding:0;font-size:14px;line-height:31px}
