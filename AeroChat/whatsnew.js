@@ -3,8 +3,8 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
-  { // set `at` to the send time
-    id: 'pocket-2', at: Date.parse('2026-12-29T00:00:00Z'), icon: '🐣', title: 'Bubble Pocket is your pet’s new home',
+  { // Bubble Pocket stands in for My Pet
+    id: 'pocket-2', at: Date.parse('2026-12-29T05:53:00Z'), icon: '🐣', title: 'Bubble Pocket is your pet’s new home',
     points: [
       'The My Pet buttons now take you to Bubble Pocket, the little retro screen with your pet on it. Click your pet there to pat it.',
       'Adventures, the sticker book, choosing foods and toys, the other games and your other pets are behind its More button.',
