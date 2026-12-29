@@ -102,22 +102,27 @@
   #ccPocket .cc-lcd{position:relative;background:#a7b98f;border-radius:8px;padding:3px 4px;box-shadow:inset 0 2px 6px #0006;border:3px solid #3d6f99}
   #ccPocket .cc-icons{display:flex;justify-content:space-around;height:20px}
   #ccPocket .cc-icons button{all:unset;cursor:pointer;width:20px;height:20px;text-align:center;font-size:13px;line-height:20px;border-radius:4px;
-    filter:grayscale(1) brightness(.35) contrast(1.4);opacity:.45}
+    filter:grayscale(1) brightness(.35) contrast(1.4);opacity:.75}
   #ccPocket .cc-icons button:hover{opacity:1;background:#0000000f}
   #ccPocket .cc-icons button.on{opacity:1;outline:2px solid #1f2a17;outline-offset:-2px}
-  #ccPocket .cc-icons .bell{cursor:default;opacity:.15}
+  #ccPocket .cc-icons .bell{cursor:default;opacity:.25}
   #ccPocket .cc-icons .bell.lit{opacity:1;animation:ccBlink 1s steps(2) infinite}
   @keyframes ccBlink{50%{opacity:.2}}
   #ccPocket canvas{display:block;width:100% !important;height:auto !important;aspect-ratio:64/36;image-rendering:pixelated;cursor:pointer}
-  #ccPocket .cc-menu{position:absolute;left:4px;right:4px;top:23px;bottom:23px;background:#a7b98f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-    font:bold 12px/1.1 'Courier New',monospace;color:#1f2a17;text-align:center;overflow:auto}
+  #ccPocket .cc-scr{position:relative;container-type:inline-size}
+  #ccPocket .cc-say{position:absolute;inset:0;overflow:hidden;pointer-events:none;color:#1f2a17;font-family:Tahoma,Verdana,sans-serif;font-weight:bold;text-align:center}
+  #ccPocket .cc-say.light{color:#dfe9cf}
+  #ccPocket .cc-say span{position:absolute;left:0;right:0;line-height:1;white-space:nowrap}
+  #ccPocket .cc-say .msg{inset:0;display:flex;align-items:center;justify-content:center;padding:4px 8px;white-space:normal;line-height:1.2;font-size:clamp(15px,10cqw,22px)}
+  #ccPocket .cc-menu{position:absolute;inset:0;background:#a7b98f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    font:bold 13px/1.2 Tahoma,Verdana,sans-serif;color:#1f2a17;text-align:center;overflow:auto}
   #ccPocket .cc-menu:empty{display:none}
   #ccPocket .cc-menu{justify-content:safe center}
-  #ccPocket .cc-menu .sub{font:10px/1.15 Tahoma,Verdana,sans-serif;opacity:.85;padding:0 4px}
-  #ccPocket .cc-menu .note{font:11px/1.25 Tahoma,Verdana,sans-serif;padding:2px 6px}
-  #ccPocket .cc-menu .lock{opacity:.45;padding:1px 6px;font-size:11px}
+  #ccPocket .cc-menu .sub{font:bold 11px/1.2 Tahoma,Verdana,sans-serif;padding:0 4px}
+  #ccPocket .cc-menu .note{font:bold 12px/1.3 Tahoma,Verdana,sans-serif;padding:2px 6px}
+  #ccPocket .cc-menu .lock{opacity:.75;padding:1px 6px;font-size:11px}
   #ccPocket .cc-menu.see{background:transparent;padding-bottom:1px}
-  #ccPocket .cc-menu.see .row{flex-wrap:nowrap;gap:4px;font-size:11px;background:#a7b98fd9;border-radius:3px}
+  #ccPocket .cc-menu.see .row{flex-wrap:nowrap;gap:4px;font-size:12px;background:#a7b98ff2;border-radius:3px}
   #ccPocket .cc-menu button{all:unset;white-space:nowrap;cursor:pointer;padding:1px 8px;border-radius:3px;border:2px solid transparent}
   #ccPocket .cc-menu button:hover{border-color:#1f2a17}
   #ccPocket .cc-menu .row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
@@ -132,9 +137,9 @@
   html.phone.phone #ccPocket{max-width:300px;margin:0 auto 4px}
   html.phone.phone #ccPocket .cc-icons{height:36px}
   html.phone.phone #ccPocket .cc-icons button{width:44px;height:36px;line-height:36px;font-size:20px}
-  html.phone.phone #ccPocket .cc-menu{top:39px;bottom:71px;font-size:16px;gap:4px}
+  html.phone.phone #ccPocket .cc-menu{font-size:16px;gap:4px}
   html.phone.phone #ccPocket .cc-menu button{padding:5px 10px}
-  html.phone.phone #ccPocket .cc-menu .sub{font-size:12px}
+  html.phone.phone #ccPocket .cc-menu .sub{font-size:13px}
   html.phone.phone #ccPocket .cc-menu .note{font-size:14px}
   html.phone.phone #ccPocket .cc-more{height:32px;padding:0;font-size:14px;line-height:31px}
   html.phone.phone #ccPocket .cc-snd{font-size:14px;padding:4px 7px;z-index:1}
@@ -142,7 +147,7 @@
     html.phone.phone #ccPocket{max-width:200px}
     html.phone.phone #ccPocket .cc-icons{height:26px}
     html.phone.phone #ccPocket .cc-icons button{width:36px;height:26px;line-height:26px}
-    html.phone.phone #ccPocket .cc-menu{top:29px;bottom:55px;font-size:13px;gap:2px}
+    html.phone.phone #ccPocket .cc-menu{font-size:14px;gap:2px}
     html.phone.phone #ccPocket .cc-menu button{padding:3px 8px}
     html.phone.phone #ccPocket .cc-more{height:26px;line-height:25px}
     html.phone.phone.cc-pocket #app .col #rooms{min-height:60px}
@@ -152,7 +157,7 @@
   const box = document.createElement('div');
   box.id = 'ccPocket';
   box.className = 'emo-ok'; // the hand-drawn look leaves its icons alone
-  box.innerHTML = `<div class="cc-lcd"><button class="cc-snd" title="Beeps on or off">♪</button><div class="cc-icons" data-row="0"></div><canvas width="64" height="36" title="Pat your pet"></canvas><div class="cc-icons" data-row="1"></div><button class="cc-more" title="Adventures, sticker book, foods, toys, games and your other pets">More ▸</button><div class="cc-menu"></div></div>`;
+  box.innerHTML = `<div class="cc-lcd"><button class="cc-snd" title="Beeps on or off">♪</button><div class="cc-icons" data-row="0"></div><div class="cc-scr"><canvas width="64" height="36" title="Pat your pet"></canvas><div class="cc-say" aria-live="polite"></div><div class="cc-menu"></div></div><div class="cc-icons" data-row="1"></div><button class="cc-more" title="Adventures, sticker book, foods, toys, games and your other pets">More ▸</button></div>`;
   const ICONS = [['feed', '🍙', 'Feed'], ['light', '💡', 'Lights'], ['play', '🎮', 'Play'], ['med', '💊', 'Medicine'], ['bed', '🛏', 'Bed: rest to get energy back'],
     ['clean', '🧽', 'Clean'], ['stats', '📊', 'Stats'], ['scold', '📢', 'Scold'], ['visit', '🤝', 'Friends'], ['bell', '🔔', 'Needs you']];
   ICONS.forEach(([k, ic, lb], i) => {
@@ -518,12 +523,25 @@
   }
   const dot = (x, y, c = DARK) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
   const poopAt = (x, y) => { [[1, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2], [3, 2]].forEach(([a, b]) => dot(x + a, y + b)); dot(x + 1 + frame % 2, y - 2, MID); };
-  const text = (s, y, size = 8) => { g.fillStyle = DARK; g.font = `bold ${size}px monospace`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(s, LW / 2, y); };
-  const wrap = s => { const out = ['']; for (const w of s.split(' ')) { const t = out[out.length - 1]; if (t && (t + ' ' + w).length > 12) out.push(w); else out[out.length - 1] = t ? t + ' ' + w : w; } return out.slice(0, 2); };
+  const text = (s, y, size = 8) => { words.push([s, y, size]); };
   const blit = (p, x, y, flip) => { if (!p) return; g.save(); if (flip) { g.translate(x * 2 + p.width, 0); g.scale(-1, 1); } g.drawImage(p, Math.round(x), Math.round(y)); g.restore(); };
 
+  // Words are page text over the canvas: drawn on 64 pixels and blown up, they were a blur. Places and sizes are in LCD pixels, as for text().
+  const sayBox = box.querySelector('.cc-say');
+  let words = [], message = '', sayLight = false, saySig = '';
   function draw() {
     if (!box.isConnected) return;
+    words = []; message = ''; sayLight = false;
+    paint();
+    const sig = JSON.stringify([words, message]);
+    sayBox.classList.toggle('light', sayLight);
+    if (sig === saySig) return;
+    saySig = sig;
+    sayBox.replaceChildren(...(message ? [el('span', { className: 'msg', textContent: message })] : words.map(([s, y, size]) => {
+      const w = el('span', { textContent: s }); w.style.top = y / LH * 100 + '%'; w.style.fontSize = size / LW * 100 + 'cqw'; return w;
+    })));
+  }
+  function paint() {
     const c = C();
         const snd = box.querySelector('.cc-snd'); snd.style.textDecoration = st.sound ? '' : 'line-through'; snd.style.opacity = st.sound ? '.7' : '.35';
     box.querySelectorAll('.cc-icons button').forEach(b => b.classList.toggle('on', b.dataset.k === screen));
@@ -534,7 +552,7 @@
     g.fillStyle = OFF; g.fillRect(0, 0, LW, LH);
     if (menu.childElementCount && screen !== 'game' && screen !== 'race') return;
     if (screen === 'race' && race) return drawRace();
-    if (flash && flash.until > Date.now()) { const L = wrap(flash.text); L.forEach((l, i) => text(l, (L.length > 1 ? 8 : 14) + i * 11)); return; }
+    if (flash && flash.until > Date.now()) { message = flash.text; return; }
     if (!c) { text('Sign in', 8); text('to start', 19); return; }
     if (c.dead) { text('Resting', 8); text('in stars', 19); return; }
     if (c.stage === 'egg') { const p = lcdPet({ ...eco.pet, mood: 'egg' }, 26); if (p) blit(p, LW / 2 - p.width / 2 + (frame % 2 ? 1 : -1), LH - p.height); return; }
@@ -570,6 +588,7 @@
     }
     for (let i = 0; i < st.poops; i++) poopAt(LW - 6 - i * 7, LH - 5);
     if (sick) text('✚', 1, 9);
+    sayLight = !st.lights;
     if (sleeping) { text(frame % 2 ? 'z Z' : 'Z z', 1, 7); if (!st.lights) { g.fillStyle = 'rgba(31,42,23,.82)'; g.fillRect(0, 0, LW, LH); } }
     else if (!st.lights) { g.fillStyle = 'rgba(31,42,23,.55)'; g.fillRect(0, 0, LW, LH); }
   }

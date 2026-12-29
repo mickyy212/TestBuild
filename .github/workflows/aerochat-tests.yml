@@ -57,7 +57,7 @@ jobs:
           echo "AEROCHAT_ELECTRON=$(cygpath -m "$PWD")/node_modules/electron/dist/electron.exe" >> "$GITHUB_ENV"
       - run: node tests/run.js ui -j2 -s${{ matrix.part }}/6
         working-directory: AeroChat
-      - if: failure()
+      - if: always() # the pictures are worth a look when all is well too
         uses: actions/upload-artifact@v4
         with:
           name: logs-screen-${{ matrix.part }}

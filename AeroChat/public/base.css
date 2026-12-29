@@ -465,6 +465,7 @@
   .pet-btns .btn { flex: 1; padding: 4px 6px; font-size: 12px; }
   .btn.galaxy { border-color: #4b2f9e; background: linear-gradient(#c9b8ff, #7a5cf0 50%, #6544e0 51%, #9b84ff); }
   .lvl { color: #f0a800; letter-spacing: -1px; font-size: 11px; }
+  #petName .lvl { color: #8f5200; letter-spacing: 0; font-size: 12px; }
 
   /* ---------- virtual pet care ---------- */
   .pet-meters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; font-size: 10px; }
