@@ -61,7 +61,7 @@ app.whenReady().then(async () => {
   await js(`document.querySelector('#phoneInstall button[title="Not now"]')?.click();`);
   await js(`document.querySelector('#phoneTabs [data-tab=rooms]').click();`);
   await wait(300);
-  check(await js(`return ${vis('#rooms')} && !${vis('#log')} && ${vis('#habitat')};`), 'Rooms & Pet tab');
+  check(await js(`return ${vis('#rooms')} && !${vis('#log')} && ${vis('#ccPocket')};`), 'Rooms & Pet tab');
   await shot('2-rooms');
   await js(`[...document.querySelectorAll('#rooms li')].find(li => /Gaming/.test(li.textContent)).click();`);
   await wait(900);

@@ -70,7 +70,7 @@ app.whenReady().then(async () => {
     const left = await js(`const out = [], d = document.createElement('div'); d.id = 'pxprobe'; const src = await (await fetch('/app.js')).text(); const block = src.slice(src.indexOf('const ICON_EMOJI'), src.indexOf('// Classic text smileys')); const all = [...new Set([...block.matchAll(/'([^'a-zA-Z0-9#]+)'/g)].map(m => m[1]).filter(e => /\\p{Extended_Pictographic}/u.test(e)))]; for (const e of all) { const s = document.createElement('p'); s.textContent = e; d.appendChild(s); } document.body.appendChild(d); await new Promise(r => setTimeout(r, 100)); for (const s of d.children) if (!s.querySelector('.px-ic') || [...s.childNodes].some(n => n.nodeType === 3 && n.data.trim())) out.push(s.textContent); const n = all.length; d.remove(); return { n, out };`);
     check(left.n > 500 && !left.out.length, 'emoji picker: every emoji has a picture ' + JSON.stringify(left)); } await js(`document.body.click(); document.querySelectorAll('.pop, .popup').forEach(p => p.remove());`);
 
-  await js(`document.querySelector('#ccPocket canvas, #habitat').click();`); await wait(900);
+  await js(`document.querySelector('#ccPocket .cc-more').click();`); await wait(900);
   const care = await js(`const f = [...document.querySelectorAll('.float')].find(x => x.querySelector('.care-things')); if (!f) return null; const q = [...f.querySelectorAll('.care-thing .ic')]; return { all: q.length, px: q.filter(x => x.querySelector('.px-ic')).length, wide: f.scrollWidth <= f.clientWidth + 1, size: q[0].querySelector('.px-ic').offsetWidth };`);
   check(care && care.all >= 12 && care.px === care.all && care.wide && care.size === 32, 'My Pet: every food and toy is pixel art ' + JSON.stringify(care));
   await shot('pet');

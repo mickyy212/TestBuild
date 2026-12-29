@@ -80,7 +80,8 @@ The same page file, downloaded in 5-second runs:
   - The server has little memory: check that Caddy fits.
 
 ## PC extras: Bubble Pocket and the media player (from ChrisChat)
-- `public/pcextras.js` loads them on computers (browser and desktop app, any version). On by default. The switches in Preferences > General are kept per computer in `localStorage.aeroPcExtras`. Phones and tablets never download them.
+- `public/pcextras.js` loads them on computers (browser and desktop app, any version). On by default. The switches in Preferences > General are kept per computer in `localStorage.aeroPcExtras`. Phones and tablets get Bubble Pocket (in the Rooms & Pet tab) but never download the player: `AeroExtrasPC.has(name)`.
+- Bubble Pocket stands in for My Pet: every My Pet button goes through `openPet` (app.js) to `AeroPocket.show()`. The old window (`openCare`) opens from its More button, from the "found something to show you" note, from the Star Colonies tour, and when Bubble Pocket is switched off. A test that needs the old window clicks `#ccPocket .cc-more`.
 - It writes its script tags while the page loads, before `app.js`: `pocketpet.js` wraps `EventSource` to hear the page's own connection. Switched on later, it takes over from `AeroExtrasPC.state`.
 - `mediaplayer.js` drives the page's own music (`menu.js`), so the `.ph-music` disc stays in the page, hidden while `html.cc-bar` is set. In Star Colonies the bar is covered, so the disc comes back there. `playlist.js` has the 16 songs; its `ORIGINAL` must match `VIDEO` in `menu.js`.
 - Bubble Pocket's food, play, medicine and cleaning are real pet care. Its poops, discipline, bed and friend scores stay on that computer, shared by everyone who signs on there.

@@ -1,4 +1,6 @@
 // From ChrisChat, loaded by pcextras.js: "Bubble Pocket", a classic virtual-pet LCD for your real pet, in the pet corner of the chat.
+// It took the place of My Pet: the My Pet buttons lead here (AeroPocket.show), and More opens the old window for what this screen doesn't have
+// (adventures, sticker book, picking foods and toys, growing, the other games, switching pets). Runs on phones too, in the Rooms & Pet tab.
 // An original design (no other product's name or characters). Click the icons and the choices on the screen.
 // Real: your pet, its Food/Fun/Energy, sleep and sickness come from the server; Feed, Play (wins give a toy),
 // Medicine, Clean and Wake are real care actions; Visit pats or treats the pets of people in your room (real too).
@@ -122,12 +124,35 @@
   #ccPocket .cc-menu .hearts{letter-spacing:2px}
   #ccPocket .cc-menu .back{position:absolute;top:1px;right:3px;padding:0 4px;font-size:11px}
   #ccPocket .cc-snd{all:unset;position:absolute;top:-1px;right:-1px;cursor:pointer;font-size:10px;padding:0 3px;color:#1f2a17;opacity:.7}
+  #ccPocket .cc-more{all:unset;display:block;width:100%;box-sizing:border-box;cursor:pointer;margin-top:2px;padding:2px 0;text-align:center;font:bold 11px/1.2 Tahoma,Verdana,sans-serif;color:#1f2a17;border-top:1px solid #56663f}
+  #ccPocket .cc-more:hover{background:#0000000f}
+  #ccPocket button:focus-visible{outline:2px solid #1f2a17;outline-offset:-2px}
+  #ccPocket.look .cc-lcd{animation:ccLook .5s 3}
+  @keyframes ccLook{50%{box-shadow:inset 0 2px 6px #0006,0 0 0 4px #ffd75e}}
+  html.phone.phone #ccPocket{max-width:300px;margin:0 auto 4px}
+  html.phone.phone #ccPocket .cc-icons{height:36px}
+  html.phone.phone #ccPocket .cc-icons button{width:44px;height:36px;line-height:36px;font-size:20px}
+  html.phone.phone #ccPocket .cc-menu{top:39px;bottom:71px;font-size:16px;gap:4px}
+  html.phone.phone #ccPocket .cc-menu button{padding:5px 10px}
+  html.phone.phone #ccPocket .cc-menu .sub{font-size:12px}
+  html.phone.phone #ccPocket .cc-menu .note{font-size:14px}
+  html.phone.phone #ccPocket .cc-more{height:32px;padding:0;font-size:14px;line-height:31px}
+  html.phone.phone #ccPocket .cc-snd{font-size:14px;padding:4px 7px;z-index:1}
+  @media (max-height:650px){
+    html.phone.phone #ccPocket{max-width:200px}
+    html.phone.phone #ccPocket .cc-icons{height:26px}
+    html.phone.phone #ccPocket .cc-icons button{width:36px;height:26px;line-height:26px}
+    html.phone.phone #ccPocket .cc-menu{top:29px;bottom:55px;font-size:13px;gap:2px}
+    html.phone.phone #ccPocket .cc-menu button{padding:3px 8px}
+    html.phone.phone #ccPocket .cc-more{height:26px;line-height:25px}
+    html.phone.phone.cc-pocket #app .col #rooms{min-height:60px}
+  }
   html.cc-pocket #habitat{display:none !important}`;
   document.head.appendChild(css);
   const box = document.createElement('div');
   box.id = 'ccPocket';
   box.className = 'emo-ok'; // the hand-drawn look leaves its icons alone
-  box.innerHTML = `<div class="cc-lcd"><button class="cc-snd" title="Beeps on or off">♪</button><div class="cc-icons" data-row="0"></div><canvas width="64" height="36" title="Open My Pet"></canvas><div class="cc-icons" data-row="1"></div><div class="cc-menu"></div></div>`;
+  box.innerHTML = `<div class="cc-lcd"><button class="cc-snd" title="Beeps on or off">♪</button><div class="cc-icons" data-row="0"></div><canvas width="64" height="36" title="Pat your pet"></canvas><div class="cc-icons" data-row="1"></div><button class="cc-more" title="Adventures, sticker book, foods, toys, games and your other pets">More ▸</button><div class="cc-menu"></div></div>`;
   const ICONS = [['feed', '🍙', 'Feed'], ['light', '💡', 'Lights'], ['play', '🎮', 'Play'], ['med', '💊', 'Medicine'], ['bed', '🛏', 'Bed: rest to get energy back'],
     ['clean', '🧽', 'Clean'], ['stats', '📊', 'Stats'], ['scold', '📢', 'Scold'], ['visit', '🤝', 'Friends'], ['bell', '🔔', 'Needs you']];
   ICONS.forEach(([k, ic, lb], i) => {
@@ -299,6 +324,27 @@
   // ---------- the Bubble Pocket race (window-only): your pet, Pebble and up to two more friends ----------
   // Like the chat's /race but on this screen, so Pebble can run too. Your pet's real energy helps, and cheering
   // (3 times at most) gives it a push. No Bubbles are won: it's just for fun and friendship.
+  // bring this screen into view: on a phone it lives in the Rooms & Pet tab. False when it isn't on the page (switched off, or Star Colonies is open)
+  function show() {
+    const gal = document.getElementById('galaxy');
+    if (!shown() || !box.isConnected || (gal && gal.classList.contains('on'))) return false;
+    if (document.documentElement.classList.contains('phone')) {
+      if (document.activeElement) document.activeElement.blur(); // the keyboard would cover it
+      const t = document.querySelector('#phoneTabs [data-tab="rooms"]'); if (t) t.click();
+    }
+    box.scrollIntoView({ block: 'nearest' });
+    box.classList.remove('look'); void box.offsetWidth; box.classList.add('look');
+    return true;
+  }
+  window.AeroPocket = { show, sync: e => { eco = e; draw(); } };
+  const more = () => { if (window.AeroPetMore) AeroPetMore(); };
+  async function pat() {
+    if (st.away && st.away.until > Date.now()) return note(`${me().name} is away with ${st.away.name}. Back in ${left(st.away.until)}.`);
+    const r = await care('pat');
+    if (r.error) return say('Not now');
+    say('♥ ♥ ♥', 1200);
+  }
+
   let race = null; // { racers: [{ key, name, look, mine, x, v, at }], start, cheers, order }
   function startRace() {
     if (busy()) return note(busy());
@@ -332,6 +378,7 @@
     if (!box || !box.isConnected || box.value.trim().toLowerCase() !== '/race' || othersHere() || !usable()) return;
     e.preventDefault(); e.stopImmediatePropagation();
     box.value = '';
+    show(); // on a phone the race is in the other tab
     startRace();
   }
   document.addEventListener('keydown', e => { if (e.target && e.target.id === 'msgIn' && e.key === 'Enter' && !e.shiftKey) raceInstead(e); }, true);
@@ -531,8 +578,9 @@
   box.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (b && b.classList.contains('cc-snd')) { st.sound = !st.sound; save(); return draw(); }
+    if (b && b.classList.contains('cc-more')) { beep(1); return more(); }
     if (b && b.dataset.k) { beep(1); return pick(b.dataset.k); }
-    if (e.target === cv && screen === 'pet') { const h = document.getElementById('habitat'); if (h && h.onclick) h.onclick(); } // the pet itself opens My Pet
+    if (e.target === cv && screen === 'pet') { if (usable()) pat(); else more(); } // an egg, a trip or a pet to bring home: the My Pet window has the buttons for that
   });
   function live() {
     { // switched on in Preferences after the sign-on: take over what the page already knows

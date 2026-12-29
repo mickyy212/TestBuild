@@ -1,4 +1,4 @@
-// Bubble Pocket and the media player on the page (public/pcextras.js): on by default, switches in Preferences, both layouts, Star Colonies, mute, not on phones.
+// Bubble Pocket and the media player on the page (public/pcextras.js): on by default, switches in Preferences, both layouts, Star Colonies, mute. Bubble Pocket stands in for My Pet, on phones too; the player is not on phones.
 // YouTube is a stand-in here, so this doesn't show that real songs play. Port 8878. Shots px-*.png
 process.env.PORT = '8878'; process.env.AEROCHAT_TEST_SIGNUP = '1';
 const { app, BrowserWindow, session } = require('electron');
@@ -42,6 +42,15 @@ app.whenReady().then(async () => {
   const petNow = () => JSON.stringify(chat._accounts.get('nova'));
   const snack = async () => { const was = petNow(); await d.js(`ccPocket.querySelector('[data-k=feed]').click(); await new Promise(r => setTimeout(r, 100)); [...ccPocket.querySelectorAll('.cc-menu button')].find(b => /Snack/.test(b.textContent)).click();`); await wait(700); const a = JSON.parse(was), b = JSON.parse(petNow()); for (const x of [a, b]) delete x.lastSeen; return JSON.stringify(a) !== JSON.stringify(b); };
   await d.js(`ccPocket.querySelector('.cc-menu .back')?.click();`); check(await snack(), 'Bubble Pocket: a snack is real');
+  // it stands in for My Pet: the buttons lead here, More opens the old window
+  const care = `document.querySelector('.float .care-top')`;
+  await d.js(`document.querySelector('.cc-menu .back')?.click(); habitat.click();`); await wait(300);
+  check(await d.js(`return ccPocket.classList.contains('look') && !${care};`), 'My Pet leads to Bubble Pocket, not to the old window');
+  await d.until(`[...document.querySelectorAll('#petStrip .cp')].some(x => /You/.test(x.textContent))`); await d.js(`ccPocket.classList.remove('look'); [...document.querySelectorAll('#petStrip .cp')].find(x => /You/.test(x.textContent)).click();`); await wait(300);
+  check(await d.js(`return ccPocket.classList.contains('look') && !${care};`), 'your own pet in the chat leads there too');
+  await wait(2800); await d.js(`window.sent = []; const f = window.fetch; window.fetch = (u, o) => { sent.push(o && o.body); return f(u, o); }; ccPocket.querySelector('canvas').click();`); await wait(500);
+  check(await d.js(`return !${care};`), 'a click on the pet pats it and opens no window'); await d.shot('pat');
+  await d.js(`ccPocket.querySelector('.cc-more').click();`); check(await d.until(`${care} && [...document.querySelectorAll('.float .btn')].some(b => /Adventure/.test(b.textContent)) && [...document.querySelectorAll('.float .btn')].some(b => /Sticker book/.test(b.textContent))`), 'More opens the rest: adventures and the sticker book'); await d.shot('more'); await closeAll(d);
   // the player
   check(await d.until(`window.ytSim && ytSim.st === 1 && document.querySelector('.mp-st').textContent === 'Playing' && /^Song /.test(document.querySelector('.mp-ti').textContent)`), 'player: the music that starts after Enter shows as playing, with its title');
   check(await d.js(`return new Set(ytSim.list).size;`) === 16, 'player: 16 different songs');
@@ -59,6 +68,7 @@ app.whenReady().then(async () => {
   // the switches: at once, and kept
   await d.js(`prefsBtn.click(); document.querySelector('[data-t=general]').click();`); check(await d.js(`return pocketIn.checked && playerIn.checked;`), 'Preferences has both switches, on'); await d.shot('prefs');
   await d.js(`pocketIn.click(); playerIn.click();`);
+  await d.until(`!document.querySelector('#ccPocket')`); await d.js(`habitat.click();`); check(await d.until(care), 'switched off, the pet picture opens My Pet as before'); await closeAll(d); await d.js(`prefsBtn.click(); document.querySelector('[data-t=general]').click();`);
   check(await d.until(`!document.querySelector('#ccPocket') && !document.querySelector('#ccPlayer') && habitat.offsetHeight > 0 && document.querySelector('.ph-music').offsetWidth > 0`), 'off: the usual pet picture and music disc are back'); await closeAll(d); await d.shot('off');
   d.got.length = 0; d.w.webContents.reload(); await wait(500); await d.until(`app.classList.contains('on')`, 12000); await wait(1500);
   check(await d.js(`return !document.querySelector('#ccPocket, #ccPlayer') && habitat.offsetHeight > 0;`) && !d.got.some(u => /pocketpet|mediaplayer|playlist\.js/.test(u)), 'off stays off after a reload, and nothing extra is downloaded'); await closeAll(d);
@@ -70,8 +80,13 @@ app.whenReady().then(async () => {
   // a phone
   const p = await open('pcxb', { width: 390, height: 844 }, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1');
   await p.js(`localStorage.phoneInstallSeen='1';`); check(await signUp(p, 'Bolt'), 'phone: signs on'); await wait(1500); await closeAll(p);
-  check(await p.js(`return !document.querySelector('#ccPocket, #ccPlayer') && !AeroExtrasPC.can;`) && !p.got.some(u => /pocketpet|mediaplayer|playlist\.js/.test(u)), 'phone: neither shows nor downloads');
-  await p.js(`prefsBtn.click(); document.querySelector('[data-t=general]').click();`); check(await p.js(`return !!document.getElementById('petsInChatIn') && !document.getElementById('pocketIn');`), 'phone: no switches either'); await closeAll(p); await p.shot('phone');
+  check(await p.js(`return !document.querySelector('#ccPlayer') && !AeroExtrasPC.has('player');`) && !p.got.some(u => /mediaplayer|playlist\.js/.test(u)), 'phone: the player neither shows nor downloads');
+  check(await p.until(`document.querySelector('#ccPocket')`) && await p.js(`habitat.click(); await new Promise(r => setTimeout(r, 300)); const r = ccPocket.getBoundingClientRect(), t = phoneTabs.getBoundingClientRect(); return document.documentElement.dataset.tab === 'rooms' && r.height > 150 && r.left >= 0 && r.right <= innerWidth && r.bottom <= t.top && rooms.offsetHeight >= 100 && !document.querySelector('.float .care-top');`), 'phone: My Pet goes to Bubble Pocket in the Rooms & Pet tab, and it fits');
+  check(await p.js(`return [...ccPocket.querySelectorAll('[data-k]')].every(b => b.offsetWidth >= 40 && b.offsetHeight >= 34);`), 'phone: the icons are big enough to tap'); await p.shot('phone-pocket');
+  await p.js(`ccPocket.querySelector('[data-k=visit]').click();`); await p.shot('phone-friends'); await p.js(`ccPocket.querySelector('.cc-menu .back').click(); ccPocket.querySelector('[data-k=feed]').click();`); await p.shot('phone-feed'); await p.js(`ccPocket.querySelector('.cc-menu .back').click(); ccPocket.querySelector('.cc-more').click();`);
+  check(await p.until(`document.querySelector('.float .care-top')`), 'phone: More opens the rest'); await p.shot('phone-more'); await closeAll(p);
+  p.w.setContentSize(320, 568); await wait(600); check(await p.js(`const r = ccPocket.getBoundingClientRect(), t = phoneTabs.getBoundingClientRect(); return r.right <= innerWidth && r.bottom <= t.top && rooms.offsetHeight >= 60;`), 'small phone: it still fits'); await p.shot('phone-small'); p.w.setContentSize(390, 844); await wait(400);
+  await p.js(`prefsBtn.click(); document.querySelector('[data-t=general]').click();`); check(await p.js(`return pocketIn.checked && !document.getElementById('playerIn');`), 'phone: a switch for Bubble Pocket only'); await closeAll(p); await p.shot('phone');
   check(!errors.length, 'phone: no console errors ' + errors.slice(0, 5).join(' | '));
   console.log(fails ? fails + ' FAILED' : 'ALL PASS'); app.exit(fails ? 1 : 0);
 });

@@ -2393,7 +2393,7 @@
       p.append(
         el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', checked: S.settings.prefs.timestamps, onchange: e => { S.settings.prefs.timestamps = e.target.checked; document.body.classList.toggle('nots', !e.target.checked); saveSettings(); } }), 'Show timestamps'),
         el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', id: 'petsInChatIn', checked: S.settings.prefs.petsInChat !== false, onchange: e => { S.settings.prefs.petsInChat = e.target.checked; drawChatPets(true); saveSettings(); } }), 'Show pets in chat'),
-        ...(window.AeroExtrasPC && AeroExtrasPC.can ? [['pocket', 'Bubble Pocket: your pet on a little screen (on this computer)'], ['player', 'Media player bar (on this computer)']] : []).map(([k, t]) =>
+        ...(window.AeroExtrasPC ? [['pocket', 'Bubble Pocket: your pet on a little screen (on this device)'], ['player', 'Media player bar (on this computer)']].filter(([k]) => AeroExtrasPC.has(k)) : []).map(([k, t]) =>
           el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', id: k + 'In', checked: AeroExtrasPC.on(k), onchange: e => AeroExtrasPC.set(k, e.target.checked) }), t)),
         el('div', { class: 'row' }, el('span', { text: 'Show me as idle after' }), idleSel),
         el('div', { class: 'row', style: { marginTop: '10px' } }, el('span', { text: 'Light or dark' }), (() => {
@@ -2665,7 +2665,8 @@
   function drawPet() {
     const e = S.me && S.me.eco; if (!e) return;
     habitatInto($('habitat'), withCare(e), 72);
-    $('habitat').onclick = openCare;
+    $('habitat').onclick = openPet;
+    if (window.AeroPocket) AeroPocket.sync(e); // what you do in the My Pet window shows on Bubble Pocket at once
     const c = e.care;
     $('petMeters').innerHTML = '';
     $('petMeters').style.gridTemplateColumns = c && c.v ? 'repeat(3, 1fr)' : '';
@@ -2862,6 +2863,10 @@
     if (c.v >= 23) drawFacts23(body, c, name);
     garden();
   }
+  // Bubble Pocket took My Pet's place: its buttons lead there. The My Pet window is behind Bubble Pocket's More button, and opens directly
+  // for what only it can show (a find, the tour), or when Bubble Pocket is switched off.
+  const openPet = () => { if (!(window.AeroPocket && AeroPocket.show())) openCare(); };
+  window.AeroPetMore = () => { if (S.me && S.me.eco) openCare(); };
   function openCare() {
     makeWindow('care', { title: 'My Pet', width: 420, height: S.me.eco.care.v ? 640 : 500, onClose: () => { careGame = null; } });
     careMsg = ''; careView = ''; careFound = null; careShown = null;
@@ -3026,7 +3031,7 @@
   }
   function petClick(k, e) {
     const c = chatPets.get(k); if (!c) return;
-    if (k === lower(S.me.name)) return openCare();
+    if (k === lower(S.me.name)) return openPet();
     const { name, pet } = c.p, act = what => async () => {
       const r = await api('petdo', { to: name, do: what }, { quiet: true });
       if (!r.ok) toast((r.body && r.body.error) || 'That didn’t work.', { err: true });

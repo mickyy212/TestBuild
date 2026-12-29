@@ -21,7 +21,7 @@ app.whenReady().then(async () => {
     u.shot = async n => { await wait(250); fs.writeFileSync(path.join(OUT, n + '.png'), (await w.webContents.capturePage()).toPNG()); };
     u.say = t => u.js(`msgIn.value = ${JSON.stringify(t)}; sendBtn.click();`);
     u.shut = () => u.js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
-    u.card = async () => { await u.shut(); await u.js(`habitat.click();`); await u.until(`!!document.querySelector('.care-top')`); await wait(200); };
+    u.card = async () => { await u.shut(); await u.until(`document.querySelector('#ccPocket .cc-more')`); await u.js(`document.querySelector('#ccPocket .cc-more').click();`); await u.until(`!!document.querySelector('.care-top')`); await wait(200); };
     u.btn = t => u.js(`const b = [...document.querySelectorAll('.float .btn')].find(x => x.textContent.includes(${JSON.stringify(t)})); if (!b) return 'STEPERR: no button'; b.click(); await new Promise(r => setTimeout(r, 300)); return (document.querySelector('.care-msg') || {}).textContent || '';`);
     u.text = () => u.js(`return document.querySelector('.care-top') ? document.querySelector('.care-top').closest('.body').textContent : '';`);
     await w.loadURL('http://127.0.0.1:8836/' + url); await u.until(`!!document.getElementById('modeBtn')`);
