@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.json.tmp
+accounts.json
+rooms.json
+history.json
+world.json
+uidata*/
+*.png
+!public/art/*.png
+tests/testdata*/
+tests/*.pw

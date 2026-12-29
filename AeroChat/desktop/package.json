@@ -1,0 +1,61 @@
+{
+  "name": "aerochat",
+  "productName": "AeroChat",
+  "version": "1.0.0",
+  "description": "AeroChat desktop app",
+  "main": "main.js",
+  "author": "AeroChat",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.aerochat.desktop",
+    "productName": "AeroChat",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "assets/**"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AeroChat",
+      "artifactName": "AeroChat-Setup.exe"
+    },
+    "extraResources": [
+      {
+        "from": "../server.js",
+        "to": "server/server.js"
+      },
+      {
+        "from": "../civ.js",
+        "to": "server/civ.js"
+      },
+      {
+        "from": "../pet.js",
+        "to": "server/pet.js"
+      },
+      {
+        "from": "../public",
+        "to": "server/public"
+      }
+    ]
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

@@ -1,0 +1,5 @@
+# AeroChat
+
+- Ask the user before pushing anything to GitHub.
+
+`AeroChat/DEVELOPING.md` explains the code.

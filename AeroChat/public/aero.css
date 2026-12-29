@@ -1,0 +1,308 @@
+/* ==========================================================================
+   AeroChat design system: "Frutiger Aero 2.0"
+   Loaded after the page's own <style>, so it refines existing classes and
+   adds the shared tokens + components every later stage builds on.
+   Rules: light comes from the top left; gloss sits in the top half; aqua rim
+   light on the bottom right; shadows are blue, never grey or black.
+   ========================================================================== */
+
+:root {
+  /* ---- color: sky & ocean ---- */
+  --sky-900: #06345f;  --sky-800: #0a4f8c;  --sky-700: #0d6fbf;  --sky-600: #1689dc;
+  --sky-500: #2aa4ee;  --sky-400: #5cc0f6;  --sky-300: #8fd6fa;  --sky-200: #c2eafd;
+  --sky-100: #e4f6ff;  --sky-50:  #f4fbff;
+  --aqua-600: #00a8c6; --aqua-500: #14c8e0; --aqua-400: #52def0; --aqua-300: #9cf0fa;
+  --ocean-900: #032a4a; --ocean-700: #064b7c; --ocean-500: #0b78b4;
+  /* ---- color: nature ---- */
+  --grass-700: #2b8a12; --grass-600: #3fa61e; --grass-500: #5cc22f; --grass-400: #85dc4f; --grass-300: #b4f08a;
+  --leaf-dark: #1f6b23;
+  --sun-500: #ffc83d; --sun-300: #ffe48a; --sun-100: #fff7d6;
+  --coral-500: #ff6f61; --coral-300: #ffaa9c;
+  --berry-500: #ff5fa2; --berry-300: #ffa6cc;
+  --violet-600: #6a4cff; --violet-400: #a08bff; --violet-200: #d9d0ff;
+  --crystal-500: #b26bff; --crystal-300: #e0b8ff;
+  --lava-500: #ff7a1a;
+  /* ---- color: ink & status ---- */
+  --ink: #0b3354; --ink-soft: #3d6584; --ink-faint: #6f90aa; --ink-on-dark: #eaf8ff;
+  --ok: #2f9c1a; --warn: #e08a00; --bad: #d23a1e; --info: var(--sky-600);
+
+  /* ---- materials ---- */
+  --glass-clear: rgba(255,255,255,.22);
+  --glass:       rgba(255,255,255,.55);     /* existing token, kept */
+  --glass-frost: rgba(244,251,255,.78);
+  --glass-dark:  rgba(6,52,95,.55);
+  --edge:        rgba(255,255,255,.9);      /* existing token, kept */
+  --edge-soft:   rgba(255,255,255,.55);
+  --gloss: linear-gradient(rgba(255,255,255,.75), rgba(255,255,255,.18) 48%, rgba(255,255,255,0) 50%);
+  --gloss-soft: linear-gradient(rgba(255,255,255,.55), rgba(255,255,255,0) 55%);
+  --rim: inset -1px -2px 6px rgba(82,222,240,.35);
+  --inner-hi: inset 0 1px 0 rgba(255,255,255,.95);
+  --blur-1: blur(8px) saturate(1.3);
+  --blur-2: blur(16px) saturate(1.5);
+  --blur-3: blur(28px) saturate(1.7);
+
+  /* ---- elevation (blue shadows) ---- */
+  --shadow-1: 0 1px 3px rgba(6,60,110,.22);
+  --shadow-2: 0 4px 12px rgba(6,60,110,.22), 0 1px 3px rgba(6,60,110,.16);
+  --shadow-3: 0 10px 30px rgba(6,60,110,.26), 0 2px 6px rgba(6,60,110,.16);
+  --shadow-4: 0 22px 60px rgba(6,60,110,.32), 0 6px 16px rgba(6,60,110,.18);
+  --shadow: var(--shadow-3);                /* existing token, retuned */
+  --glow-aqua: 0 0 0 3px rgba(82,222,240,.35), 0 0 22px rgba(20,200,224,.55);
+  --glow-sun: 0 0 0 3px rgba(255,228,138,.45), 0 0 24px rgba(255,200,61,.6);
+
+  /* ---- shape ---- */
+  --r-xs: 5px; --r-sm: 8px; --r-md: 12px; --r-lg: 18px; --r-xl: 26px; --r-pill: 999px;
+
+  /* ---- spacing (4px grid) ---- */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px;
+
+  /* ---- type ---- */
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", "Frutiger", "Myriad Pro", "Lucida Grande", Tahoma, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI Light", "Segoe UI", "Frutiger", "Myriad Pro", sans-serif;
+  --font-chat: "Segoe UI", Tahoma, Verdana, sans-serif;
+  --t-xs: 11px; --t-sm: 12px; --t-md: 14px; --t-lg: 17px; --t-xl: 22px; --t-2xl: 30px; --t-3xl: 42px;
+
+  /* ---- motion ---- */
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --ease-spring: cubic-bezier(.34,1.56,.64,1);
+  --ease-float: cubic-bezier(.45,0,.55,1);
+  --d-fast: 120ms; --d-med: 240ms; --d-slow: 480ms; --d-scene: 900ms;
+
+  /* ---- zone accents (overridden per area with [data-zone]) ---- */
+  --zone-a: var(--sky-500); --zone-b: var(--aqua-400); --zone-deep: var(--sky-800);
+}
+
+/* Each area of the app keeps the same materials but its own light & accent. */
+[data-zone="chat"]     { --zone-a: var(--sky-500);    --zone-b: var(--grass-400);  --zone-deep: var(--sky-800); }
+[data-zone="galaxy"]   { --zone-a: #3a7bff;           --zone-b: var(--aqua-400);   --zone-deep: #0b1f5c; }
+[data-zone="colony"]   { --zone-a: var(--grass-500);  --zone-b: var(--sky-400);    --zone-deep: var(--leaf-dark); }
+[data-zone="farm"]     { --zone-a: var(--grass-500);  --zone-b: var(--sun-300);    --zone-deep: var(--leaf-dark); }
+[data-zone="mine"]     { --zone-a: var(--crystal-500);--zone-b: var(--aqua-400);   --zone-deep: #2a1460; }
+[data-zone="research"] { --zone-a: var(--aqua-500);   --zone-b: var(--violet-400); --zone-deep: #08405e; }
+[data-zone="hangar"]   { --zone-a: var(--sky-600);    --zone-b: var(--sun-500);    --zone-deep: #0a2d55; }
+[data-zone="invasion"] { --zone-a: var(--berry-500);  --zone-b: var(--sun-300);    --zone-deep: #4a1060; }
+[data-zone="shop"]     { --zone-a: var(--berry-500);  --zone-b: var(--aqua-400);   --zone-deep: #6a1a4f; }
+[data-zone="pets"]     { --zone-a: var(--sun-500);    --zone-b: var(--grass-400);  --zone-deep: #7a4a00; }
+
+/* ==========================================================================
+   Refinements to existing elements (same sizes, better material)
+   ========================================================================== */
+body {
+  font-family: var(--font-ui);
+  background:
+    radial-gradient(circle at 82% 9%, rgba(255,250,220,.95) 0 3.5%, rgba(255,240,180,.45) 7%, transparent 22%),
+    radial-gradient(ellipse 140% 40% at 30% 112%, var(--grass-400) 0 44%, var(--grass-600) 45.5%, transparent 46%),
+    radial-gradient(ellipse 120% 36% at 85% 115%, var(--grass-600) 0 44%, var(--grass-700) 45.5%, transparent 46%),
+    radial-gradient(ellipse 160% 30% at 50% 100%, rgba(20,200,224,.55), transparent 70%),
+    linear-gradient(var(--sky-700) 0%, var(--sky-500) 30%, var(--sky-300) 58%, var(--sky-200) 80%, var(--sky-50) 100%);
+}
+.cloud { background: radial-gradient(ellipse at 50% 40%, #fff 0 40%, rgba(255,255,255,.7) 60%, rgba(255,255,255,0) 72%); filter: blur(10px); }
+
+.win {
+  background:
+    linear-gradient(160deg, rgba(255,255,255,.72), rgba(236,248,255,.5) 40%, rgba(220,242,255,.58));
+  backdrop-filter: var(--blur-2);
+  -webkit-backdrop-filter: var(--blur-2);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  box-shadow: var(--shadow-3), var(--inner-hi), var(--rim);
+}
+.titlebar {
+  background:
+    linear-gradient(90deg, rgba(255,255,255,0) 60%, rgba(156,240,250,.35)),
+    linear-gradient(#6ad0f8, var(--sky-600) 50%, var(--sky-700) 51%, #2fa8ea);
+  border-bottom: 1px solid rgba(0,60,120,.3);
+  letter-spacing: .2px;
+}
+.titlebar::before { background: linear-gradient(rgba(255,255,255,.7), rgba(255,255,255,.08)); }
+
+.btn {
+  transition: filter var(--d-fast), transform var(--d-fast) var(--ease-spring), box-shadow var(--d-med);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.85), inset 0 -2px 4px rgba(0,60,130,.18), var(--shadow-2);
+}
+.btn:hover { filter: brightness(1.08) saturate(1.12); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 0 0 3px rgba(82,222,240,.25), var(--shadow-2); }
+.btn:active { transform: translateY(1px) scale(.98); }
+.btn:focus-visible, .aero-btn:focus-visible, .aero-tab:focus-visible { outline: none; box-shadow: var(--glow-aqua); }
+input[type=text], input[type=password], textarea, select { transition: border-color var(--d-fast), box-shadow var(--d-med); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { border-radius: 10px; border: 2px solid transparent; background: linear-gradient(90deg, var(--sky-300), var(--sky-500)) padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ==========================================================================
+   Components for the overhaul (stages 2–5 use these)
+   ========================================================================== */
+
+/* ---- panels: five materials, same family ---- */
+.aero-panel {
+  position: relative; border-radius: var(--r-lg); padding: var(--s-4);
+  border: 1px solid var(--edge); color: var(--ink);
+  background: linear-gradient(160deg, rgba(255,255,255,.75), rgba(230,246,255,.55));
+  backdrop-filter: var(--blur-2); -webkit-backdrop-filter: var(--blur-2);
+  box-shadow: var(--shadow-3), var(--inner-hi), var(--rim);
+  isolation: isolate;
+}
+.aero-panel::before {            /* top gloss sheet */
+  content: ""; position: absolute; inset: 1px 1px auto 1px; height: 42%; border-radius: inherit;
+  border-bottom-left-radius: 50% 18px; border-bottom-right-radius: 50% 18px;
+  background: var(--gloss-soft); pointer-events: none; z-index: -1;
+}
+.aero-panel.is-frost { background: var(--glass-frost); }
+.aero-panel.is-clear { background: var(--glass-clear); color: var(--ink-on-dark); border-color: var(--edge-soft); text-shadow: 0 1px 2px rgba(0,40,90,.5); }
+.aero-panel.is-dark  {           /* space / dashboards */
+  background: linear-gradient(160deg, rgba(20,80,150,.62), rgba(6,30,80,.7));
+  color: var(--ink-on-dark); border-color: rgba(156,240,250,.55);
+  box-shadow: var(--shadow-4), inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 30px rgba(20,200,224,.18);
+}
+.aero-panel.is-retro {           /* playful desktop window (chat lineage) */
+  padding: 0; overflow: hidden; border-radius: 14px;
+}
+.aero-panel.is-retro > .aero-titlebar { margin: 0; }
+.aero-panel.is-showcase {        /* 3D object on a lit plinth */
+  text-align: center; padding-bottom: var(--s-6);
+  background:
+    radial-gradient(ellipse 60% 16% at 50% 88%, rgba(6,60,110,.28), transparent 70%),
+    radial-gradient(circle at 50% 35%, rgba(255,255,255,.95), rgba(194,234,253,.7) 45%, rgba(92,192,246,.55));
+}
+.aero-panel.is-zone {            /* tinted by the area it sits in */
+  background: linear-gradient(160deg, color-mix(in srgb, var(--zone-b) 22%, white), color-mix(in srgb, var(--zone-a) 18%, rgba(255,255,255,.6)));
+}
+
+.aero-titlebar {
+  position: relative; display: flex; align-items: center; gap: var(--s-2);
+  min-height: 34px; padding: 7px 12px; color: #fff; font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0,40,90,.6);
+  background: linear-gradient(color-mix(in srgb, var(--zone-b) 60%, white), var(--zone-a) 50%, color-mix(in srgb, var(--zone-a) 80%, var(--zone-deep)) 51%, var(--zone-a));
+}
+.aero-titlebar::before { content: ""; position: absolute; inset: 1px 1px 50% 1px; border-radius: 12px 12px 30px 30px / 12px 12px 8px 8px; background: linear-gradient(rgba(255,255,255,.65), rgba(255,255,255,.08)); pointer-events: none; }
+.aero-titlebar > * { position: relative; }
+
+/* ---- cards ---- */
+.aero-card {
+  position: relative; border-radius: var(--r-md); padding: var(--s-3);
+  background: linear-gradient(rgba(255,255,255,.88), rgba(238,248,255,.72));
+  border: 1px solid rgba(255,255,255,.95); box-shadow: var(--shadow-2), var(--inner-hi);
+  transition: transform var(--d-med) var(--ease-out), box-shadow var(--d-med);
+}
+.aero-card.is-hover:hover, button.aero-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-3), var(--inner-hi), 0 0 0 2px color-mix(in srgb, var(--zone-b) 55%, transparent); }
+.aero-card.is-locked { filter: saturate(.25) brightness(.95); opacity: .75; }
+.aero-card .art { display: grid; place-items: center; margin: -4px -4px var(--s-2); border-radius: var(--r-sm); min-height: 72px;
+  background: radial-gradient(circle at 50% 30%, #fff, color-mix(in srgb, var(--zone-b) 30%, var(--sky-100))); }
+
+/* ---- buttons ---- */
+.aero-btn {
+  --b1: var(--sky-300); --b2: var(--sky-500); --b3: var(--sky-600); --bd: var(--sky-700);
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 32px; padding: 6px 18px; border-radius: var(--r-pill); cursor: pointer;
+  font: 600 13px var(--font-ui); color: #fff; text-shadow: 0 -1px 0 rgba(0,50,100,.45);
+  border: 1px solid var(--bd);
+  background: linear-gradient(var(--b1), var(--b2) 50%, var(--b3) 51%, var(--b2));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.85), inset 0 -2px 5px rgba(0,40,100,.2), var(--shadow-2);
+  transition: filter var(--d-fast), transform var(--d-fast) var(--ease-spring), box-shadow var(--d-med);
+}
+.aero-btn:hover { filter: brightness(1.08) saturate(1.1); transform: translateY(-1px); }
+.aero-btn:active { transform: translateY(1px) scale(.97); filter: brightness(.95); }
+.aero-btn:disabled { filter: grayscale(.7) opacity(.6); cursor: default; transform: none; }
+.aero-btn.is-green  { --b1: var(--grass-300); --b2: var(--grass-500); --b3: var(--grass-600); --bd: var(--grass-700); }
+.aero-btn.is-sun    { --b1: var(--sun-100);   --b2: var(--sun-500);   --b3: #f0a800;          --bd: #b77d00; color: #4a3000; text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+.aero-btn.is-berry  { --b1: var(--berry-300); --b2: var(--berry-500); --b3: #e8448a;          --bd: #b02a66; }
+.aero-btn.is-violet { --b1: var(--violet-200);--b2: var(--violet-400);--b3: var(--violet-600); --bd: #4a30c0; }
+.aero-btn.is-silver { --b1: #fff; --b2: #e8f2fa; --b3: #d6e6f2; --bd: #8aa2b8; color: var(--ink); text-shadow: 0 1px 0 #fff; }
+.aero-btn.is-big    { min-height: 46px; padding: 10px 28px; font-size: 16px; }
+.aero-btn.is-round  { width: 38px; min-height: 38px; padding: 0; border-radius: 50%; }
+
+/* ---- tabs (segmented glass) ---- */
+.aero-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-pill); background: rgba(255,255,255,.45); box-shadow: inset 0 1px 3px rgba(6,60,110,.2); }
+.aero-tab { border: 0; background: none; padding: 5px 14px; border-radius: var(--r-pill); font: 600 12px var(--font-ui); color: var(--ink-soft); cursor: pointer; transition: background var(--d-med), color var(--d-med); }
+.aero-tab:hover { color: var(--ink); background: rgba(255,255,255,.5); }
+.aero-tab.on { color: #fff; text-shadow: 0 1px 1px rgba(0,40,90,.4); background: linear-gradient(var(--sky-300), var(--zone-a) 55%); box-shadow: var(--inner-hi), var(--shadow-1); }
+
+/* ---- chips, badges, meters ---- */
+.aero-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: var(--r-pill); font-size: var(--t-xs); font-weight: 600;
+  background: linear-gradient(#fff, var(--sky-100)); border: 1px solid var(--sky-200); color: var(--ink-soft); box-shadow: var(--shadow-1); }
+.aero-chip.is-ok { background: linear-gradient(#f1ffe8, #d6f7c0); border-color: var(--grass-300); color: var(--leaf-dark); }
+.aero-chip.is-warn { background: linear-gradient(#fff9e6, #ffe9a8); border-color: var(--sun-300); color: #7a4a00; }
+.aero-chip.is-bad { background: linear-gradient(#fff0ec, #ffd2c8); border-color: var(--coral-300); color: #8a1f0e; }
+.aero-meter { position: relative; height: 12px; border-radius: var(--r-pill); overflow: hidden; background: rgba(6,60,110,.14); box-shadow: inset 0 1px 3px rgba(6,60,110,.3); }
+.aero-meter > i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; width: var(--v, 50%);
+  background: var(--gloss), linear-gradient(90deg, var(--zone-b), var(--zone-a)); transition: width var(--d-slow) var(--ease-out); }
+
+/* ---- glossy orb / icon tile (holds art from art.js) ---- */
+.aero-orb { --c: var(--sky-500); width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; position: relative; flex: none;
+  background: radial-gradient(circle at 34% 28%, #fff 0 9%, color-mix(in srgb, var(--c) 45%, white) 24%, var(--c) 62%, color-mix(in srgb, var(--c) 60%, #002040));
+  box-shadow: var(--shadow-2), inset 0 -4px 8px rgba(0,30,80,.3), inset 0 2px 0 rgba(255,255,255,.6); }
+.aero-tile { width: 56px; height: 56px; border-radius: 30%; display: grid; place-items: center; position: relative; overflow: hidden; flex: none;
+  background: linear-gradient(160deg, #fff, var(--sky-100) 60%, color-mix(in srgb, var(--zone-b) 35%, white));
+  box-shadow: var(--shadow-2), inset 0 0 0 1px rgba(255,255,255,.9); }
+.aero-tile::after { content: ""; position: absolute; inset: 0 0 55% 0; background: var(--gloss-soft); pointer-events: none; }
+.aero-tile > svg, .aero-tile > img { width: 82%; height: 82%; }
+
+/* ---- headings ---- */
+.aero-h1 { font: 300 var(--t-3xl)/1.1 var(--font-display); letter-spacing: -.5px; color: #fff; text-shadow: 0 2px 10px rgba(0,60,130,.45), 0 1px 0 rgba(0,60,130,.3); margin: 0; }
+.aero-h2 { font: 600 var(--t-xl)/1.2 var(--font-display); color: var(--ink); margin: 0; }
+.aero-h3 { font: 700 var(--t-sm)/1.2 var(--font-ui); letter-spacing: .4px; text-transform: uppercase; color: var(--zone-deep); margin: 0; }
+.aero-sub { color: var(--ink-soft); font-size: var(--t-sm); }
+
+/* ---- decorative layers ---- */
+.aero-bubble { position: absolute; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.95) 0 7%, rgba(255,255,255,.2) 20%, rgba(156,240,250,.12) 58%, rgba(255,255,255,.6) 100%);
+  box-shadow: inset 0 0 10px rgba(255,255,255,.55), inset -3px -4px 8px rgba(160,139,255,.25); }
+.aero-sparkle { position: absolute; width: 10px; height: 10px; pointer-events: none;
+  background: radial-gradient(circle, #fff 0 18%, transparent 20%), conic-gradient(from 45deg, transparent 0 20%, rgba(255,255,255,.9) 25%, transparent 30% 45%, rgba(255,255,255,.9) 50%, transparent 55% 70%, rgba(255,255,255,.9) 75%, transparent 80%);
+  animation: aero-twinkle 2.6s var(--ease-float) infinite; }
+.aero-float { animation: aero-float 6s var(--ease-float) infinite; }
+.aero-spin-slow { animation: aero-spin 60s linear infinite; }
+.aero-enter { animation: aero-enter var(--d-slow) var(--ease-out) both; }
+.aero-pop { animation: aero-pop var(--d-slow) var(--ease-spring) both; }
+.aero-glow-pulse { animation: aero-glow 2.4s var(--ease-float) infinite; }
+
+/* ---- scene backdrop (full-bleed illustrated environments) ---- */
+.aero-scene { position: relative; overflow: hidden; border-radius: var(--r-lg); isolation: isolate; }
+.aero-scene > .layer { position: absolute; inset: -4%; pointer-events: none; will-change: transform; }
+.aero-scene.sky   { background: linear-gradient(var(--sky-700), var(--sky-400) 55%, var(--sky-100)); }
+.aero-scene.space { background:
+    radial-gradient(ellipse 60% 45% at 25% 30%, rgba(160,139,255,.55), transparent 70%),
+    radial-gradient(ellipse 55% 40% at 78% 68%, rgba(20,200,224,.5), transparent 70%),
+    radial-gradient(ellipse 40% 30% at 70% 20%, rgba(255,95,162,.3), transparent 70%),
+    linear-gradient(160deg, #0d3a8a, #0b2a6a 45%, #12507e); }
+.aero-scene.sea   { background: linear-gradient(var(--sky-400), var(--aqua-400) 46%, var(--aqua-600) 47%, var(--ocean-500) 75%, var(--ocean-700)); }
+.aero-scene.cave  { background: radial-gradient(ellipse at 50% 120%, rgba(178,107,255,.55), transparent 60%), linear-gradient(#2a1460, #3d1f80 50%, #14305e); }
+
+/* ---- art library (art.js): sizing + CSS-only fallbacks ---- */
+svg.art { display: inline-block; vertical-align: middle; overflow: visible; }
+svg.art-backdrop { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.art-fb { display: inline-block; vertical-align: middle; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fff 0 8%, transparent 22%), radial-gradient(circle at 35% 30%, var(--sky-200), var(--sky-500) 55%, var(--sky-800));
+  box-shadow: inset -2px -3px 6px rgba(82,222,240,.45), 0 3px 8px rgba(6,60,110,.25); }
+.art-fb-ship, .art-fb-alienship { aspect-ratio: 3 / 2; border-radius: 50% 60% 60% 50% / 50%; }
+.art-fb-building { border-radius: 50% 50% 12% 12%; background: var(--gloss-soft), linear-gradient(var(--sky-200), var(--grass-500) 70%, var(--grass-700)); }
+.art-fb-crop { border-radius: 50% 50% 30% 30%; background: radial-gradient(ellipse 30% 40% at 50% 40%, var(--grass-400), transparent 70%), linear-gradient(transparent 60%, #8a5420 61%); }
+.art-fb-icon { background: radial-gradient(circle at 35% 30%, #fff, var(--sun-500) 60%, var(--warn)); }
+.art-fb-alien { background: radial-gradient(circle at 35% 30%, #e6ffd6, var(--grass-500) 60%, var(--grass-700)); }
+.art-fb-backdrop { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; background: linear-gradient(160deg, #0d3a8a, #0b2a6a 45%, #12507e); }
+.art-fb-planet.is-lush { background: radial-gradient(circle at 35% 30%, #e6ffc6, var(--grass-500) 55%, var(--grass-700)); }
+.art-fb-planet.is-desert { background: radial-gradient(circle at 35% 30%, #fff3c8, #f5b94e 55%, #a8580c); }
+.art-fb-planet.is-frozen { background: radial-gradient(circle at 35% 30%, #fff, #bfeaff 55%, #4f9fd6); }
+.art-fb-planet.is-volcanic { background: radial-gradient(circle at 35% 30%, #ffc4a6, #e2583c 55%, #5e1a16); }
+.art-fb-planet.is-crystal, .art-fb-planet.is-mystery { background: radial-gradient(circle at 35% 30%, #fdf0ff, var(--crystal-500) 55%, #3b1f8a); }
+.art-float { animation: aero-float 5s var(--ease-float, ease-in-out) infinite; }
+
+@keyframes aero-float   { 50% { transform: translateY(-8px); } }
+@keyframes aero-spin    { to { transform: rotate(360deg); } }
+@keyframes aero-twinkle { 0%,100% { opacity: .2; transform: scale(.6) rotate(0); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
+@keyframes aero-enter   { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+@keyframes aero-pop     { 0% { opacity: 0; transform: scale(.6); } 100% { opacity: 1; transform: none; } }
+@keyframes aero-glow    { 50% { box-shadow: var(--glow-aqua); } }
+
+/* ---- performance & accessibility ---- */
+html.aero-paused *, html.aero-paused *::before, html.aero-paused *::after { animation-play-state: paused !important; }
+html.aero-lowfx .win, html.aero-lowfx .aero-panel { backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.aero-lowfx .aero-sparkle, html.aero-lowfx .aero-bubble { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .bubble, .aero-sparkle { display: none !important; }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .win, .aero-panel { background: var(--glass-frost); }
+  .aero-panel.is-dark { background: rgba(10,45,100,.92); }
+}

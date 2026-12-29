@@ -1,0 +1,301 @@
+/* Hand-made Aero layer — AERO_TOOLKIT/START_HERE.md §3. Loads last; everything is scoped to html.hm,
+   so ?classic (no .hm class) shows the old look untouched. Colours: only the §3 palette. */
+
+/* ---------- type (rule 2) ---------- */
+html.hm body { font-family: "Segoe UI", Tahoma, sans-serif; font-size: 12px; color: #1e1e1e; }
+html.hm #log, html.hm .list, html.hm .float .body, html.hm .cv-side .body, html.hm #signon, html.hm .ph-gate .gcard { font-size: 12px; }
+html.hm input, html.hm textarea, html.hm select { font-family: "Segoe UI", Tahoma, sans-serif !important; font-size: 12px !important; }
+html.hm .hm-emo { display: none !important; }
+html.hm .hm-word::after { content: attr(data-hm-label); }
+
+/* ---------- windows: glass frame, solid white client (rules 1, 3) ---------- */
+html.hm body.ph #app > .col.win, html.hm body.ph #app > .stack > .win, html.hm #app > .col.win, html.hm #app > .stack > .win,
+html.hm .float, html.hm #signon .win, html.hm body.ph #signon .win, html.hm .win.cv-side, html.hm .win.cv-card {
+  border-radius: 7px 7px 4px 4px !important;
+  background: rgba(160, 200, 235, .55) !important;
+  backdrop-filter: blur(4px) !important; -webkit-backdrop-filter: blur(4px) !important;
+  border: 1px solid rgba(0, 0, 0, .55) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6), 0 5px 16px rgba(0, 0, 0, .4) !important;
+  padding: 0 6px 6px !important;
+}
+html.hm body.ph #app > .col.win::after, html.hm body.ph #app > .stack > .win::after, html.hm #signon .win::after, html.hm .float::after { display: none !important; }
+html.hm #app { gap: 8px; }
+html.hm #app .stack { gap: 8px; }
+
+/* title bar = part of the frame: transparent, dark text with the Vista white glow */
+html.hm .titlebar, html.hm body.ph .titlebar, html.hm .float > .titlebar, html.hm .float[data-zone] > .titlebar {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  color: #000 !important; text-shadow: 0 0 6px #fff, 0 0 3px #fff, 0 0 1px #fff !important;
+  font-weight: 400 !important; font-size: 12px !important; min-height: 28px; height: auto; padding: 4px 2px 3px !important;
+}
+html.hm .titlebar::before, html.hm .titlebar::after { display: none !important; }
+html.hm .titlebar .orb, html.hm body.ph .orb, html.hm .titlebar .ttl-ico { display: none !important; }
+html.hm .titlebar .sub { color: #333 !important; font-weight: 400; }
+
+/* the client: every child of a window under the title bar is solid white inside a thin edge */
+html.hm #app .win > :not(.titlebar), html.hm .float > :not(.titlebar), html.hm #signon .win > :not(.titlebar), html.hm .cv-side > :not(.titlebar), html.hm .cv-card > :not(.titlebar) {
+  background-color: #fff !important; background-image: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  border-left: 1px solid #8e9fb5 !important; border-right: 1px solid #8e9fb5 !important; border-radius: 0 !important;
+  box-shadow: none !important; margin: 0 !important;
+}
+html.hm #app .win > .titlebar + *, html.hm .float > .titlebar + *, html.hm #signon .win > .titlebar + *, html.hm .cv-side > .titlebar + * { border-top: 1px solid #8e9fb5 !important; }
+html.hm #app .win > :last-child, html.hm .float > :last-child, html.hm #signon .win > :last-child, html.hm .cv-side > :last-child { border-bottom: 1px solid #8e9fb5 !important; }
+html.hm #log { color: #1e1e1e; }
+html.hm #log .line, html.hm #log .line * { font-size: 12px !important; }
+html.hm .win.cv-card, html.hm .cv-card { border-radius: 7px 7px 4px 4px !important; }
+
+/* ---------- buttons: the Vista face (rule 3) ---------- */
+html.hm .btn, html.hm button.btn, html.hm .tb-btn, html.hm body.ph .tb-btn, html.hm .lockbtn, html.hm .mbtn, html.hm .gmusic, html.hm .defbtn, html.hm .xbtn {
+  border-radius: 3px !important; border: 1px solid #707070 !important;
+  background: linear-gradient(#f2f2f2 0, #ebebeb 49%, #dddddd 50%, #cfcfcf 100%) !important;
+  color: #000 !important; text-shadow: none !important; font-family: "Segoe UI", Tahoma, sans-serif !important; font-size: 12px !important; font-weight: 400 !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7) !important; filter: none !important; transform: none !important;
+  min-height: 23px; padding: 1px 10px !important; letter-spacing: 0 !important;
+}
+html.hm .btn::before, html.hm .btn::after, html.hm .tb-btn::before, html.hm .xbtn::before { display: none !important; }
+html.hm .btn:hover:not(:disabled), html.hm .tb-btn:hover, html.hm .lockbtn:hover, html.hm .xbtn:hover, html.hm .mbtn:hover {
+  background: linear-gradient(#eaf6fd 0, #d9f0fc 49%, #bee6fd 50%, #a7d9f5 100%) !important; border-color: #3c7fb1 !important; }
+html.hm .btn:active:not(:disabled), html.hm .tb-btn:active { background: linear-gradient(#e5f4fc, #c4e5f6 49%, #98d1ef 50%, #68b3db) !important; border-color: #2c628b !important; }
+html.hm .btn:disabled, html.hm .btn[disabled] { color: #838383 !important; border-color: #adb2b5 !important; background: #f4f4f4 !important; box-shadow: none !important; }
+html.hm .btn.small, html.hm .btn.tiny { min-height: 21px; padding: 0 8px !important; font-size: 12px !important; }
+/* title-bar buttons: flat until hovered, like the Live toolbar */
+html.hm .titlebar .tb-btn { background: transparent !important; border-color: transparent !important; box-shadow: none !important; min-height: 20px; height: 20px; padding: 0 6px !important; color: #000 !important; }
+html.hm .titlebar .tb-btn:hover { background: rgba(255, 255, 255, .55) !important; border-color: rgba(0, 0, 0, .35) !important; }
+html.hm .xbtn { min-height: 18px; height: 18px; padding: 0 7px !important; font-size: 11px !important; }
+html.hm .float .titlebar .xbtn { background: linear-gradient(#e8a493, #d0705a 49%, #b9452c 50%, #d2734f) !important; border-color: #4f1209 !important; color: #fff !important; text-shadow: 0 0 2px #000 !important; }
+
+/* the one glossy primary (rule 4): restrained Live green, 4px */
+html.hm .hm-primary, html.hm .btn.hm-primary {
+  border-radius: 4px !important; border: 1px solid #2f7a12 !important; color: #fff !important; font-weight: 600 !important;
+  background: linear-gradient(#c8f2a2 0, #8fd863 48%, #5fb82e 50%, #3f9a14 100%) !important;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .35) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45), 0 1px 2px rgba(0, 0, 0, .25) !important;
+}
+html.hm .hm-primary:hover { background: linear-gradient(#d6f7b6 0, #9fe073 48%, #6cc63a 50%, #4aa81c 100%) !important; }
+
+/* tabs: the Vista tab control */
+html.hm .tabs { display: flex; gap: 0; padding: 6px 6px 0 !important; border-bottom: 1px solid #898c95 !important; }
+html.hm .tab, html.hm .aero-tab {
+  border-radius: 3px 3px 0 0 !important; border: 1px solid #898c95 !important; border-bottom: 0 !important; margin-right: -1px;
+  background: linear-gradient(#fdfdfd, #ececec 50%, #e1e1e1) !important; color: #000 !important; font-size: 12px !important; font-weight: 400 !important;
+  box-shadow: none !important; text-shadow: none !important; padding: 2px 9px !important; transform: none !important;
+}
+html.hm .tab:hover { background: linear-gradient(#f1f9fe, #dceffb 50%, #c2e5fa) !important; border-color: #3c7fb1 !important; }
+html.hm .tab.on { background: #fff !important; position: relative; top: 1px; padding-bottom: 4px !important; }
+
+/* inputs */
+html.hm input[type=text], html.hm input[type=password], html.hm textarea, html.hm select {
+  border-radius: 2px !important; border: 1px solid #abadb3 !important; border-top-color: #8e9fb5 !important;
+  background: #fff !important; box-shadow: none !important; color: #000 !important; }
+html.hm input:focus, html.hm textarea:focus, html.hm select:focus { border-color: #3d7bad !important; outline: none; }
+
+/* ---------- lists: Vista selection (rule 8) ---------- */
+html.hm .list li, html.hm body.ph .list li { border-radius: 2px !important; border: 1px solid transparent !important; background: none !important; box-shadow: none !important; color: #000 !important; min-height: 22px !important; padding: 1px 5px !important; margin: 0 3px; }
+html.hm .list li:hover:not(.empty) { background: linear-gradient(#fafdff, #e8f5fd) !important; border-color: #b8d6fb !important; }
+html.hm .list li.on, html.hm body.ph .list li.on { background: linear-gradient(#f1f8fd, #d5effc) !important; border-color: #99defd !important; box-shadow: none !important; }
+html.hm .list li.on .nm { font-weight: 400 !important; }
+html.hm .list .count, html.hm body.ph .list .count { background: none !important; border: 0 !important; color: #6d6d6d !important; font-weight: 400 !important; box-shadow: none !important; }
+html.hm .group-h, html.hm body.ph .group-h { background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; color: #1e3287 !important; font-weight: 600 !important; font-size: 12px !important; padding: 3px 6px !important; margin: 2px 0 0 !important; }
+html.hm .room-av, html.hm body.ph .room-av { border-radius: 2px !important; width: 20px !important; height: 20px !important; border: 1px solid #8e9fb5 !important; box-shadow: none !important; }
+html.hm .bicon.ph { border-radius: 3px !important; border: 1px solid #8e9fb5 !important; box-shadow: none !important; }
+html.hm .bicon.ph > img { border-radius: 2px !important; }
+
+/* chat log lines: no bubbles, just lines like a real IM window */
+html.hm #log .line { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; padding: 1px 8px !important; margin: 0 !important; }
+html.hm #log .line.sys, html.hm #log .line.galaxy, html.hm #log .line.enter, html.hm #log .line.roll { color: #6d6d6d !important; font-style: normal !important; }
+html.hm #log .line.sys *, html.hm #log .line.galaxy *, html.hm #log .line.enter * { color: #6d6d6d !important; }
+html.hm .fmt { padding: 3px 6px !important; border-top: 1px solid #e3e9f1 !important; }
+html.hm .fbtn { border-radius: 2px !important; border: 1px solid transparent !important; background: none !important; box-shadow: none !important; }
+html.hm .fbtn:hover { border-color: #3c7fb1 !important; background: #e5f3fb !important; }
+html.hm .composer { padding: 4px 6px 6px !important; gap: 6px; }
+html.hm .composer textarea { min-height: 46px; }
+html.hm #sendBtn { min-width: 64px; }
+
+/* the buddy-list owner panel: WLM's green display-picture frame (the second allowed gloss) */
+html.hm .me-panel { padding: 6px !important; border-top: 1px solid #e3e9f1 !important; }
+html.hm #meIcon .bicon, html.hm #meIcon > * { border-radius: 4px !important; border: 3px solid #fff !important; outline: 1px solid #2f7a12;
+  box-shadow: 0 0 0 4px #5fb82e, 0 0 0 5px #2f7a12, 0 2px 4px 4px rgba(0, 0, 0, .2) !important; margin: 5px; }
+html.hm #meName { color: #000; font-weight: 600; }
+
+/* pet pod: plain group box */
+html.hm .pet-pod { padding: 6px !important; border-top: 1px solid #e3e9f1 !important; }
+html.hm .habitat { border-radius: 3px !important; border: 1px solid #8e9fb5 !important; box-shadow: none !important; }
+html.hm .habitat .gloss { display: none !important; }
+html.hm .points { background: none !important; border: 0 !important; box-shadow: none !important; color: #1e1e1e !important; font-weight: 400 !important; }
+html.hm .pet-btns .btn, html.hm #coloniesBtn { width: auto; }
+html.hm .newroom { padding: 6px !important; border-top: 1px solid #e3e9f1 !important; gap: 4px; }
+
+/* ---------- sign-on: the Windows Live sign-in page (rules 2, 10) ---------- */
+html.hm #signon .win { width: 340px; }
+html.hm .signon-body { padding: 18px 26px 16px !important; gap: 6px !important; align-items: stretch; text-align: left; }
+html.hm .logo { width: 92px !important; height: 92px !important; align-self: center; border-radius: 5px !important; border: 4px solid #fff;
+  background: url(/img/a5.jpg) center / cover !important; box-shadow: 0 0 0 5px #5fb82e, 0 0 0 6px #2f7a12, inset 0 0 0 1px rgba(0, 0, 0, .15) !important; margin: 8px auto 10px; }
+html.hm .logo > svg, html.hm .logo::after { display: none !important; }
+html.hm .brand, html.hm .ph-gate .gtitle { font-family: "Segoe UI Light", "Segoe UI", sans-serif !important; font-weight: 300 !important; font-size: 22px !important; color: #1e3287 !important;
+  background: none !important; -webkit-text-fill-color: #1e3287 !important; text-shadow: none !important; letter-spacing: 0 !important; text-align: left; }
+html.hm .brand b, html.hm .ph-gate .gtitle b { font-weight: 600 !important; color: #1e3287 !important; -webkit-text-fill-color: #1e3287 !important; }
+html.hm .signon-tag, html.hm .ph-gate .gtag { color: #6d6d6d !important; font-size: 12px !important; text-align: left; margin-bottom: 6px; }
+html.hm .field { font-size: 12px !important; color: #1e1e1e !important; font-weight: 400 !important; }
+html.hm .linkish { background: none !important; border: 0 !important; color: #0066cc !important; text-decoration: none; font-size: 12px !important; padding: 0 !important; box-shadow: none !important; text-align: left; }
+html.hm .linkish:hover { text-decoration: underline; }
+html.hm #signonBtn { width: auto !important; align-self: flex-start; padding: 2px 22px !important; min-height: 24px; }
+
+/* ---------- Enter gate: a Vista welcome dialog over a sharp real photo ---------- */
+html.hm .ph-gate .gcard { border-radius: 7px 7px 4px 4px !important; background: #fff !important; border: 1px solid rgba(0, 0, 0, .55) !important;
+  box-shadow: 0 0 0 6px rgba(160, 200, 235, .7), 0 0 0 7px rgba(0, 0, 0, .45), 0 8px 24px rgba(0, 0, 0, .45) !important;
+  backdrop-filter: none !important; padding: 18px 26px 14px !important; text-align: left; align-items: flex-start; width: 330px; }
+html.hm .ph-gate .gcard::before, html.hm .ph-gate .gcard::after { display: none !important; }
+html.hm .ph-gate .gglobe { width: 84px !important; height: 84px !important; border-radius: 5px !important; border: 4px solid #fff !important; position: static !important; transform: none !important;
+  box-shadow: 0 0 0 5px #5fb82e, 0 0 0 6px #2f7a12 !important; margin: 4px 0 12px 6px; }
+html.hm .ph-gate .gglobe img { border-radius: 2px !important; }
+html.hm .ph-gate .genter { width: auto !important; min-width: 100px; font-size: 13px !important; padding: 3px 24px !important; min-height: 27px; }
+html.hm .ph-gate .ghint { color: #6d6d6d !important; font-size: 11px !important; }
+html.hm .ph-gate .gbub { box-shadow: 0 2px 8px rgba(0, 0, 0, .25) !important; }
+html.hm .ph-gate .haze { opacity: .25; }
+html.hm .ph-music { border-radius: 4px !important; }
+
+/* ---------- toasts: the Live "toast" in the corner ---------- */
+html.hm .toast { border-radius: 4px !important; background: #fff !important; border: 1px solid #8e9fb5 !important; box-shadow: 0 0 0 4px rgba(160, 200, 235, .7), 0 4px 12px rgba(0, 0, 0, .35) !important; backdrop-filter: none !important; color: #1e1e1e !important; }
+html.hm .toast::before { display: none !important; }
+
+/* ---------- shop and floats ---------- */
+html.hm .shop-head { background: #fff !important; border-bottom: 1px solid #e3e9f1 !important; }
+html.hm .shop-head::after { display: none !important; }
+html.hm .shop-head .shop-sign { font-family: "Segoe UI Light", "Segoe UI", sans-serif !important; font-weight: 300 !important; color: #1e3287 !important; font-size: 20px !important; text-shadow: none !important; -webkit-text-fill-color: #1e3287 !important; background: none !important; }
+html.hm .item { border-radius: 3px !important; border: 1px solid #d5dde8 !important; background: #fff !important; box-shadow: none !important; }
+html.hm .item:hover { border-color: #99defd !important; background: #f4fafe !important; transform: none !important; }
+html.hm .item .prev { border-radius: 2px !important; }
+html.hm .card, html.hm .kv, html.hm .profile-box { border-radius: 3px !important; box-shadow: none !important; }
+
+/* ---------- Star Colonies: one Live-style window with a toolbar ---------- */
+html.hm #galaxy.civ .gx-bar, html.hm #galaxy.civ.ph .gx-bar {
+  border-radius: 4px !important; background: linear-gradient(#fdfeff, #e9f0f8 50%, #dbe6f3) !important; border: 1px solid #8e9fb5 !important;
+  box-shadow: 0 0 0 5px rgba(160, 200, 235, .7), 0 0 0 6px rgba(0, 0, 0, .4), 0 4px 14px rgba(0, 0, 0, .35) !important; backdrop-filter: none !important; }
+html.hm #galaxy.civ .gx-bar .title { color: #1e3287 !important; font-family: "Segoe UI Light", "Segoe UI", sans-serif; font-weight: 300 !important; font-size: 18px !important; text-shadow: none !important; }
+html.hm #galaxy.civ .gx-bar .btn { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+html.hm #galaxy.civ .gx-bar .btn:hover { background: linear-gradient(#eaf6fd, #bee6fd) !important; border-color: #3c7fb1 !important; }
+html.hm #galaxy.civ .gx-bar .btn.on, html.hm #galaxy.civ .gx-bar .btn[aria-current] { background: linear-gradient(#f1f8fd, #d5effc) !important; border-color: #99defd !important; }
+html.hm .cv-res > * { border-radius: 3px !important; background: #fff !important; border: 1px solid #8e9fb5 !important; box-shadow: none !important; color: #1e1e1e !important; font-weight: 400 !important; }
+html.hm .cv-side .pane-title, html.hm .cv-side h4, html.hm .float .pane-title { font-family: "Segoe UI Light", "Segoe UI", sans-serif; font-weight: 300 !important; color: #1e3287 !important; font-size: 16px !important; text-shadow: none !important; background: none !important; -webkit-text-fill-color: #1e3287 !important; }
+html.hm .cv-sec, html.hm .cv-row, html.hm .cv-grid .item { border-radius: 3px !important; box-shadow: none !important; }
+html.hm #galaxy.civ .cv-legend, html.hm #galaxy.ph .cv-legend { border-radius: 3px !important; background: rgba(255, 255, 255, .9) !important; color: #1e1e1e !important; text-shadow: none !important; }
+
+/* star-map side column: Vista group boxes */
+html.hm .ph-scard { border-radius: 3px !important; background: #fff !important; border: 1px solid #8e9fb5 !important; box-shadow: 0 0 0 4px rgba(160, 200, 235, .6), 0 0 0 5px rgba(0, 0, 0, .35) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; color: #1e1e1e !important; }
+html.hm .ph-scard::before, html.hm .ph-scard::after { display: none !important; }
+html.hm .ph-scard .ct { font-family: "Segoe UI Light", "Segoe UI", sans-serif; font-weight: 300 !important; color: #1e3287 !important; font-size: 15px !important; text-shadow: none !important; }
+html.hm .ph-side { gap: 14px !important; }
+
+/* ---------- pass 2 (judges' tells) ---------- */
+html.hm .hm-pre::before { content: attr(data-hm-label); color: #6d6d6d; margin-right: 5px; }
+html.hm .hm-dot { width: 8px !important; height: 8px !important; min-width: 0 !important; padding: 0 !important; border-radius: 50% !important; background: #d9412a !important; border: 1px solid #fff !important; box-shadow: none !important; font-size: 0 !important; }
+/* the buddy list toolbar gets its own row instead of squeezing the title */
+html.hm .titlebar:has(#addBuddyBtn) { flex-wrap: wrap; row-gap: 2px; }
+html.hm .titlebar:has(#addBuddyBtn) > .grow { flex: 1 0 100%; }
+/* notices: no countdown bar */
+html.hm .toast .t-time { display: none !important; }
+/* Vista check box */
+html.hm input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 13px; height: 13px; margin: 0 5px 0 0; border: 1px solid #8f8f8f; border-radius: 0;
+  background: linear-gradient(135deg, #dcdcdc, #fbfbfb); box-shadow: inset 0 0 0 2px #f4f4f4; vertical-align: -2px; position: relative; flex: none; }
+html.hm input[type=checkbox]:hover { border-color: #3c7fb1; background: linear-gradient(135deg, #b7dcf2, #ebf6fd); }
+html.hm input[type=checkbox]:checked::after { content: ""; position: absolute; left: 3px; top: 0; width: 4px; height: 8px; border: solid #1e4f85; border-width: 0 2px 2px 0; transform: rotate(40deg); }
+/* Vista combo box */
+html.hm select { appearance: none; -webkit-appearance: none; padding: 1px 20px 1px 4px !important; min-height: 21px;
+  background: linear-gradient(#f2f2f2, #ebebeb 49%, #dddddd 50%, #cfcfcf) !important; border: 1px solid #707070 !important; border-radius: 3px !important;
+  background-image: linear-gradient(45deg, transparent 50%, #000 50%), linear-gradient(-45deg, transparent 50%, #000 50%), linear-gradient(#f2f2f2, #ebebeb 49%, #dddddd 50%, #cfcfcf) !important;
+  background-size: 4px 4px, 4px 4px, 100% 100% !important; background-position: right 9px center, right 5px center, 0 0 !important; background-repeat: no-repeat !important; }
+html.hm select:hover { border-color: #3c7fb1 !important; }
+html.hm .newroom input { min-width: 0; flex: 1; }
+html.hm .cv-sw.lock::after { content: "Locked"; font-size: 10px; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+
+/* ---------- option 2: one sharp wallpaper, the way Vista did it (chosen 2026-12-14) ----------
+   Photo: "Soap bubbles in the sky" by Basile Morin, CC BY-SA 4.0, Wikimedia Commons. To switch, change the url below
+   (aurora / lagoon previews: AERO_TOOLKIT/START_HERE.md). */
+html.hm #sky .kb, html.hm #signonScene .kb, html.hm .ph-gate .bg { content: url(/img/wall-bubbles.jpg); object-position: 50% 40% !important;
+  animation: none !important; transform: none !important; filter: none !important; width: 100% !important; height: 100% !important; inset: 0 !important; object-fit: cover !important; }
+html.hm #sky .ph-bub, html.hm #signonScene .ph-bub, html.hm .ph-fishbub, html.hm .ph-spark, html.hm #sky .ph-scene .sheen, html.hm #sky .ph-scene .shade,
+html.hm #signonScene .ph-scene .sheen, html.hm #signonScene .ph-scene .shade, html.hm #sky .cloud, html.hm .ph-gate .gbub, html.hm .ph-gate .haze, html.hm .ph-gate .front, html.hm .ph-banner { display: none !important; }
+html.hm .ph-gate .gl { transform: none !important; }
+html.hm #signon::after, html.hm .ph-gate::after { content: "Wallpaper: Soap bubbles in the sky, Basile Morin, CC BY-SA 4.0"; position: fixed; right: 10px; bottom: 6px; z-index: 5;
+  font: 11px "Segoe UI", Tahoma, sans-serif; color: #fff; text-shadow: 0 0 3px rgba(0,0,0,.8); pointer-events: none; }
+html.hm .ph-bub { display: none !important; }
+
+/* ---------- pass 3: one window, not five (judges: "panels without caption buttons"), denser spacing ---------- */
+/* the chat is one window: Vista's extended glass frame fills the client area, the panes sit inside it */
+html.hm #app { inset: 0 !important; padding: 8px !important; gap: 6px !important; grid-template-columns: 200px 1fr 240px;
+  background: linear-gradient(rgba(185, 215, 240, .62), rgba(150, 190, 225, .55)) !important;
+  backdrop-filter: blur(6px) saturate(120%); -webkit-backdrop-filter: blur(6px) saturate(120%); }
+html.hm #app .stack { gap: 6px !important; }
+html.hm body.ph #app > .col.win, html.hm body.ph #app > .stack > .win, html.hm #app > .col.win, html.hm #app > .stack > .win {
+  background: #fff !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  border: 1px solid #8e9fb5 !important; border-radius: 3px !important; padding: 0 !important; overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .55) !important; }
+html.hm #app .win > :not(.titlebar) { border-left: 0 !important; border-right: 0 !important; }
+html.hm #app .win > :last-child { border-bottom: 0 !important; }
+html.hm #app .win > .titlebar + * { border-top: 1px solid #c5d2e0 !important; }
+/* pane headers: the light Live list header, not a window title */
+html.hm #app .titlebar, html.hm body.ph #app .titlebar {
+  background: linear-gradient(#fdfeff, #e8eff7) !important; color: #1e3287 !important; text-shadow: none !important;
+  min-height: 24px !important; padding: 2px 6px !important; font-weight: 600 !important; }
+html.hm #app .titlebar .sub { color: #6d6d6d !important; font-weight: 400 !important; }
+html.hm #app .titlebar .tb-btn { min-height: 19px; height: 19px; color: #1e1e1e !important; font-weight: 400 !important; }
+html.hm #app .titlebar .tb-btn:hover { background: linear-gradient(#eaf6fd, #bee6fd) !important; border-color: #3c7fb1 !important; }
+
+/* Star Colonies side panes: the same pane treatment */
+html.hm .win.cv-side, html.hm .win.cv-card, html.hm .ph-side .cv-card {
+  background: #fff !important; border: 1px solid #8e9fb5 !important; border-radius: 3px !important; padding: 0 !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  box-shadow: 0 0 0 5px rgba(160, 200, 235, .7), 0 0 0 6px rgba(0, 0, 0, .4), 0 4px 14px rgba(0, 0, 0, .35) !important; }
+html.hm .cv-side > :not(.titlebar), html.hm .cv-card > :not(.titlebar) { border-left: 0 !important; border-right: 0 !important; }
+html.hm .cv-side > :last-child, html.hm .cv-card > :last-child { border-bottom: 0 !important; }
+html.hm .cv-side > .titlebar, html.hm .cv-card > .titlebar { background: linear-gradient(#fdfeff, #e8eff7) !important; color: #1e3287 !important; text-shadow: none !important; padding: 2px 6px !important; min-height: 24px; font-weight: 600 !important; }
+
+/* pop-up windows keep a real Vista frame, with the Vista close caption button */
+html.hm .float .titlebar .xbtn { min-width: 43px; height: 18px !important; min-height: 18px; padding: 0 !important; margin: -4px -4px 0 6px; border-radius: 0 0 4px 4px !important; font-size: 12px !important; line-height: 16px; }
+
+/* denser, like the real apps */
+html.hm .list { padding: 2px 2px 4px !important; }
+html.hm .list li, html.hm body.ph .list li { min-height: 20px !important; padding: 0 4px !important; margin: 0 2px !important; gap: 5px !important; }
+html.hm body.ph #rooms li { min-height: 20px !important; gap: 5px !important; }
+html.hm .room-av, html.hm body.ph .room-av { width: 16px !important; height: 16px !important; }
+html.hm .bicon { transform: scale(.85); }
+html.hm #log { padding: 4px 2px !important; }
+html.hm #log .line { padding: 0 6px !important; line-height: 1.45 !important; }
+html.hm .group-h, html.hm body.ph .group-h { padding: 1px 4px !important; margin: 1px 0 0 !important; }
+html.hm .pet-pod { padding: 4px !important; gap: 3px !important; }
+html.hm .me-panel { padding: 4px !important; gap: 3px !important; }
+html.hm .newroom { padding: 4px !important; }
+html.hm .composer { padding: 3px 4px 4px !important; gap: 4px; }
+html.hm .fmt { padding: 2px 4px !important; }
+html.hm .cv-side .body, html.hm .cv-card .body { padding: 6px 8px !important; }
+html.hm .cv-sec { margin: 4px 0 !important; padding: 4px 6px !important; }
+
+/* the photo credit lives in About now (CC BY-SA asks for a credit "reasonable to the medium") */
+html.hm #signon::after, html.hm .ph-gate::after { content: none !important; }
+html.hm .hm-foot { display: flex; gap: 12px; justify-content: flex-start; padding: 6px 26px 10px; border-top: 1px solid #e3e9f1; background: #fff; }
+html.hm .hm-foot button { background: none; border: 0; padding: 0; color: #0066cc; font: 11px "Segoe UI", Tahoma, sans-serif; cursor: pointer; }
+html.hm .hm-foot button:hover { text-decoration: underline; }
+.hm-dlg-back { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; background: rgba(0, 0, 0, .15); }
+.hm-dlg { width: min(360px, calc(100vw - 24px)); border-radius: 7px 7px 4px 4px; background: rgba(160, 200, 235, .9); border: 1px solid rgba(0, 0, 0, .55);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6), 0 5px 16px rgba(0, 0, 0, .4); padding: 0 6px 6px; font: 12px "Segoe UI", Tahoma, sans-serif; color: #1e1e1e; }
+.hm-dlg .hm-dt { display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 2px; text-shadow: 0 0 6px #fff, 0 0 3px #fff; }
+.hm-dlg .hm-db { background: #fff; border: 1px solid #8e9fb5; padding: 12px 14px; }
+.hm-dlg h3 { margin: 0 0 6px; font: 300 18px "Segoe UI Light", "Segoe UI", sans-serif; color: #1e3287; }
+.hm-dlg p { margin: 0 0 8px; }
+.hm-dlg a { color: #0066cc; }
+.hm-dlg .hm-x { min-width: 43px; height: 18px; margin-top: -4px; border: 1px solid #4f1209; border-top: 0; border-radius: 0 0 4px 4px; color: #fff; font-size: 12px; cursor: pointer;
+  background: linear-gradient(#e8a493, #d0705a 49%, #b9452c 50%, #d2734f); text-shadow: 0 0 2px #000; }
+.hm-dlg .hm-ok { float: right; min-width: 75px; min-height: 23px; border: 1px solid #707070; border-radius: 3px; background: linear-gradient(#f2f2f2, #ebebeb 49%, #dddddd 50%, #cfcfcf); font: 12px "Segoe UI", Tahoma, sans-serif; cursor: pointer; }
+.hm-dlg .hm-ok:hover { background: linear-gradient(#eaf6fd, #d9f0fc 49%, #bee6fd 50%, #a7d9f5); border-color: #3c7fb1; }
+
+/* map legend: small drawn markers instead of emoji */
+html.hm .cv-legend .lg::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 4px; vertical-align: -1px; border-radius: 50%; }
+html.hm .cv-legend .lg-mine::before { background: radial-gradient(circle at 35% 30%, #c8f2a2, #3f9a14); border: 1px solid #2f7a12; }
+html.hm .cv-legend .lg-friend::before { background: #fff; border: 1px solid #3c7fb1; border-radius: 2px; }
+html.hm .cv-legend .lg-unk::before { background: #8e9fb5; border: 1px solid #5d6670; }
+/* buddy-list toolbar fits on one row */
+html.hm #app { grid-template-columns: 200px 1fr 250px !important; }
+html.hm .titlebar:has(#addBuddyBtn) .tb-btn { padding: 0 5px !important; }
+html.hm .me-panel .me-row { min-height: 0; align-items: center; }
+html.hm .item.eq::before, html.hm .item.owned:not(.eq)::before { border-radius: 2px !important; background: #fff !important; color: #2f7a12 !important; border: 1px solid #8fd863 !important; box-shadow: none !important; font-weight: 400 !important; text-shadow: none !important; }

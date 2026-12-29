@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'">
+<title>AeroChat</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 14px/1.5 "Segoe UI", sans-serif; color: #0b3354;
+    display: grid; place-items: center;
+    background:
+      radial-gradient(ellipse 140% 40% at 30% 112%, #7ed957 0 45%, transparent 46%),
+      radial-gradient(ellipse 120% 36% at 85% 115%, #4fae2d 0 45%, transparent 46%),
+      linear-gradient(#2a8fd8 0%, #6cc3f2 45%, #c9ecff 78%, #e9f8ff 100%);
+  }
+  .card {
+    width: 380px; padding: 26px 28px; text-align: center; border-radius: 16px;
+    background: rgba(255,255,255,.6); border: 1px solid #fff;
+    backdrop-filter: blur(14px);
+    box-shadow: 0 10px 40px rgba(6,60,110,.28), inset 0 1px 0 #fff;
+  }
+  img { width: 84px; height: 84px; animation: bob 4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-6px); } }
+  h1 { font-weight: 300; margin: 8px 0 4px; font-size: 24px; }
+  p { margin: 6px 0; color: #3d6584; }
+  ol { text-align: left; color: #3d6584; padding-left: 20px; }
+  code { background: rgba(255,255,255,.8); padding: 1px 5px; border-radius: 5px; }
+  button {
+    margin-top: 12px; cursor: pointer; border: 1px solid #2f7d14; border-radius: 999px;
+    padding: 8px 26px; font: 600 14px "Segoe UI", sans-serif; color: #fff;
+    background: linear-gradient(#b5f08f, #61c235 50%, #45a81c 51%, #74d447);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 2px 5px rgba(0,70,140,.35);
+  }
+  button:hover { filter: brightness(1.08); }
+</style>
+</head>
+<body>
+  <div class="card">
+    <img src="assets/icon.png" alt="">
+    <h1>Can’t reach the chat</h1>
+    <p>AeroChat couldn’t connect to the chat server.</p>
+    <ol>
+      <li>Check your internet connection.</li>
+      <li>The host's PC may be off, or AeroChat isn't open on it. Try again later.</li>
+    </ol>
+    <p style="font-size:12px">Server: <code id="srv"></code></p>
+    <button id="retry">Try Again</button>
+  </div>
+<script>
+  document.getElementById('srv').textContent = new URLSearchParams(location.search).get('server') || '';
+  document.getElementById('retry').onclick = () => window.aero && window.aero.retry();
+  setInterval(() => window.aero && window.aero.retry(), 15000); // keep trying quietly
+</script>
+</body>
+</html>

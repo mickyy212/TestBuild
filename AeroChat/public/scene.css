@@ -1,0 +1,414 @@
+/* ==========================================================================
+   AeroChat Stage 4: photo scenes (from the approved design prototype).
+   Loaded after chat.css. Real photo backdrops with a slow drift and rising
+   bubbles, clearer glass panes over them, a livelier pet, and the animated
+   Star Colonies look (star map, invasions, colonies). Visual only.
+   Photos: Asadal stock (licensed), public/img/aNN.jpg.
+   ========================================================================== */
+
+/* ---------- photo backdrop ---------- */
+.ph-scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: #3a8fd8; }
+.ph-scene.abs { position: absolute; z-index: 0; }
+.ph-scene .kb { position: absolute; left: -2%; top: -2%; width: 104%; height: 104%; object-fit: cover; filter: saturate(1.15);
+  animation: phDrift 46s ease-in-out infinite alternate; transform-origin: 60% 40%; }
+@keyframes phDrift { to { transform: scale(1.09) translate(-1.2%, -.8%); } }
+.ph-scene .sheen { position: absolute; inset: 0; background: radial-gradient(ellipse at 80% 0%, rgba(255,255,255,.42), rgba(255,255,255,0) 45%); mix-blend-mode: screen; }
+.ph-scene .shade { position: absolute; inset: 0; background: linear-gradient(rgba(0,30,80,0) 55%, rgba(0,30,80,.22)); }
+.ph-scene.space .neb { position: absolute; left: 50%; top: 50%; width: 160vmax; height: 160vmax; margin: -80vmax 0 0 -80vmax;
+  background: conic-gradient(from 0deg, rgba(120,200,255,0), rgba(120,200,255,.35), rgba(200,140,255,0) 25%, rgba(140,255,220,.3) 45%, rgba(120,200,255,0) 60%, rgba(255,170,240,.28) 80%, rgba(120,200,255,0));
+  filter: blur(40px); mix-blend-mode: screen; opacity: .65; animation: phSpin 140s linear infinite; }
+.ph-scene.space .stars { position: absolute; inset: 0; animation: phTwinkle 3.6s ease-in-out infinite;
+  background-image: radial-gradient(1.6px 1.6px at 20px 30px, #fff, transparent), radial-gradient(1.2px 1.2px at 90px 120px, #fff, transparent), radial-gradient(2px 2px at 160px 60px, #cfefff, transparent), radial-gradient(1.3px 1.3px at 230px 170px, #fff, transparent), radial-gradient(1.8px 1.8px at 60px 200px, #ffe9fb, transparent);
+  background-size: 260px 230px; }
+.ph-scene.space .stars.s2 { background-size: 340px 300px; background-position: 120px 80px; animation-delay: -1.8s; }
+@keyframes phSpin { to { transform: rotate(360deg); } }
+@keyframes phTwinkle { 50% { opacity: .35; } }
+/* rising soap bubbles: white catchlight + rainbow rim */
+.ph-bub { position: absolute; bottom: -120px; border-radius: 50%;
+  background: radial-gradient(circle at 30% 24%, rgba(255,255,255,.98) 0, rgba(255,255,255,.85) 6%, rgba(255,255,255,0) 18%),
+    radial-gradient(circle, rgba(255,255,255,0) 58%, rgba(190,230,255,.3) 76%, rgba(255,190,250,.4) 90%, rgba(255,255,255,.9) 100%);
+  animation-name: phRise, phSway; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite, infinite; animation-direction: normal, alternate; }
+@keyframes phRise { from { transform: translateY(0); } to { transform: translateY(calc(-100vh - 160px)); } }
+@keyframes phSway { from { margin-left: -14px; } to { margin-left: 14px; } }
+
+/* the old painted sky gives way to the photo */
+#sky.ph .cloud { display: none; }
+#signonScene.ph > svg, #signonScene.ph > .aero-bubble { display: none; }
+#signonScene .ph-scene { position: absolute; z-index: 0; }
+#signonScene .glare { z-index: 1; }
+
+/* ---------- glass panes over the photo ---------- */
+body.ph #app > .col.win, body.ph #app > .stack > .win {
+  background: linear-gradient(160deg, rgba(255,255,255,.58), rgba(226,245,255,.34) 42%, rgba(210,238,255,.44));
+  backdrop-filter: blur(10px) saturate(165%); -webkit-backdrop-filter: blur(10px) saturate(165%);
+  border-color: rgba(255,255,255,.9);
+  box-shadow: 0 0 0 1px rgba(0,50,110,.28), 0 18px 44px rgba(0,30,80,.38), inset 0 1px 0 #fff;
+}
+body.ph #app .win { position: relative; }
+body.ph #app > .col.win::after, body.ph #app > .stack > .win::after { content: ""; position: absolute; left: 0; right: 0; top: 36px; height: 60px; pointer-events: none; border-radius: 0;
+  background: linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,0)); }
+body.ph #signon .win { background: linear-gradient(165deg, rgba(255,255,255,.8), rgba(232,247,255,.6) 45%, rgba(220,242,255,.7));
+  backdrop-filter: blur(12px) saturate(170%); -webkit-backdrop-filter: blur(12px) saturate(170%); }
+
+/* ---------- pet: wanders, bobs, blinks ---------- */
+#habitat .pet-stage { transition: left 1.8s ease-in-out; }
+#habitat .pet-stage svg { transition: scale .25s; }
+#habitat .pet-eyes { transform-box: fill-box; transform-origin: center; animation: petBlink 4.5s infinite; }
+#habitat .pet-stage.flip svg { scale: -1 1; }
+@keyframes petBlink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+
+/* ---------- floating numbers and bubble pops (colonies, map) ---------- */
+.ph-float { position: fixed; z-index: 9000; font: 800 15px "Segoe UI", sans-serif; color: #2c8a00; white-space: nowrap; pointer-events: none;
+  text-shadow: 0 0 6px #fff, 0 0 2px #fff, 0 0 1px #fff; animation: phFloat 1.4s ease-out forwards; }
+@keyframes phFloat { from { transform: translate(-50%, 0) scale(.8); opacity: 0; } 15% { opacity: 1; transform: translate(-50%, -8px) scale(1.1); } to { transform: translate(-50%, -54px) scale(1.25); opacity: 0; } }
+.ph-pop { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; z-index: 7; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,255,255,0) 50%, rgba(190,240,255,.9) 70%, rgba(255,200,250,.9) 85%, rgba(255,255,255,0) 100%); animation: phPop .55s ease-out forwards; }
+@keyframes phPop { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+.ph-zap { position: absolute; height: 3px; border-radius: 2px; transform-origin: 0 50%; z-index: 6; pointer-events: none;
+  background: linear-gradient(90deg, rgba(127,224,255,0), #bff5ff, #fff); animation: phZap .3s ease-out forwards; }
+@keyframes phZap { to { opacity: 0; } }
+
+/* ---------- quiet modes ---------- */
+html.aero-lowfx .ph-scene .kb, html.aero-lowfx .ph-scene .neb { animation: none; }
+html.aero-lowfx .ph-bub { display: none; }
+html.aero-lowfx body.ph #app > .col.win, html.aero-lowfx body.ph #app > .stack > .win { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(240,249,255,.9); }
+@media (prefers-reduced-motion: reduce) {
+  .ph-scene .kb, .ph-scene .neb, .ph-scene .stars, #habitat .pet-eyes { animation: none; }
+  .ph-bub { display: none; }
+  #habitat .pet-stage { transition: none; }
+}
+
+/* ==========================================================================
+   Star Colonies (civ-ui.js) on photo scenes
+   ========================================================================== */
+#galaxy.civ.ph { background: #06205a; }
+#galaxy.civ.ph .gx-bar { position: relative; z-index: 5; }
+
+/* photo planets: the photo is the surface, plus gloss, rim light and a soft terminator */
+.cvp.ph { overflow: hidden; }
+.cvp.ph .cvp-ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; animation: phSpinW 40s linear infinite alternate; }
+@keyframes phSpinW { from { object-position: 20% 50%; } to { object-position: 80% 50%; } }
+.cvp.ph .cvp-gl { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 30% 24%, rgba(255,255,255,.9) 0, rgba(255,255,255,.4) 9%, rgba(255,255,255,0) 28%),
+    radial-gradient(circle, rgba(255,255,255,0) 60%, rgba(170,235,255,.3) 84%, rgba(255,255,255,.75) 100%);
+  box-shadow: inset -8px -11px 20px rgba(0,30,80,.45); }
+.cvp.ph > svg { z-index: 1; }
+.cvp.ph.unknown { opacity: .85; }
+.cvp.ph .q { position: relative; z-index: 2; text-shadow: 0 0 10px #7fe0ff; }
+
+/* star map */
+#galaxy.ph .cv-pl { animation: phBob 6s ease-in-out infinite; }
+@keyframes phBob { 50% { translate: 0 -7px; } }
+#galaxy.ph .cv-pl .cvp { box-shadow: 0 0 22px rgba(120,210,255,.55), 0 0 0 2px rgba(255,255,255,.7); }
+#galaxy.ph .cv-pl.mine::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 2px dashed rgba(170,255,140,.9); animation: phSpin 14s linear infinite; pointer-events: none; }
+#galaxy.ph .cv-pl.invaded::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 2px dashed rgba(255,120,200,.95); animation: phSpin 3s linear infinite; pointer-events: none; }
+#galaxy.ph .cv-pl .alien { display: none; }
+#galaxy.ph .cv-pl .tag { box-shadow: 0 2px 6px rgba(0,20,60,.4); }
+#galaxy.ph .cv-sys .orbitring { border-color: rgba(190,235,255,.18); }
+.ph-lanes { position: absolute; overflow: visible; pointer-events: none; }
+.ph-lanes .lane { stroke: rgba(170,235,255,.5); stroke-width: 2; stroke-dasharray: 3 9; stroke-linecap: round; animation: phFlow 1.6s linear infinite; }
+.ph-lanes .route { stroke: rgba(255,255,255,.35); stroke-width: 1.5; stroke-dasharray: 2 6; stroke-linecap: round; animation: phFlow 1s linear infinite; }
+.ph-lanes .route.mine { stroke: rgba(170,255,140,.8); stroke-width: 2; }
+@keyframes phFlow { to { stroke-dashoffset: -24; } }
+.ph-orbit { position: absolute; width: 0; height: 0; z-index: 2; pointer-events: none; }
+.ph-arm { position: absolute; width: 0; height: 0; animation: phSpin 12s linear infinite; }
+.ph-arm > span { position: absolute; top: -8px; transform: rotate(90deg); filter: drop-shadow(0 0 5px rgba(160,230,255,.9)); }
+#galaxy.ph .cv-traffic svg { filter: drop-shadow(0 0 6px rgba(160,230,255,.95)); }
+#galaxy.ph .cv-traffic .cv-ship ellipse:first-of-type { animation: phFlame .25s ease-in-out infinite alternate; transform-origin: 14px 20px; }
+@keyframes phFlame { to { opacity: .45; transform: scaleX(1.5); } }
+
+/* motherships */
+.ph-ufo { position: absolute; width: 0; height: 0; z-index: 6; pointer-events: none; }
+.ph-ufo.go { transition: left 1s linear, top 1s linear; }
+.ph-ufo-art { position: absolute; left: -60px; top: -44px; width: 120px; height: 80px; animation: phWob 1.6s ease-in-out infinite; filter: drop-shadow(0 6px 14px rgba(120,60,240,.6)); }
+.ph-ufo-art svg { position: absolute; inset: 0; }
+.ph-ufo-art .pilot { position: absolute; left: 45px; top: 8px; }
+.ph-ufo-art .dome { position: absolute; left: 38px; top: 4px; width: 44px; height: 36px; border-radius: 50% 50% 12% 12% / 70% 70% 30% 30%;
+  background: radial-gradient(circle at 36% 26%, rgba(255,255,255,.85) 0 10%, rgba(255,255,255,.15) 24%, rgba(157,255,184,.22) 70%, rgba(255,255,255,.55) 100%); border: 1px solid rgba(255,255,255,.8); }
+.ph-ufo-art .lt { animation: phTwinkle .9s ease-in-out infinite; } .ph-ufo-art .lt.l2 { animation-delay: -.45s; }
+.ph-ufo-art .beam { animation: phTwinkle 1.4s ease-in-out infinite; }
+.ph-ufo.hit .ph-ufo-art { animation: phShake .12s linear infinite; }
+.ph-ufo .cd { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); white-space: nowrap; padding: 1px 9px; border-radius: 999px; font: 800 12px "Segoe UI", sans-serif; color: #4b1a8f;
+  background: linear-gradient(rgba(255,245,252,.95), rgba(240,215,255,.92)); box-shadow: 0 0 0 1px rgba(150,80,240,.6), 0 3px 8px rgba(60,0,120,.35); }
+.ph-guards { position: absolute; width: 0; height: 0; animation: phSpin 2.4s linear infinite; }
+.ph-guards > span { position: absolute; filter: drop-shadow(0 0 5px rgba(160,230,255,.9)); }
+.ph-guards > span:first-child { left: 50px; top: -8px; transform: rotate(90deg); } .ph-guards > span:last-child { left: -74px; top: -8px; transform: rotate(-90deg); }
+@keyframes phWob { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg) translateY(-3px); } }
+@keyframes phShake { 0% { transform: translate(-3px,1px) rotate(-4deg); } 50% { transform: translate(3px,-1px) rotate(4deg); } 100% { transform: translate(-3px,1px) rotate(-4deg); } }
+
+/* invasion alert pill (map and colony) */
+.ph-alert { position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px);
+  padding: 7px 8px 7px 12px; border-radius: 999px; font: 600 14px "Segoe UI", sans-serif; color: #4b1a8f;
+  background: linear-gradient(rgba(255,245,252,.96), rgba(240,215,255,.93)); border: 1px solid #fff;
+  box-shadow: 0 0 0 2px rgba(150,80,240,.6), 0 10px 26px rgba(60,0,120,.4); animation: phAlert 1.4s ease-in-out infinite; }
+.ph-alert.top { top: 108px; bottom: auto; }
+@keyframes phAlert { 50% { box-shadow: 0 0 0 5px rgba(150,80,240,.25), 0 10px 26px rgba(60,0,120,.4); } }
+.ufo-mini { flex: none; width: 30px; height: 18px; border-radius: 50%; background: radial-gradient(ellipse at 50% 20%, #9dffb8 0 28%, transparent 30%), linear-gradient(#d9c6ff, #7a4ae8); animation: phWob 1.2s ease-in-out infinite; }
+.defbtn { flex: none; height: 30px; padding: 0 14px; border-radius: 999px; border: 1px solid #3c8f10; color: #fff; font: 800 13px "Segoe UI", sans-serif; cursor: pointer; text-shadow: 0 1px 1px rgba(20,70,0,.6);
+  background: linear-gradient(#c9f78c, #68c625 50%, #4aa912 51%, #8adf47); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cvp.ph .cvp-ph, #galaxy.ph .cv-pl, .ph-lanes .lane, .ph-lanes .route, .ph-arm, .ph-ufo-art, .ph-guards, .ph-alert, .ufo-mini { animation: none; }
+  .ph-ufo.go { transition: none; }
+}
+@media (max-width: 700px) { .ph-alert { bottom: 120px; font-size: 12px; } }
+/* the star map photo sits back so planets and ships read first */
+#galaxy.ph > .ph-scene.space .kb { filter: brightness(.5) saturate(1.25) blur(1.5px); }
+#galaxy.ph > .ph-scene.space::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(4,20,70,0) 30%, rgba(4,16,60,.55)); }
+
+/* ---------- colony scene ---------- */
+#galaxy.ph .cv-scene .ph-sky { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: phDrift 50s ease-in-out infinite alternate; }
+#galaxy.ph .cv-scene .cloud2 { background: rgba(255,255,255,.55); }
+.cv-ground.ph { overflow: hidden; }
+.cv-ground.ph .cvg-ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: phPan 60s ease-in-out infinite alternate; }
+@keyframes phPan { from { object-position: 0% 30%; } to { object-position: 100% 30%; } }
+.cv-ground.ph .cvg-gl { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 50% 0%, rgba(255,255,255,.45), rgba(255,255,255,0) 14%), radial-gradient(circle, rgba(0,30,80,0) 60%, rgba(0,30,80,.35) 72%);
+  box-shadow: inset 0 18px 30px rgba(255,255,255,.4); }
+.ph-moon { position: absolute; width: 0; height: 0; z-index: 1; pointer-events: none; }
+.ph-moon img { position: absolute; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%; object-fit: cover; object-position: 50% 40%;
+  border: 1px solid rgba(255,255,255,.8); box-shadow: 0 0 14px rgba(160,255,200,.8), inset -6px -8px 12px rgba(0,30,80,.4);
+  offset-path: path('M -150 0 A 150 34 0 1 0 150 0 A 150 34 0 1 0 -150 0'); offset-rotate: 0deg; animation: phMoon 22s linear infinite; }
+@keyframes phMoon { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+.ph-shuttle { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; opacity: 0; filter: drop-shadow(0 0 6px rgba(160,230,255,.95)); animation: phLand 14s ease-in-out infinite 2s; }
+@keyframes phLand {
+  0% { transform: translate(var(--sx), var(--sy)) scale(.5); opacity: 0; }
+  8% { opacity: 1; }
+  45% { transform: translate(var(--ex), calc(var(--ey) - 60px)) scale(1); opacity: 1; }
+  60% { transform: translate(var(--ex), var(--ey)) scale(.75); opacity: 1; }
+  68%, 100% { transform: translate(var(--ex), var(--ey)) scale(.3); opacity: 0; } }
+.ph-ufo.sky { z-index: 3; transition: none; }
+.ph-ufo.sky .ph-ufo-art { scale: calc(.45 + .75 * var(--f, 0)); }
+.ph-ufo.sky .cd { top: calc(14px + 40px * var(--f, 0)); }
+body > .ph-pop { position: fixed; z-index: 9000; }
+/* shimmering progress bars and build rings */
+#galaxy.civ .cv-bar i { position: relative; overflow: hidden; transition: width .6s; }
+#galaxy.civ .cv-bar i::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, rgba(255,255,255,.45) 0 6px, rgba(255,255,255,0) 6px 12px); background-size: 17px 17px; animation: phStripes 1s linear infinite; }
+@keyframes phStripes { to { background-position: 17px 0; } }
+#galaxy.civ .cv-bld.building .bub { animation: phGlow 1.6s ease-in-out infinite; }
+@keyframes phGlow { 50% { box-shadow: 0 0 0 3px rgba(97,194,53,.45), 0 0 18px rgba(160,255,120,.8); } }
+@media (prefers-reduced-motion: reduce) {
+  #galaxy.ph .cv-scene .ph-sky, .cv-ground.ph .cvg-ph, .ph-moon img, #galaxy.civ .cv-bar i::after, #galaxy.civ .cv-bld.building .bub { animation: none; }
+  .ph-shuttle { display: none; }
+}
+.cv-ground.ph .cvg-ph { height: 30%; animation-name: phPanB; }
+@keyframes phPanB { from { object-position: 0% 100%; } to { object-position: 100% 100%; } }
+#galaxy.ph .cv-found h2, #galaxy.ph .cv-found .sub { text-shadow: 0 2px 8px rgba(0,30,80,.85), 0 0 2px rgba(0,30,80,.7); }
+#galaxy.ph .cv-legend { text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+
+/* ==========================================================================
+   Stage 4d: match the approved prototype (chat, sign-on, panes)
+   ========================================================================== */
+body.ph .titlebar { background: linear-gradient(180deg, #9fe0ff 0%, #3fb0ee 48%, #1590d8 52%, #4cc0f4 100%); border-bottom: 1px solid #0b6fae; color: #fff; text-shadow: 0 1px 2px rgba(0,40,90,.6); }
+body.ph .titlebar::before { background: linear-gradient(rgba(255,255,255,.55), rgba(255,255,255,.1)); height: 48%; }
+body.ph .orb { width: 18px; height: 18px; background: radial-gradient(circle at 35% 30%, #f0ffd8, #5fcf2e 55%, #2e8f12); border: 1px solid #fff; box-shadow: none; }
+body.ph .tb-btn { height: 22px; padding: 0 9px; border-radius: 999px; border: 1px solid rgba(255,255,255,.9); background: rgba(255,255,255,.25); color: #fff; font-size: 12px; font-weight: 600; position: relative; z-index: 1; }
+
+body.ph #app > .col.win, body.ph #app > .stack > .win { border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255,255,255,.62), rgba(225,245,255,.45));
+  backdrop-filter: blur(14px) saturate(170%); -webkit-backdrop-filter: blur(14px) saturate(170%);
+  border: 1px solid rgba(255,255,255,.95); box-shadow: 0 0 0 1px rgba(0,70,130,.35), 0 14px 34px rgba(0,40,100,.35); }
+body.ph #app > .col.win::after, body.ph #app > .stack > .win::after { display: none; }
+/* photo avatars */
+.bicon.ph { position: relative; overflow: visible; background: #fff !important; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(60,170,240,.8), 0 2px 5px rgba(0,60,120,.3); }
+.bicon.ph > img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.bicon.ph .emo { position: absolute; right: -5px; bottom: -4px; font-size: 11px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,40,90,.4)); }
+/* lists */
+body.ph #rooms li::before { display: none; }
+body.ph #rooms li { min-height: 34px; gap: 8px; }
+body.ph .room-av { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(60,170,240,.8), 0 2px 5px rgba(0,60,120,.3); }
+body.ph .list li.on { background: linear-gradient(180deg, #e9f8ff, #b9e3fb); border: 1px solid #fff; box-shadow: 0 0 0 1px #6cbcec; color: #08304f; }
+body.ph .list li.on .nm { font-weight: 700; }
+body.ph .list .count { background: #fff; border: 1px solid #9cc9e6; color: #0b5c94; font-weight: 700; font-size: 11px; border-radius: 999px; }
+body.ph .list li { color: #08304f; }
+body.ph .group-h { height: 28px; display: flex; align-items: center; padding: 0 10px; border-radius: 8px; background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(215,240,255,.8)); border: 1px solid #fff; font-weight: 700; color: #0b5c94; box-shadow: none; }
+body.ph .st.available, body.ph .st.online { background: radial-gradient(circle at 35% 30%, #eaffd0, #4ccf1c); border: 1px solid #fff; }
+body.ph .me-panel { background: linear-gradient(180deg, rgba(255,255,255,.85), rgba(215,238,252,.9)); border-top: 1px solid #fff; }
+body.ph .newroom { border-top: 1px solid rgba(255,255,255,.9); }
+body.ph .newroom input { border-radius: 999px; border: 1px solid #9cc9e6; height: 30px; }
+/* room banner */
+.ph-banner { position: relative; height: 58px; flex: none; overflow: hidden; border-bottom: 1px solid rgba(255,255,255,.9); }
+.ph-banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 62%; filter: saturate(1.5) brightness(1.1); }
+.ph-banner .fade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,60,110,.5), rgba(0,60,110,0) 60%); }
+.ph-banner .tx { position: absolute; left: 14px; right: 14px; top: 50%; transform: translateY(-50%); color: #fff; font-size: 13px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,30,60,.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.ph #roomTopic { display: none; }
+/* chat log: white sheet, pill system lines, avatar per message */
+body.ph #log { background: rgba(255,255,255,.55); padding: 12px 14px; }
+body.ph #log .line { display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px; border-radius: 6px; font-size: 14px; color: #12364d; background: none; border: 0; box-shadow: none; margin: 2px 0; }
+body.ph #log .line .ts { width: 52px; flex: none; font-size: 11px; color: #4f7a96; padding-top: 2px; }
+body.ph #log .line .bicon { flex: none; }
+body.ph #log .line .who { font-weight: 700; color: #0a6fb0 !important; margin-right: 4px; white-space: nowrap; }
+body.ph #log .line.mine { background: rgba(200,232,252,.55); }
+body.ph #log .line.sys { display: table; margin: 4px auto; padding: 3px 12px; border-radius: 999px; background: linear-gradient(180deg, #f2ffe6, #d3f5ad); border: 1px solid #9fd86a; font-size: 12px; color: #2c6a00; font-style: italic; }
+body.ph #log .line.sys .ts { display: inline; width: auto; color: #557a3a; font-style: normal; margin-right: 4px; }
+body.ph #log .line.sys .host { font-weight: 700; font-style: normal; }
+body.ph #log .line.sys.roll { background: linear-gradient(180deg, #f7efff, #e2d1ff); border-color: #b89af0; color: #5a2fb0; }
+body.ph #log .line.sys.roll .ts { color: #74609e; }
+/* format bar + composer */
+body.ph .fmt, body.ph .composer { background: linear-gradient(180deg, rgba(240,250,255,.92), rgba(215,238,252,.92)); }
+body.ph .fmt { border-top: 1px solid #fff; padding: 8px 10px 0; }
+body.ph .composer { padding: 8px 10px 10px; gap: 8px; }
+body.ph .fmt button { height: 28px; min-width: 28px; border-radius: 6px; border: 1px solid #9cc9e6; background: linear-gradient(#fff, #dff1fc); color: #0b4f80; box-shadow: none; }
+body.ph .fmt select { height: 28px; border-radius: 6px; border: 1px solid #9cc9e6; }
+body.ph #msgIn { border-radius: 10px; border: 1px solid #8cbcd9; box-shadow: inset 0 2px 3px rgba(0,60,110,.15); font-size: 14px; }
+body.ph #sendBtn { min-width: 84px; border-radius: 12px; font-size: 15px; font-weight: 800; }
+/* glossy pill buttons (top half highlight) */
+body.ph .btn { position: relative; overflow: hidden; }
+body.ph .btn::after { content: ""; position: absolute; left: 4%; right: 4%; top: 1px; height: 48%; border-radius: 999px 999px 50% 50%; background: linear-gradient(rgba(255,255,255,.95), rgba(255,255,255,.12)); pointer-events: none; }
+body.ph .pet-pod .btn, body.ph .newroom .btn { border-radius: 999px; }
+/* pet home photos */
+body.ph .habitat { border-radius: 10px; border: 2px solid #fff; box-shadow: 0 0 0 1px #6cbcec; background-size: cover !important; }
+body.ph .habitat .hab-bg, body.ph .habitat .hab-hill { display: none; }
+body.ph .habitat.home-sky { background: url(/img/a61.jpg) 70% 30% / cover; }
+body.ph .habitat.home-meadow { background: url(/img/a99.jpg) 50% 80% / cover; }
+body.ph .habitat.home-aquarium { background: url(/img/a58.jpg) 50% 50% / cover; }
+body.ph .habitat.home-starry { background: url(/img/a28.jpg) 60% 40% / cover; }
+body.ph .points { background: #fff; border: 1px solid #9cc9e6; border-radius: 999px; padding: 2px 10px; color: #0b5c94; font-weight: 800; }
+/* sparkles */
+.ph-spark { position: absolute; width: 22px; height: 22px; z-index: 5; pointer-events: none; animation: phTw 2.4s ease-in-out infinite; filter: drop-shadow(0 0 6px #fff);
+  background: #fff; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+@keyframes phTw { 50% { opacity: .25; transform: scale(.6); } }
+
+/* sign-on: wide card with the diorama photo */
+body.ph #signon .win.ph-wide { width: min(740px, calc(100vw - 24px)); border-radius: 14px; padding: 8px; overflow: hidden;
+  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(200,235,255,.4)); border: 1px solid #fff; box-shadow: 0 0 0 2px rgba(80,170,240,.6), 0 20px 50px rgba(0,40,100,.4); }
+body.ph #signon .win.ph-wide > .titlebar { display: none; }
+body.ph #signon .win.ph-wide::after { display: none; }
+.ph-so { display: flex; min-height: 500px; border-radius: 8px; overflow: hidden; }
+.ph-so-pic { position: relative; width: 300px; flex: none; }
+.ph-so-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ph-so-pic .cap { position: absolute; left: 18px; bottom: 16px; color: #fff; font-size: 13px; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+body.ph .ph-so .signon-body { flex: 1; padding: 30px 38px; align-items: stretch; justify-content: center; background: linear-gradient(180deg, rgba(255,255,255,.96), rgba(235,248,255,.95) 75%, rgba(225,248,225,.95)); }
+body.ph .ph-so .logo { display: none; }
+body.ph .ph-so .brand { font: 800 32px/1 "Segoe UI", "Nunito Sans", sans-serif; color: #0b3354; text-shadow: none; display: flex; align-items: center; gap: 0; }
+body.ph .ph-so .brand::before { content: ""; width: 48px; height: 48px; border-radius: 50%; flex: none; margin-right: 12px; background: url(/img/a84.jpg) 50% 50% / cover; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(60,170,240,.8), 0 3px 8px rgba(0,60,120,.35); }
+body.ph .ph-so .brand b { font-weight: 800; color: #0b3354; text-shadow: none; }
+body.ph .ph-so .signon-tag { text-align: left; margin: 4px 0 6px; font-size: 14px; color: #3d6584; }
+body.ph .ph-so .field { color: #0b4f80; font-weight: 700; }
+body.ph .ph-so .linkish { align-self: center; }
+.ph-fishbub { position: fixed; border-radius: 50%; overflow: hidden; z-index: 1; pointer-events: none; animation: phBob 6s ease-in-out infinite;
+  box-shadow: 0 0 0 2px rgba(255,255,255,.75), 0 10px 26px rgba(0,40,100,.35); }
+.ph-fishbub img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.5); }
+.ph-fishbub::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 30% 24%, rgba(255,255,255,.9) 0, rgba(255,255,255,.4) 9%, rgba(255,255,255,0) 28%), radial-gradient(circle, rgba(255,255,255,0) 60%, rgba(170,235,255,.3) 84%, rgba(255,255,255,.75) 100%); }
+.ph-fishbub.l { left: 4.5%; top: 17%; width: 134px; height: 134px; }
+.ph-fishbub.r { right: 3%; top: 23%; width: 172px; height: 172px; animation-delay: -3s; }
+#signon .ph-spark { position: fixed; }
+@media (max-width: 760px) { .ph-so-pic, .ph-fishbub { display: none; } .ph-so { min-height: 0; } body.ph .ph-so .signon-body { padding: 20px; } }
+@media (prefers-reduced-motion: reduce) { .ph-spark, .ph-fishbub { animation: none; } }
+
+/* ---------- Star Colonies in a glass window (prototype layout, desktop) ---------- */
+.ph-gwin { display: none; }
+@media (min-width: 861px) {
+  #galaxy.civ.ph .ph-gwin { display: block; position: absolute; left: 32px; right: 32px; top: 18px; bottom: 18px; z-index: 1; border-radius: 16px; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.32), rgba(160,215,255,.14)); backdrop-filter: blur(6px) saturate(150%); -webkit-backdrop-filter: blur(6px) saturate(150%);
+    border: 1px solid rgba(255,255,255,.85); box-shadow: 0 0 0 1px rgba(0,40,100,.5), 0 24px 60px rgba(0,10,40,.6); overflow: hidden; }
+  #galaxy.civ.ph .ph-gwin::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 46px; border-bottom: 1px solid #0b6fae;
+    background: linear-gradient(rgba(255,255,255,.5), rgba(255,255,255,.08) 46%, rgba(255,255,255,0) 47%), linear-gradient(180deg, #9fe0ff 0%, #3fb0ee 48%, #1590d8 52%, #4cc0f4 100%); }
+  #galaxy.civ.ph .gx-bar { position: absolute; z-index: 6; left: 40px; right: 40px; top: 21px; transform: none; width: auto; max-width: none; height: 40px; margin: 0; padding: 0 4px;
+    justify-content: flex-start; flex-wrap: nowrap; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  #galaxy.civ.ph .gx-bar .title { color: #fff; text-shadow: 0 1px 2px rgba(0,40,90,.6); margin-right: auto; }
+  #galaxy.civ.ph .gx-bar .cv-back { background: linear-gradient(#f9b2a0, #d8401c 50%, #c22d0c 51%, #e8642c); border-color: #7a1606; color: #fff; }
+  #galaxy.civ.ph .cv-res { z-index: 5; top: 74px; left: 48px; right: 48px; transform: none; max-width: none; justify-content: flex-start; }
+  #galaxy.civ.ph .cv-res .cv-chip { height: 28px; display: inline-flex; align-items: center; padding: 0 12px; font-size: 13px; color: #08304f; background: #fff; border: 1px solid #a9cfe8; }
+  /* star map: map on the left, docked side column on the right */
+  #galaxy.civ.ph .cv-map { left: 48px; top: 112px; right: 364px; bottom: 34px; border-radius: 12px; overflow: hidden; z-index: 2;
+    background: radial-gradient(ellipse at 30% 60%, rgba(40,120,220,.25), rgba(4,18,60,.45)); border: 1px solid rgba(255,255,255,.55); box-shadow: inset 0 0 40px rgba(0,10,40,.5); }
+  #galaxy.civ.ph .cv-zoom { right: 376px; bottom: 46px; z-index: 4; }
+  #galaxy.civ.ph .cv-legend { left: 62px; bottom: 46px; z-index: 4; }
+  #galaxy.civ.ph .ph-alert:not(.top) { left: calc(48px + (100% - 412px) / 2); bottom: 96px; }
+  .ph-side { position: absolute; right: 48px; top: 112px; bottom: 34px; width: 304px; z-index: 4; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .ph-side .cv-card { position: relative; right: auto; top: auto; width: auto; max-height: 52%; flex: none; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; }
+  .ph-side .cv-card .body { overflow-y: auto; min-height: 0; }
+  .ph-scard { border-radius: 12px; padding: 10px 12px; background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(220,242,255,.88)); border: 1px solid #fff; box-shadow: 0 0 0 1px rgba(0,60,120,.25); color: #08304f; flex: none; }
+  .ph-scard.grow { flex: 1; min-height: 0; overflow: hidden; }
+  .ph-scard .ct { font-weight: 800; font-size: 13px; color: #0b5c94; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .ph-scard .troph { margin-left: auto; font-size: 12px; color: #8a5a00; }
+  .ph-scard .small { font-size: 12.5px; line-height: 1.45; color: #2a5878; }
+  .ph-scard .frow { display: flex; align-items: center; gap: 8px; height: 26px; font-size: 13px; }
+  .ph-scard .frow b { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ph-scard .frow span { font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #e3f3ff; color: #0b5c94; }
+  .ph-scard .frow span.busy { background: #fff2c2; color: #8a5a00; }
+  .ph-glog div { padding: 2px 0; border-bottom: 1px dashed rgba(0,80,140,.15); }
+  /* colony: planet card on the left, tabs on the right, inside the window */
+  #galaxy.civ.ph .cv-colony { inset: 112px 48px 34px 48px; display: flex; gap: 12px; z-index: 2; }
+  #galaxy.civ.ph .cv-scene { position: relative; inset: auto; width: 42%; flex: none; border-radius: 10px; border: 1px solid rgba(255,255,255,.8); box-shadow: 0 0 0 1px rgba(0,60,120,.3); }
+  #galaxy.civ.ph .cv-side { position: relative; inset: auto; right: auto; top: auto; bottom: auto; width: auto; flex: 1; min-width: 0; border-radius: 10px; }
+  #galaxy.civ.ph .ph-alert.top { top: 12px; }
+  /* other screens sit inside the window */
+  #galaxy.civ.ph .cv-hub { top: 112px; bottom: 34px; z-index: 2; }
+  #galaxy.civ.ph .cv-rpanel, #galaxy.civ.ph .cv-hangar { top: 112px; left: 48px; right: 48px; bottom: 34px; }
+  #galaxy.civ.ph .cv-found { inset: 70px 48px 34px; z-index: 2; }
+}
+/* building cards with photo headers (colony Build tab) */
+.ph-bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-bottom: 6px; }
+.cv-row.ph-bcard { flex-direction: column; align-items: stretch; padding: 0 0 8px; overflow: hidden; gap: 6px; background: #fff; border-color: rgba(160,200,230,.9); }
+.ph-bcard .ph-bimg { width: 100%; height: 92px; object-fit: cover; display: block; animation: phCardPan 16s ease-in-out infinite alternate; }
+.ph-bcard:nth-child(2n) .ph-bimg { animation-delay: -8s; }
+@keyframes phCardPan { from { object-position: 50% 30%; } to { object-position: 50% 70%; } }
+.ph-bcard .ic { position: absolute; margin: 62px 0 0 8px; width: 40px; height: 40px; font-size: 22px; line-height: 38px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #fff, #e3f4ff); border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,60,120,.35); }
+.ph-bcard { position: relative; }
+.ph-bcard .grow { padding: 0 10px 0 54px; min-height: 34px; }
+.ph-bcard .acts { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; padding: 0 10px; }
+@media (prefers-reduced-motion: reduce) { .ph-bcard .ph-bimg { animation: none; } }
+
+/* ==========================================================================
+   Stage 5: Enter gate (world menu with parallax) + music player
+   ========================================================================== */
+.ph-gate { position: fixed; inset: 0; z-index: 20000; overflow: hidden; background: #3a8fd8; transition: opacity .7s, transform .7s; font-family: "Segoe UI", "Nunito Sans", sans-serif; }
+.ph-gate.out { opacity: 0; transform: scale(1.06); pointer-events: none; }
+.ph-gate .gl { position: absolute; inset: -60px; will-change: transform; pointer-events: none; }
+.ph-gate .gl.back .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(1.2); animation: phDrift 46s ease-in-out infinite alternate; }
+.ph-gate .gl.haze { background: radial-gradient(ellipse at 50% 42%, rgba(255,255,255,.55), rgba(255,255,255,0) 55%), radial-gradient(ellipse at 80% 0%, rgba(255,255,255,.4), rgba(255,255,255,0) 45%); }
+.ph-gate .gbub { position: absolute; border-radius: 50%; overflow: hidden; animation: phBob 6s ease-in-out infinite; box-shadow: 0 0 0 2px rgba(255,255,255,.75), 0 12px 30px rgba(0,40,100,.35); }
+.ph-gate .gbub:nth-child(2n) { animation-delay: -3s; }
+.ph-gate .gbub img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.4); }
+.ph-gate .gbub::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 30% 24%, rgba(255,255,255,.9) 0, rgba(255,255,255,.4) 9%, rgba(255,255,255,0) 28%), radial-gradient(circle, rgba(255,255,255,0) 60%, rgba(170,235,255,.3) 84%, rgba(255,255,255,.75) 100%); }
+.ph-gate .gl.front .ph-bub { bottom: -60px; }
+.ph-gate .gcard { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); padding: 30px 30px 22px; border-radius: 26px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px;
+  background: linear-gradient(180deg, rgba(255,255,255,.72), rgba(225,245,255,.5)); backdrop-filter: blur(16px) saturate(170%); -webkit-backdrop-filter: blur(16px) saturate(170%);
+  border: 1px solid #fff; box-shadow: 0 0 0 2px rgba(80,170,240,.55), 0 24px 60px rgba(0,40,100,.4); }
+.ph-gate .gglobe { width: 120px; height: 120px; border-radius: 50%; overflow: hidden; position: relative; margin-top: -84px; animation: phBob 5s ease-in-out infinite; box-shadow: 0 0 0 3px #fff, 0 14px 30px rgba(0,40,100,.4); }
+.ph-gate .gglobe img { width: 100%; height: 100%; object-fit: cover; animation: phSpinW 30s linear infinite alternate; }
+.ph-gate .gglobe::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 30% 24%, rgba(255,255,255,.9) 0, rgba(255,255,255,.35) 10%, rgba(255,255,255,0) 30%); box-shadow: inset -10px -14px 24px rgba(0,30,80,.4); }
+.ph-gate .gtitle { font: 800 44px/1 "Segoe UI", "Nunito Sans", sans-serif; color: #0b3354; letter-spacing: -.5px; text-shadow: 0 2px 0 #fff, 0 6px 18px rgba(42,164,238,.35); }
+.ph-gate .gtitle b { color: #3c9a12; }
+.ph-gate .gtag { color: #2a5878; font-size: 15px; margin-top: -4px; }
+.ph-gate .genter { position: relative; overflow: hidden; width: 220px; height: 52px; margin-top: 8px; border-radius: 999px; border: 1px solid #3c8f10; cursor: pointer; color: #fff; font: 800 21px "Segoe UI", sans-serif; letter-spacing: .5px; text-shadow: 0 1px 2px rgba(20,70,0,.6);
+  background: linear-gradient(180deg, #c9f78c, #68c625 50%, #4aa912 51%, #8adf47); box-shadow: 0 8px 20px rgba(40,120,0,.4), 0 0 0 4px rgba(255,255,255,.6); animation: phEnter 2.2s ease-in-out infinite; }
+.ph-gate .genter::after { content: ""; position: absolute; left: 5%; right: 5%; top: 2px; height: 46%; border-radius: 999px 999px 50% 50%; background: linear-gradient(rgba(255,255,255,.95), rgba(255,255,255,.12)); }
+.ph-gate .genter:focus-visible { outline: none; box-shadow: 0 8px 20px rgba(40,120,0,.4), 0 0 0 4px #fff, 0 0 0 7px rgba(82,222,240,.8); }
+@keyframes phEnter { 50% { box-shadow: 0 8px 26px rgba(40,120,0,.5), 0 0 0 9px rgba(255,255,255,.35); } }
+.ph-gate .gmusic { border: 1px solid #9cc9e6; background: #fff; color: #0b5c94; font: 700 13px "Segoe UI", sans-serif; height: 30px; padding: 0 14px; border-radius: 999px; cursor: pointer; }
+.ph-gate .ghint { font-size: 12px; color: #4f7a96; }
+
+.ph-music { position: fixed; z-index: 15000; left: 50%; bottom: 3px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px 0 4px; border-radius: 999px; font: 600 12px "Segoe UI", sans-serif; color: #0b3354;
+  background: linear-gradient(180deg, rgba(255,255,255,.88), rgba(215,238,252,.82)); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid #fff; box-shadow: 0 0 0 1px rgba(0,70,130,.3), 0 6px 16px rgba(0,40,100,.3); opacity: .55; transition: opacity .2s; }
+.ph-music:hover, .ph-music:focus-within, .ph-music.open { opacity: 1; }
+.ph-music .disc { width: 22px; height: 22px; border-radius: 50%; flex: none; background: url(/img/a84.jpg) 50% 50% / cover; box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(60,170,240,.7); }
+.ph-music.on .disc { animation: phSpin 6s linear infinite; }
+.ph-music .mbtn { height: 22px; min-width: 24px; padding: 0 6px; border-radius: 999px; border: 1px solid #9cc9e6; background: linear-gradient(#fff, #dff1fc); color: #0b4f80; font-size: 11px; cursor: pointer; }
+.ph-music .mvol { width: 70px; accent-color: #1e98e0; }
+.ph-music .mlbl { max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph-music .mvid { position: absolute; left: 50%; bottom: 36px; width: 320px; height: 180px; margin-left: -160px; border-radius: 12px; overflow: hidden; border: 2px solid #fff; box-shadow: 0 10px 30px rgba(0,40,100,.4); background: #000;
+  opacity: 0; pointer-events: none; transform: translateY(8px); transition: opacity .2s, transform .2s; }
+.ph-music.open .mvid { opacity: 1; pointer-events: auto; transform: none; }
+.ph-music .mvid iframe { width: 100%; height: 100%; border: 0; display: block; }
+@media (max-width: 700px) { .ph-music .mvol, .ph-music .mlbl { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ph-gate .gl.back .bg, .ph-gate .gbub, .ph-gate .gglobe, .ph-gate .gglobe img, .ph-gate .genter, .ph-music.on .disc { animation: none; } .ph-gate { transition: none; } }
+/* on the chat screen the pill sits in the empty top edge instead of over the message box */
+body:has(#app.on):not(:has(#galaxy.on)) .ph-music { top: 0; bottom: auto; border-radius: 0 0 14px 14px; }
+body:has(#app.on):not(:has(#galaxy.on)) .ph-music .mvid { top: 36px; bottom: auto; }
+/* colony panel hidden: the planet gets the whole window */
+@media (min-width: 861px) {
+  #galaxy.civ.ph .cv-colony.nopane .cv-scene { width: 100%; flex: 1; }
+  #galaxy.civ.ph .cv-colony.nopane .cv-reopen { top: 12px; right: 12px; }
+}
+/* the music bar tucks into just its disc when idle (menu.js adds .tuck) */
+.ph-music.tuck { gap: 0; padding: 0 4px; opacity: .85; }
+.ph-music.tuck > :not(.disc):not(.mvid) { display: none; }
+/* docked in the room titlebar (menu.js sets the position): slimmer, and the video drops below */
+.ph-music.docked { height: 22px; border-radius: 11px !important; padding: 0 4px 0 2px; }
+.ph-music.docked .disc { width: 16px; height: 16px; }
+.ph-music.docked .mbtn { height: 18px; }
+.ph-music.docked.tuck { padding: 0 2px; }
+.ph-music.docked .mvid { top: 28px; bottom: auto; left: auto; right: 0; margin-left: 0; }

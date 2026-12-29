@@ -2,3 +2,4 @@
 server/wrecks.json
 server/wrecks.json.tmp
 server/*.log
+AeroChat/tests/.runlogs/
