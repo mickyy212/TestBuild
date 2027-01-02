@@ -1,8 +1,17 @@
 # What the live server runs (read this first)
 
-## Live now: stage 45, daily chat (2027-01-01, 22:38 ET)
+## Live now: stage 46, the simple phone layout (2027-01-01, 23:39 ET)
 
-- **Live** = d9eed4e, branch `claude/stage-45-daily-chat`. Start new work from it. Sent with `server`, 10 files. What is in it: `STAGE-45-DAILY-CHAT.md`.
+- **Live** = 7b43d0a, branch `claude/stage-46-simple-phone`. Start new work from it. Sent with `server`, 11 files. What is in it: `STAGE-46-SIMPLE-PHONE.md`.
+- Data copy from just before: `backups/updates/2027-01-02-04-39-29.tgz`. Undo: `node AeroChat/tools/sync.js rollback`.
+- **Tests, all on GitHub.** Full run 53248047012 on 93f9615: everything passed. After it: dark colours of the recording bar and profile titles, one more hidden hint, and at most two notes at once on a phone. Run 53248981190 on 61a6d2d ran the six phone-related files: all passed. 7b43d0a changes only the What's new date. So no full run on the live commit itself.
+- **Not tried:** a real iPhone or Android phone (keyboard, holding the microphone, calls, notifications).
+- Joey's yes of 2027-01-01 ("Ok build it and send it live") was for this layout, and is used. Pushing this branch is approved; ask before any other push.
+- Offered, not decided: the Star Colonies menus in the same dark look, pictures first.
+
+## Before that: stage 45, daily chat (2027-01-01, 22:38 ET)
+
+- Was live: d9eed4e, branch `claude/stage-45-daily-chat`. Sent with `server`, 10 files. What is in it: `STAGE-45-DAILY-CHAT.md`.
 - Checked right after: service running, page opens, no errors in the log, `sync.js` says in sync, 5.1 GB free.
 - Data copy from just before: `backups/updates/2027-01-02-03-38-18.tgz`. Undo: `node AeroChat/tools/sync.js rollback` (read the note on rolling back below first).
 - **Tests, all on GitHub.** Full run 53241703334 on 7d424d9: everything passed but `ui-daily-test` and `ui-pet-together-test`. Fixed in d9eed4e; run 53242880764 ran only those two and both passed (Joey asked for just the failed ones). So no full run on d9eed4e itself. What changed between: three spacing rules in daily.css (phone, group chat header), one line in app.js (`roomPetDo`), that test's waiting, and the workflow.
