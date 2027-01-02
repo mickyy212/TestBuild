@@ -149,11 +149,11 @@
     if (onclick) t.style.cursor = 'pointer';
     setTimeout(gone, ms);
   }
-  window.aeroApi = (...a) => api(...a); window.aeroSess = () => S.session; window.aeroOpenDM = n => openDM(n); window.aeroOpenRaid = id => civ.openColony(id, 'defense'); // for push.js
-  async function api(type, data = {}, { quiet = false } = {}) {
+  window.aeroApi = (...a) => api(...a); window.aeroSess = () => S.session; window.aeroOpenDM = n => openDM(n); window.aeroOpenRoom = n => { if (n !== S.room) joinRoom(n); }; window.aeroOpenRaid = id => civ.openColony(id, 'defense'); // for push.js
+  async function api(type, data = {}, { quiet = false, ms = 0 } = {}) {
     if (!S.session) return { ok: false };
     try {
-      const r = await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ s: S.session, type, ...data }) });
+      const r = await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ s: S.session, type, ...data }), ...(ms && AbortSignal.timeout ? { signal: AbortSignal.timeout(ms) } : {}) });
       const body = r.status === 204 ? null : await r.json().catch(() => null);
       if (!r.ok && !quiet) toast((body && body.error) || 'Something went wrong.', { err: true });
       return { ok: r.ok, status: r.status, body };
@@ -221,10 +221,11 @@
       else {
         const t = p.replace(SMILEY_RE, (m, pre, k) => pre + SMILEY_MAP[k]);
         const PE = window.AeroPixel && AeroPixel.EMOJI;
-        if (!PE || t.indexOf(':') < 0) { atText(parent, t); return; }
-        t.split(/:([a-z]{2,12}):/g).forEach((q, j) => {
+        if (t.indexOf(':') < 0) { atText(parent, t); return; }
+        t.split(/:([a-z0-9_]{2,20}):/g).forEach((q, j) => {
           if (j % 2 === 0) { if (q) atText(parent, q); }
-          else if (PE.includes(q)) parent.appendChild(el('img', { class: 'px-emo', src: `/art/px-e-${q}.png`, alt: `:${q}:`, title: `:${q}:` }));
+          else if (daily.emo(q)) parent.appendChild(daily.emoEl(q));
+          else if (PE && PE.includes(q)) parent.appendChild(el('img', { class: 'px-emo', src: `/art/px-e-${q}.png`, alt: `:${q}:`, title: `:${q}:` }));
           else parent.appendChild(document.createTextNode(`:${q}:`));
         });
       }
@@ -379,13 +380,14 @@
     const tabs = el('div', { class: 'emoji-tabs' });
     const grid = el('div', { class: 'emoji-grid' });
     const PE = window.AeroPixel && AeroPixel.EMOJI;
-    const cats = [...(opts.react ? ['react'] : []), ...(PE ? ['px'] : []), ...Object.keys(EMOJI), ...(opts.react ? [] : [':-)'])];
+    const cats = [...(opts.react ? ['react'] : []), ...(PE ? ['px'] : []), 'own', ...Object.keys(EMOJI), ...(opts.react ? [] : [':-)'])];
     function show(cat) {
       [...tabs.children].forEach(b => b.classList.toggle('on', b.dataset.cat === cat));
       grid.innerHTML = '';
       grid.classList.toggle('classic', cat === ':-)');
-      grid.classList.toggle('pxgrid', cat === 'px');
-      if (cat === 'px') {
+      grid.classList.toggle('pxgrid', cat === 'px'); grid.classList.toggle('own', cat === 'own');
+      if (cat === 'own') daily.emojiGrid(grid, insert);
+      else if (cat === 'px') {
         for (const k of PE) grid.appendChild(el('button', { title: `:${k}:`, 'aria-label': k, onclick: e => { insert(`:${k}: `); if (!e.shiftKey) closePop(); } }, el('img', { src: `/art/px-e-${k}.png`, alt: '' })));
       } else if (cat === ':-)') {
         for (const [k, v] of SMILEYS.filter(([k], i, a) => a.findIndex(x => x[1] === SMILEY_MAP[k]) === i)) {
@@ -397,6 +399,7 @@
     }
     for (const c of cats) tabs.appendChild(c === 'px'
       ? el('button', { title: 'Pixel stickers', 'data-cat': c, onclick: () => show(c) }, el('img', { src: '/art/px-e-dolphin.png', alt: 'Pixel', class: 'px-tabimg' }))
+      : c === 'own' ? el('button', { text: '⭐', title: 'Our own emoji', 'data-cat': c, onclick: () => show(c) })
       : c === 'react' ? el('button', { text: '👍', title: 'Reactions', 'data-cat': c, onclick: () => show(c) })
       : el('button', { text: c === ':-)' ? '😃' : c, title: c === ':-)' ? 'Classic smileys' : '', 'data-cat': c, onclick: () => show(c) }));
     if (!opts.react) { tabs.lastChild.style.fontSize = '12px'; tabs.lastChild.textContent = ':-)'; }
@@ -519,6 +522,7 @@
       S.peopleList = []; petTalk.clear(); drawChatPets(); S.freshRoom = true;
       d.history.forEach(m => { if (m.from && (!m.sys || m.sys === 'roll')) petTalk.set(lower(m.from), m.ts); });
       document.querySelectorAll('#rooms li').forEach(li => li.classList.toggle('on', li.dataset.room === S.room));
+      daily.enteredRoom(d);
     });
     on('msg', m => {
       if (m.room !== S.room) return;
@@ -526,11 +530,12 @@
       if (!m.sys && blocked(m.from)) return;
       addLine(m); petHears(m);
       if (m.from === S.me.name) return;
+      if (!m.sys) daily.liveLine($('log'), $('log').lastElementChild);
       const mode = roomNotify(m.room);
       if (m.sys === 'join') { if (mode === 'all') sfx('join'); }
       else if (m.sys === 'leave') { if (mode === 'all') sfx('leave'); }
-      else if (!m.sys && mentionsMe(m) && mode !== 'none') { sfx('mention'); if (document.hidden) bumpTitle(); if (window.aero) window.aero.notify('msg', `${m.from} mentioned you`, m.text || ''); }
-      else if (mode === 'all') { sfx('msg'); if (document.hidden) bumpTitle(); if (window.aero) window.aero.notify('msg', m.from, m.text || ''); }
+      else if (!m.sys && mentionsMe(m) && mode !== 'none') { sfx('mention'); if (document.hidden) bumpTitle(); daily.popup('alert', `${m.from} mentioned you`, m.text || ''); }
+      else if (mode === 'all') { sfx('msg'); if (document.hidden) bumpTitle(); if (S.settings.prefs.popRooms !== false) daily.popup('msg', `${m.from} in ${m.room}`, m.text || (m.pic ? 'sent a picture' : m.file ? 'sent ' + (m.file.kind === 'voice' ? 'a voice message' : m.file.name) : '')); }
       typers.delete(m.from); drawTyping();
     });
     on('people', d => { if (d.room === S.room) renderPeople(d.list); });
@@ -544,7 +549,7 @@
       sfx('mention');
       toast(`${d.from} mentioned you in ${d.room}: ${String(d.text || '').slice(0, 60)}`, { icon: '@', ms: 6000 });
       if (document.hidden) bumpTitle();
-      if (window.aero) window.aero.notify('msg', `${d.from} mentioned you in ${d.room}`, d.text || '');
+      daily.popup('alert', `${d.from} mentioned you in ${d.room}`, d.text || '', () => joinRoom(d.room));
     });
     on('buddies', d => onBuddies(d.list));
     on('friends', onFriends);
@@ -583,7 +588,10 @@
     });
     on('clearroom', d => { if (d.room === S.room) { $('log').innerHTML = ''; toast('The admin cleared this room’s chat.'); } });
     on('call', d => { if (voice && !blocked(d.from)) voice.onSignal(d); });
-    on('voice', d => { S.voiceLists[d.room] = d.list; drawVoiceBtn(); if (voice) voice.onVoice(d); });
+    on('voice', d => { S.voiceLists[d.room] = d.list; drawVoiceBtn(); if (voice) voice.onVoice(d); daily.onVoiceList(d); });
+    on('gcall', d => daily.onGcall(d));
+    on('dmseen', d => daily.onSeen(d));
+    on('emojis', d => { S.emojis = d.list || []; });
     on('vsig', d => { if (voice) voice.onVsig(d); });
     on('thread', d => { if (window.AeroDC && AeroDC.on) AeroDC.threadMsg(d); }); // Stage 33: a reply in a thread
     on('cats', d => { S.cats = d.cats || []; if (window.AeroDC && AeroDC.on) renderRooms(S.roomList || []); if (adminBody) drawAdmin(); });
@@ -620,7 +628,7 @@
       clearTimeout(saveT);
       S.settings = mergeSettings(d.settings);
       document.body.classList.toggle('nots', !S.settings.prefs.timestamps);
-      setMuteIcon(); drawFmt(); renderBuddies();
+      setMuteIcon(); drawFmt(); renderBuddies(); daily.simple();
       if (window.AeroDC) AeroDC.theme(S.settings.prefs.theme);
     });
     on('warned', d => {
@@ -673,6 +681,8 @@
     if (voice) voice.onHello(d);
     S.offset = d.now - Date.now();
     S.settings = mergeSettings(d.me.settings);
+    S.emojis = d.emojis || []; S.gifs = !!d.gifs; Object.assign(S.voiceLists, d.gvoice || {}); daily.simple(); // Stage 45
+    for (const w of dmWins.values()) w.load(); // after a lost connection: what came in meanwhile
     S.cats = d.cats || []; // Stage 33: channel categories
     S.shop = d.shop || {};
     S.petCat = d.petCat || null;
@@ -723,7 +733,7 @@
     atNames = m.sys ? null : [...(m.mentions || []), ...(m.atRoom ? ['room', 'everyone', 'here'] : [])];
     if (!m.sys && mentionsMe(m)) div.classList.add('mention-me');
     if (m.sys) {
-      div.classList.add('sys');
+      div.classList.add('sys'); div.dataset.sys = m.sys; div._m = m;
       if (m.sys === 'roll') div.classList.add('roll');
       if (m.sys === 'galaxy') div.classList.add('galaxy');
       if (m.sys === 'galaxy' && m.breaking) div.classList.add('breaking');
@@ -750,6 +760,7 @@
       who.style.color = role ? ROLE_COLOR[role] : (m.style && m.style.color) || '#1565c0';
       if (m.poll) div.append(who, pollBox(m, null));
       else if (m.pic) div.append(who, picEl(m.pic));
+      else if (m.file) div.append(who, daily.fileEl(m));
       else {
         const body = el('span', { class: 'msg-body' });
         applyStyle(body, m.style);
@@ -818,7 +829,7 @@
   }
   const mentionsMe = m => !!S.me && lower(m.from || '') !== lower(S.me.name) && (!!m.atRoom || (m.mentions || []).some(n => lower(n) === lower(S.me.name)));
   const roomNotifyRaw = room => (S.settings && S.settings.roomNotify && S.settings.roomNotify[lower(room)]) || 'all';
-  const roomNotify = room => roomNotifyRaw(room) === 'phone' ? 'all' : roomNotifyRaw(room); // 'phone': all messages, and a push to my phone while I'm away (the server sends it)
+  const roomNotify = room => ['phone', 'pc'].includes(roomNotifyRaw(room)) ? 'all' : roomNotifyRaw(room); // 'all' also reaches my phone while I'm away (the server sends it); 'pc': not my phone. 'phone' is what 'all' does now, from before
   function setRoomNotify(room, mode) {
     S.settings.roomNotify = S.settings.roomNotify || {};
     if (mode === 'all') delete S.settings.roomNotify[lower(room)]; else S.settings.roomNotify[lower(room)] = mode;
@@ -1339,32 +1350,44 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { unread = 0; document.title = 'AeroChat'; if (window.aero) window.aero.unread(0); } });
 
   // ---------- formatting bar ----------
+  // in a room: pictures, videos and any other file; in a DM sendDmFile does the same
+  function roomFiles(files) {
+    if (!S.room) return;
+    const reply = S.reply && S.reply.id; if (reply) endReply(S, $('replyBar'));
+    for (const f of files) isPic(f) ? sendPic(f, { room: S.room }, $('roomUps'), reply) : daily.sendFile(f, { room: S.room }, $('roomUps'), { reply });
+  }
   function drawFmt() {
     const st = S.settings.style;
     const bar = $('fmtBar'); bar.innerHTML = '';
-    const fontSel = el('select', { title: 'Font' }, FONTS.map(f => el('option', { value: f, text: f, style: { fontFamily: f } })));
+    const fontSel = el('select', { class: 'deco', title: 'Font' }, FONTS.map(f => el('option', { value: f, text: f, style: { fontFamily: f } })));
     fontSel.value = st.font;
     fontSel.onchange = () => { st.font = fontSel.value; styleChanged(); };
-    const sizeSel = el('select', { title: 'Size' }, Object.entries({ s: 'Small', m: 'Normal', l: 'Large', xl: 'Huge' }).map(([v, t]) => el('option', { value: v, text: t })));
+    const sizeSel = el('select', { class: 'deco', title: 'Size' }, Object.entries({ s: 'Small', m: 'Normal', l: 'Large', xl: 'Huge' }).map(([v, t]) => el('option', { value: v, text: t })));
     sizeSel.value = st.size;
     sizeSel.onchange = () => { st.size = sizeSel.value; styleChanged(); };
     const tog = (k, label, css) => {
-      const b = el('button', { class: 'fbtn' + (st[k] ? ' on' : ''), title: { b: 'Bold', i: 'Italic', u: 'Underline' }[k] }, el('span', { text: label, style: css }));
+      const b = el('button', { class: 'fbtn deco' + (st[k] ? ' on' : ''), title: { b: 'Bold', i: 'Italic', u: 'Underline' }[k] }, el('span', { text: label, style: css }));
       b.onclick = () => { st[k] = !st[k]; b.classList.toggle('on', st[k]); styleChanged(); };
       return b;
     };
-    const colorBtn = el('button', { class: 'fbtn', title: 'Text color', 'data-pop': '' }, el('span', { class: 'sw', style: { background: st.color } }));
+    const colorBtn = el('button', { class: 'fbtn deco', title: 'Text color', 'data-pop': '' }, el('span', { class: 'sw', style: { background: st.color } }));
     colorBtn.onclick = () => colorPicker(colorBtn, TEXT_COLORS, st.color, c => { st.color = c; drawFmt(); styleChanged(); });
-    const bgBtn = el('button', { class: 'fbtn', title: 'Highlight', 'data-pop': '' }, el('span', { text: '🖍' }), el('span', { class: 'sw' + (st.bg ? '' : ' none'), style: st.bg ? { background: st.bg, marginLeft: '3px' } : { marginLeft: '3px' } }));
+    const bgBtn = el('button', { class: 'fbtn deco', title: 'Highlight', 'data-pop': '' }, el('span', { text: '🖍' }), el('span', { class: 'sw' + (st.bg ? '' : ' none'), style: st.bg ? { background: st.bg, marginLeft: '3px' } : { marginLeft: '3px' } }));
     bgBtn.onclick = () => colorPicker(bgBtn, BG_COLORS, st.bg, c => { st.bg = c; drawFmt(); styleChanged(); });
     const emojiBtn = el('button', { class: 'fbtn', title: 'Emoji', 'data-pop': '' , text: '😊' });
     emojiBtn.onclick = () => emojiPicker(emojiBtn, t => insertAt($('msgIn'), t));
-    const rollBtn = el('button', { class: 'fbtn', title: 'Roll dice (//roll)', text: '🎲', onclick: () => api('say', { text: '//roll' }) });
+    const rollBtn = el('button', { class: 'fbtn deco', title: 'Roll dice (//roll)', text: '🎲', onclick: () => api('say', { text: '//roll' }) });
     const picIn = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', multiple: true, style: { display: 'none' } });
     picIn.onchange = () => { roomPics([...picIn.files]); picIn.value = ''; };
+    const fileIn = el('input', { type: 'file', multiple: true, style: { display: 'none' } });
+    fileIn.onchange = () => { roomFiles([...fileIn.files]); fileIn.value = ''; };
+    const fileBtn = el('button', { class: 'fbtn', title: 'File: a video or any other file (up to 500 MB)', text: '📎', onclick: () => fileIn.click() });
+    const micBtn = el('button', { class: 'fbtn rec-btn', title: 'Voice: record a voice message', text: '🎤', onclick: () => { const reply = S.reply && S.reply.id; if (reply) endReply(S, $('replyBar')); daily.record({ room: S.room }, $('roomUps'), reply); } });
+    const gifBtn = S.gifs ? el('button', { class: 'fbtn', title: 'GIF', text: 'GIF', 'data-pop': '' }) : ''; if (gifBtn) gifBtn.onclick = () => daily.gifPicker(gifBtn, { room: S.room }, $('roomUps'));
     const picBtn = el('button', { class: 'fbtn', title: 'Send a picture (or paste one, or drop it on the chat)', text: '🖼', onclick: () => picIn.click() });
     bar.append(fontSel, sizeSel, el('span', { class: 'sep' }), tog('b', 'B', { fontWeight: 700 }), tog('i', 'I', { fontStyle: 'italic', fontFamily: 'Georgia' }), tog('u', 'U', { textDecoration: 'underline' }),
-      el('span', { class: 'sep' }), colorBtn, bgBtn, el('span', { class: 'sep' }), emojiBtn, picBtn, rollBtn, picIn);
+      el('span', { class: 'sep' }), colorBtn, bgBtn, el('span', { class: 'sep' }), emojiBtn, ...(gifBtn ? [gifBtn] : []), picBtn, fileBtn, micBtn, rollBtn, picIn, fileIn);
+    for (const n of bar.querySelectorAll('.sep')) n.classList.add('deco');
     previewStyle();
   }
   function previewStyle() {
@@ -1389,7 +1412,7 @@
     if (S.status === 'away' && S.settings.prefs.autoBack) setStatus('available');
     const reply = S.reply && S.reply.id;
     endReply(S, $('replyBar'));
-    api('say', { text: t, style: S.settings.style, reply });
+    daily.say(t, reply);
   }
   async function command(t) {
     const [cmd, ...rest] = t.slice(1).split(' ');
@@ -1492,8 +1515,7 @@
       if (e.defaultPrevented || !e.dataTransfer.files.length) return;
       e.preventDefault(); lw.classList.remove('pic-drop');
       const f = [...e.dataTransfer.files];
-      if (f.some(x => !isPic(x))) toast('Only pictures can go in a room (PNG, JPEG, GIF or WebP, up to 10 MB). Send other files in a DM.', { err: true });
-      roomPics(f.filter(isPic));
+      roomFiles(f);
     }); }
   $('lockBtn').onclick = () => { S.lockNew = !S.lockNew; $('lockBtn').classList.toggle('on', S.lockNew); };
   $('newRoom').onsubmit = e => {
@@ -1501,7 +1523,7 @@
     const r = $('newRoomIn').value.trim();
     if (!r) return;
     api('room', { room: r, private: S.lockNew }).then(res => {
-      if (res.ok && S.lockNew) toast(`Private room made. Only people you invite (or who know the name) can join.`);
+      if (res.ok && S.lockNew) toast(`Private room made. Only people you invite can see it or come in.`);
     });
     $('newRoomIn').value = '';
   };
@@ -1610,7 +1632,7 @@
         toast(`🐾 Buddy Pounce: ${p.name} ${what}!`, { ms: 6000 });
       }
       if (po.openIM && isFriendN(p.name)) openDM(p.name);
-      if (window.aero) window.aero.notify('alert', 'Buddy Pounce', `${p.name} ${what}!`);
+      daily.popup('alert', 'Buddy Pounce', `${p.name} ${what}!`);
       if (!po.repeat) { S.settings.pounces.splice(S.settings.pounces.indexOf(po), 1); changed = true; }
     }
     if (changed) saveSettings();
@@ -1632,13 +1654,14 @@
     if (reason !== null) adminAct('ban', { name, reason });
   }
   function roomMenu(r, x, y) {
-    const mode = roomNotifyRaw(r.name), tick = m => mode === m ? '✓' : '';
+    const raw = roomNotifyRaw(r.name), mode = raw === 'phone' ? 'all' : raw, tick = m => mode === m ? '✓' : '';
     const items = [
-      { icon: tick('phone'), label: 'Notify: All messages, also on my phone', click: () => { setRoomNotify(r.name, 'phone'); toast('You’ll get a phone notification for this room while you’re away, at most one every 5 minutes. Turn on notifications in the phone app first (Preferences > Sounds).', { ms: 8000 }); } },
-      { icon: tick('all'), label: 'Notify: All messages', click: () => setRoomNotify(r.name, 'all') },
+      { icon: tick('all'), label: 'Notify: All messages, also on my phone', click: () => { setRoomNotify(r.name, 'all'); toast('Your phone buzzes for this room while you’re away, at most once a minute. Turn on notifications in the phone app first (Preferences > Sounds).', { ms: 8000 }); } },
+      { icon: tick('pc'), label: 'Notify: All messages, not on my phone', click: () => setRoomNotify(r.name, 'pc') },
       { icon: tick('mentions'), label: 'Notify: Only @mentions', click: () => setRoomNotify(r.name, 'mentions') },
       { icon: tick('none'), label: 'Notify: Nothing', click: () => setRoomNotify(r.name, 'none') },
     ];
+    items.push(...daily.roomItems(r));
     if (S.me && S.me.admin) items.push('-', ...roomAdminItems(r.name));
     menu(items, x, y);
   }
@@ -1745,13 +1768,13 @@
       sfx('im');
       if (d.note.kind === 'request') toast(`🤝 ${d.note.name} wants to be your friend. Accept in your buddy list.`, { ms: 7000 });
       else toast(`🤝 ${d.note.name} accepted your friend request! Click them under Friends to DM.`, { ms: 7000 });
-      if (window.aero) window.aero.notify('im', d.note.name, d.note.kind === 'request' ? 'sent you a friend request' : 'accepted your friend request');
+      daily.popup('im', d.note.name, d.note.kind === 'request' ? 'sent you a friend request' : 'accepted your friend request');
     }
   }
   async function saveDmFile(f) {
     const url = `/dmfile/${f.id}?s=${encodeURIComponent(S.session)}`;
     const r = await fetch(url + '&check=1').catch(() => null);
-    if (!r || !r.ok) return toast('That file was removed. The server keeps files for 24 hours.', { err: true });
+    if (!r || !r.ok) return toast('That file was removed. The server keeps files for 3 months.', { err: true });
     const a = el('a', { href: url, download: f.name });
     document.body.appendChild(a); a.click(); a.remove();
   }
@@ -1803,7 +1826,7 @@
     }
     try {
       const r = await fetch(`/dmfile/${f.id}?s=${encodeURIComponent(S.session)}`);
-      if (!r.ok) throw new Error('That file was removed. The server keeps files for 24 hours.');
+      if (!r.ok) throw new Error('That file was removed. The server keeps files for 3 months.');
       const lib = await loadPdfLib();
       doc = await lib.getDocument({ data: new Uint8Array(await r.arrayBuffer()), isEvalSupported: false }).promise;
       info.textContent = `${doc.numPages} page${doc.numPages === 1 ? '' : 's'}`;
@@ -1823,10 +1846,7 @@
     const who = el('span', { class: 'who' }, m.from, el('span', { class: 'colon', text: ': ' }));
     who.style.color = (m.style && m.style.color) || (mine ? '#1565c0' : '#c2185b');
     div.append(pic, who);
-    if (m.file) div.appendChild(el('span', { class: 'dm-file' }, '📎', el('b', { text: m.file.name }), el('span', { class: 'sz', text: fmtSize(m.file.size) }),
-      ...(Date.now() - m.ts > 86400000 ? [el('span', { class: 'sz file-gone', text: 'removed after 24 hours' })] : [
-        /\.pdf$/i.test(m.file.name) ? el('button', { class: 'btn tiny silver', text: 'View', title: 'Open this PDF here', onclick: () => viewPdf(m.file) }) : '',
-        el('button', { class: 'btn tiny silver', text: 'Save', title: 'Download this file. The server keeps it for 24 hours', onclick: () => saveDmFile(m.file) })])));
+    if (m.file) div.appendChild(daily.fileEl(m));
     else if (m.call) div.appendChild(callLine(m, mine, withName));
     else if (m.pic) div.appendChild(picEl(m.pic));
     else if (m.poll) div.appendChild(pollBox(m, withName));
@@ -1846,7 +1866,7 @@
   const dayLine = ts => el('div', { class: 'dm-day' }, el('span', { text: fmtDate(ts) }));
   // ---------- ChrisChat: pictures in rooms, DMs and groups (POST /pic, GET /pic/<id>) ----------
   const PIC_TYPES = /^image\/(png|jpeg|gif|webp)$/, PIC_MAX = 10 * 1024 * 1024;
-  const isPic = f => f && PIC_TYPES.test(f.type) && f.size > 0 && f.size <= PIC_MAX;
+  const isPic = f => f && PIC_TYPES.test(f.type) && f.size > 0 && f.size <= (f.type === 'image/gif' ? PIC_MAX : 60 * 1024 * 1024); // big photos are made smaller first (daily.js)
   const picUrl = p => `/pic/${p.id}?s=${encodeURIComponent(S.session)}`;
   function picEl(p) {
     const box = el('span', { class: 'msg-body pic-body' });
@@ -1854,7 +1874,7 @@
     const k = p.w && p.h ? Math.min(1, 280 / p.w, 220 / p.h) : 0;
     const img = el('img', { class: 'chat-pic', alt: 'Picture', title: 'Click to see it full size', loading: 'lazy', src: picUrl(p) });
     if (k) { img.width = Math.round(p.w * k); img.height = Math.round(p.h * k); }
-    img.onerror = () => box.replaceChildren(el('span', { class: 'pic-gone', text: '🖼 This picture was removed (pictures are kept for 24 hours).' }));
+    img.onerror = () => box.replaceChildren(el('span', { class: 'pic-gone', text: '🖼 This picture was removed (the server keeps them for a year, or less when it is full).' }));
     img.onclick = () => openPicView(p);
     box.appendChild(img);
     return box;
@@ -1881,8 +1901,9 @@
   // where: { room } or { to }; ups: the box for the progress row; onOld: what to do on a server without /pic (404)
   async function sendPic(file, where, ups, reply, onOld) {
     if (!file.size) return toast(`${file.name || 'That picture'} is empty.`, { err: true });
-    if (file.size > PIC_MAX) return toast(`${file.name || 'That picture'} is over 10 MB.`, { err: true });
     if (!PIC_TYPES.test(file.type)) return toast('Pictures can be PNG, JPEG, GIF or WebP.', { err: true });
+    file = await daily.shrink(file);
+    if (file.size > PIC_MAX) return toast(`${file.name || 'That picture'} is over 10 MB.`, { err: true });
     const [w, h] = await picSize(file), enc = encodeURIComponent;
     const bar = el('i'), pct = el('span', { class: 'sz', text: '0%' }), cancel = el('button', { class: 'btn tiny silver', text: 'Cancel' });
     const row = el('div', { class: 'dm-up' }, el('span', { text: `🖼 ${file.name || 'Picture'}` }), el('span', { class: 'dm-bar' }, bar), pct, cancel);
@@ -1918,22 +1939,7 @@
       return sendPic(file, { to: w.name }, w.ups, reply, () => sendDmFile(w, file, true));
     }
     if (!convOpen(w.name)) return toast(isGroupN(w.name) ? 'You’re not in that group anymore.' : 'You can only send files to friends.', { err: true });
-    if (!file.size) return toast(`${file.name} is empty.`, { err: true });
-    if (file.size > 500 * 1024 * 1024) return toast(`${file.name} is over 500 MB.`, { err: true });
-    const enc = encodeURIComponent;
-    const bar = el('i'), pct = el('span', { class: 'sz', text: '0%' }), cancel = el('button', { class: 'btn tiny silver', text: 'Cancel' });
-    const row = el('div', { class: 'dm-up' }, el('span', { text: `📤 ${file.name}` }), el('span', { class: 'dm-bar' }, bar), pct, cancel);
-    w.ups.appendChild(row);
-    const x = new XMLHttpRequest();
-    x.open('POST', `/dmfile?s=${enc(S.session)}&to=${enc(w.name)}&name=${enc(file.name)}`);
-    x.upload.onprogress = e => { if (e.lengthComputable) { const p = Math.round(e.loaded / e.total * 100); bar.style.width = p + '%'; pct.textContent = p + '%'; } };
-    x.onload = () => {
-      row.remove();
-      if (x.status !== 200) { let m = 'Could not send the file.'; try { m = JSON.parse(x.responseText).error || m; } catch { /* not json */ } toast(m, { err: true }); }
-    };
-    x.onerror = () => { row.remove(); toast(`${file.name} did not send (connection lost).`, { err: true }); };
-    cancel.onclick = () => { x.abort(); row.remove(); };
-    x.send(file);
+    daily.sendFile(file, { to: w.name }, w.ups);
   }
   function openDM(name) {
     if (window.AeroDC && AeroDC.on && !AeroDC.opening) return AeroDC.dm(name); // Stage 33: DMs open in the middle of the new layout
@@ -1952,7 +1958,9 @@
     const fileIn = el('input', { type: 'file', multiple: true, style: { display: 'none' } });
     const clip = el('button', { type: 'button', class: 'fbtn', title: 'File', text: '📎', onclick: () => fileIn.click() });
     const sendBtn = el('button', { class: 'btn small green', text: 'Send' });
-    const form = el('form', {}, emoji, clip, input, sendBtn, fileIn);
+    const mic = el('button', { type: 'button', class: 'fbtn rec-btn', title: 'Voice: record a voice message', text: '🎤', onclick: () => { const reply = obj.reply && obj.reply.id; if (reply) endReply(obj, replyBar); daily.record({ to: obj.name }, ups, reply); } });
+    const gif = S.gifs ? el('button', { type: 'button', class: 'fbtn', title: 'GIF', text: 'GIF', 'data-pop': '' }) : ''; if (gif) gif.onclick = () => daily.gifPicker(gif, { to: obj.name }, ups);
+    const form = el('form', {}, emoji, clip, ...(gif ? [gif] : []), mic, input, sendBtn, fileIn);
     const replyBar = el('div', { class: 'reply-bar' });
     w.append(head, log, ups, replyBar, form);
     input.addEventListener('keydown', e => { if (e.key === 'Escape' && obj.reply) { e.stopPropagation(); endReply(obj, replyBar); } });
@@ -1969,12 +1977,12 @@
           head.append(backBtn(), el('span', { class: 'grp-ic big', text: '👥' }),
             el('div', { class: 'who-text' }, el('span', { class: 'nm', text: g ? groupTitle(g) : 'Group chat' }),
               el('span', { class: 'sub grp-members', text: g ? g.members.join(', ') : 'You’re not in this group: history only' })),
-            el('div', { class: 'im-tools', style: { marginLeft: 'auto' } },
+            el('div', { class: 'im-tools', style: { marginLeft: 'auto' } }, ...(g ? daily.groupButtons(k) : []),
               el('button', { class: 'fbtn', title: 'Search: find messages in this chat', text: '🔍', onclick: () => openSearch(k) }),
               g ? el('button', { class: 'fbtn', title: 'Add: a friend to the group', text: '＋', 'data-pop': '', onclick: e => groupAddMenu(g, e) }) : null,
               g ? el('button', { class: 'fbtn', title: 'Rename: change the group name', text: '✎', onclick: () => groupRename(g) }) : null,
               g ? el('button', { class: 'fbtn', title: 'Leave: quit the group', text: '🚪', 'data-pop': '', onclick: e => groupLeave(g, e) }) : null));
-          for (const c of [input, sendBtn, clip, emoji]) c.disabled = !g;
+          for (const c of [input, sendBtn, clip, emoji, mic]) c.disabled = !g;
           input.placeholder = g ? 'Message the group… (/poll Question | a | b)' : 'You’re not in this group';
           return;
         }
@@ -1993,7 +2001,7 @@
               { icon: '🔍', label: 'Search this chat', click: () => openSearch(name) }, { icon: 'ℹ️', label: 'Get Info', click: () => openInfo(name) },
               '-', { icon: '⚠️', label: 'Warn', click: () => warn(name) }, { icon: blocked(name) ? '✅' : '🚫', label: blocked(name) ? 'Unblock' : 'Block', click: () => toggleBlock(name) }], e.clientX, e.clientY); } }, el('span', { class: 'dm-dots', text: '⋮' }))));
         head.querySelector('.who-text').onclick = () => openInfo(name); // like WhatsApp: the name opens the profile
-        for (const c of [input, sendBtn, clip, emoji]) c.disabled = !fr;
+        for (const c of [input, sendBtn, clip, emoji, mic]) c.disabled = !fr;
         input.placeholder = fr ? 'Message…' : 'You’re not friends anymore';
       },
       showTyping() { // under the name, where the status is
@@ -2003,10 +2011,12 @@
       render(keep) {
         const h0 = log.scrollHeight, t0 = log.scrollTop;
         log.innerHTML = '';
-        if (obj.more) log.appendChild(el('button', { class: 'btn tiny silver dm-more', text: 'Show older messages', onclick: () => obj.load(obj.msgs[0].id) }));
+        if (obj.more) log.appendChild(el('button', { class: 'btn tiny silver dm-more', text: 'Show older messages', onclick: () => obj.load(obj.msgs[0]) }));
         if (!obj.msgs.length) log.appendChild(el('div', { class: 'note dm-start', text: grp ? 'This is the start of the group chat. Messages and files are saved here.' : `This is the start of your DMs with ${name}. Messages and files are saved here.` }));
         let prev = null;
         for (const m of obj.msgs) { if (!prev || dayKeyOf(prev.ts) !== dayKeyOf(m.ts)) log.appendChild(dayLine(m.ts)); log.appendChild(dmLine(m, obj.name)); prev = m; }
+        daily.drawSeen(obj);
+        const fresh = obj.fresh && log.querySelector(`.line[data-id="${CSS.escape(obj.fresh)}"]`); if (fresh) daily.markBefore(log, fresh);
         log.scrollTop = keep ? log.scrollHeight - h0 + t0 : log.scrollHeight;
       },
       add(m) {
@@ -2016,18 +2026,29 @@
         obj.msgs.push(m);
         const start = log.querySelector('.dm-start'); if (start) start.remove();
         if (!last || dayKeyOf(last.ts) !== dayKeyOf(m.ts)) log.appendChild(dayLine(m.ts));
-        log.appendChild(dmLine(m, obj.name));
+        const line = log.appendChild(dmLine(m, obj.name));
+        if (lower(m.from) === lower(S.me.name)) { daily.clearLine(log); obj.fresh = null; } else if (!m.sys) daily.liveLine(log, line, obj);
+        daily.drawSeen(obj);
         if (stick) log.scrollTop = log.scrollHeight;
       },
-      async load(before) {
-        const r = await api('dmhist', before ? { with: name, before } : { with: name }, { quiet: !!before });
+      wasRead() {
+        if (S.friends.unread[name]) { delete S.friends.unread[name]; renderBuddies(); }
+        if (grp && groupOf(k) && groupOf(k).unread) { groupOf(k).unread = 0; renderBuddies(); }
+      },
+      async load(before) { // before: the oldest message here. peek: the window opened by itself, so this doesn't count as reading
+        const peek = !before && !daily.attentive();
+        const r = await api('dmhist', before ? { with: name, before: before.id, ts: before.ts } : { with: name, peek }, { quiet: !!before });
         if (!r.ok) return;
+        if (!before) {
+          obj.seen = r.body.seen || {};
+          let n = r.body.unread || 0; if (n) for (const m of [...r.body.list].reverse()) { if (m.sys || lower(m.from) === lower(S.me.name) || (m.call && !m.call.missed)) continue; obj.fresh = m.id; if (--n <= 0) break; }
+          if (peek) daily.readDM(name);
+        }
         const ids = new Set(obj.msgs.map(m => m.id));
         obj.msgs = [...r.body.list.filter(m => !ids.has(m.id)), ...obj.msgs].sort((a, b) => a.ts - b.ts);
         obj.more = r.body.more;
         obj.render(!!before);
-        if (!before && S.friends.unread[name]) { delete S.friends.unread[name]; renderBuddies(); }
-        if (!before && grp && groupOf(k) && groupOf(k).unread) { groupOf(k).unread = 0; renderBuddies(); }
+        if (!before && !peek) obj.wasRead();
       },
     };
     fileIn.onchange = () => { [...fileIn.files].forEach(f => sendDmFile(obj, f)); fileIn.value = ''; };
@@ -2042,8 +2063,9 @@
       input.value = '';
       if (/^\/poll\s/i.test(t)) { const r = await api('poll', { with: name, text: t.replace(/^\/poll\s+/i, '') }); if (!r.ok) input.value = t; return; }
       if (S.status === 'away' && S.settings.prefs.autoBack) setStatus('available');
-      const r = await api('dm', { to: name, text: t, style: S.settings.style, reply: obj.reply && obj.reply.id });
-      if (!r.ok) input.value = t; else endReply(obj, replyBar);
+      const cid = obj.failed && obj.failed.t === t ? obj.failed.cid : daily.cid(); // the same words sent again after a lost connection: the server takes them once
+      const r = await api('dm', { to: name, text: t, style: S.settings.style, reply: obj.reply && obj.reply.id, cid }, { ms: 15000 });
+      if (!r.ok) { obj.failed = { t, cid }; input.value = input.value.trim() ? t + ' ' + input.value : t; } else { obj.failed = null; endReply(obj, replyBar); }
     };
     obj.refreshHead();
     obj.render();
@@ -2051,7 +2073,6 @@
     obj.load();
     return obj;
   }
-  let dmReadT = null;
   function onDM(m) {
     const mine = lower(m.from) === lower(S.me.name);
     if (!mine && blocked(m.from)) return;
@@ -2060,7 +2081,7 @@
       if (isGroupN(m.with)) { const g = groupOf(m.with); if (g) g.unread = (g.unread || 0) + 1; } else S.friends.unread[m.with] = (S.friends.unread[m.with] || 0) + 1;
       sfx('im'); renderBuddies();
       if (document.hidden) bumpTitle();
-      if (window.aero) window.aero.notify('im', m.from, m.call ? `Missed ${m.call.video ? 'video' : 'voice'} call` : m.file ? `sent a file: ${m.file.name}` : m.pic ? 'sent a picture' : m.text);
+      daily.popup('im', m.from, m.call ? `Missed ${m.call.video ? 'video' : 'voice'} call` : m.file ? (m.file.kind === 'voice' ? 'sent a voice message' : `sent a file: ${m.file.name}`) : m.pic ? 'sent a picture' : m.text, () => openDM(m.with));
       return;
     }
     if (m.call && !m.call.missed) { const w = dmWins.get(lower(m.with)); if (w) w.add(m); return; } // a call that was answered: just a line in the chat
@@ -2070,10 +2091,8 @@
     if (!mine) {
       sfx('im'); flashWin(w.el);
       if (document.hidden) bumpTitle();
-      if (window.aero) window.aero.notify('im', m.from, m.call ? `Missed ${m.call.video ? 'video' : 'voice'} call` : m.file ? `sent a file: ${m.file.name}` : m.pic ? 'sent a picture' : m.text);
-      const read = () => api('dmread', { with: m.with }, { quiet: true });
-      if (document.hidden) document.addEventListener('visibilitychange', read, { once: true }); // not seen yet: it stays unread on my other devices
-      else { clearTimeout(dmReadT); dmReadT = setTimeout(read, 800); }
+      daily.popup('im', m.from, m.call ? `Missed ${m.call.video ? 'video' : 'voice'} call` : m.file ? (m.file.kind === 'voice' ? 'sent a voice message' : `sent a file: ${m.file.name}`) : m.pic ? 'sent a picture' : m.text, () => openDM(m.with));
+      daily.readDM(w.name); // read once somebody is really looking; until then it stays unread on my other devices, and my phone gets it
     }
   }
   window.AeroDCHooks = { S, api, renderRooms, renderPeople, richText, fmtTime, isFriendN, openDM, talkTo, openInfo, dmWins, iconEl, stateOf, subLine, groupOf, groupTitle, isGroupN, lower, fmtDate }; // Stage 33: what dc.js needs from the page
@@ -2192,11 +2211,12 @@
 
   function openInvite() {
     const people = [...S.online.values()].filter(p => lower(p.name) !== lower(S.me.name) && !blocked(p.name));
+    if (S.roomPrivate) for (const n of S.friends.friends) if (!S.online.has(lower(n)) && !blocked(n)) people.push({ name: n, icon: S.iconCache[lower(n)], off: true }); // a private room: friends who aren't on can be let in too
     const { el: w, existed } = makeWindow('invite', { title: `Invite to ${S.room}`, width: 340, height: 420 });
     if (existed) return;
     const list = el('div', { class: 'card-list' });
     for (const p of people.sort((a, b) => (inGroups(b.name) - inGroups(a.name)) || a.name.localeCompare(b.name))) {
-      list.appendChild(el('label', { class: 'card pick' }, el('input', { type: 'checkbox', value: p.name }), iconEl(p.icon, p.name, 24), el('span', { class: 'grow', text: p.name + (p.room === S.room ? ' (here)' : '') })));
+      list.appendChild(el('label', { class: 'card pick' }, el('input', { type: 'checkbox', value: p.name }), iconEl(p.icon, p.name, 24), el('span', { class: 'grow', text: p.name + (p.room === S.room ? ' (here)' : p.off ? ' (offline)' : '') })));
     }
     if (!people.length) list.appendChild(el('div', { class: 'note', text: 'Nobody else is online right now.' }));
     const msg = el('input', { type: 'text', maxlength: 140, placeholder: 'Message (optional)', style: { width: '100%' } });
@@ -2213,7 +2233,7 @@
   function onInvite(d) {
     if (blocked(d.from)) return;
     sfx('alert');
-    if (window.aero) window.aero.notify('alert', `Chat invitation from ${d.from}`, d.message || `Join ${d.room}`);
+    daily.popup('alert', `Chat invitation from ${d.from}`, d.message || `Join ${d.room}`);
     const { el: w } = makeWindow('inv:' + Math.random(), { title: 'Chat Invitation', width: 330, height: 250, x: innerWidth / 2 - 165, y: innerHeight / 3 });
     flashWin(w);
     const p = S.online.get(lower(d.from));
@@ -2326,6 +2346,7 @@
           el('button', { class: 'btn tiny silver', text: '▶ Play', onclick: () => SFX[k]() })));
       }
       p.appendChild(el('label', { class: 'check', style: { marginTop: '10px' } }, el('input', { type: 'checkbox', checked: S.settings.prefs.muted, onchange: e => { S.settings.prefs.muted = e.target.checked; setMuteIcon(); saveSettings(); } }), 'Mute all sounds'));
+      daily.popPane(p);
     }
     // Phone notifications (Stage 38): only on the phone app
     if (document.documentElement.classList.contains('phone') && window.AeroPush) {
@@ -2334,7 +2355,7 @@
         const st = await AeroPush.status();
         b.style.display = st === 'unsupported' || st === 'install' || st === 'denied' ? 'none' : '';
         b.textContent = st === 'on' ? '🔔 Notifications are on: turn off' : '🔔 Turn on notifications';
-        note.textContent = { on: 'You get a notification for new DMs, calls, @mentions, friend requests and raids on your colonies while you are away.', off: 'Get a notification for new DMs, calls, @mentions, friend requests and raids on your colonies while you are away.', denied: 'Notifications are blocked for AeroChat. Turn them on in your phone’s Settings.', install: 'On iPhone, add AeroChat to your Home Screen first (Share, then Add to Home Screen), then open it from there.', unsupported: 'This phone or browser can’t get notifications from AeroChat.' }[st];
+        note.textContent = { on: 'You get a notification for new DMs and room messages, calls, @mentions, friend requests and raids on your colonies while you are away.', off: 'Get a notification for new DMs and room messages, calls, @mentions, friend requests and raids on your colonies while you are away.', denied: 'Notifications are blocked for AeroChat. Turn them on in your phone’s Settings.', install: 'On iPhone, add AeroChat to your Home Screen first (Share, then Add to Home Screen), then open it from there.', unsupported: 'This phone or browser can’t get notifications from AeroChat.' }[st];
       };
       b.onclick = async () => { b.disabled = true; try { (await AeroPush.status()) === 'on' ? await AeroPush.disable() : await AeroPush.enable(); } catch (e) { toast('Could not change notifications: ' + e.message, { err: true }); } b.disabled = false; upd(); };
       p.append(el('p', { class: 'hint', style: { marginTop: '14px' }, text: 'Phone notifications' }), note, b);
@@ -2382,6 +2403,7 @@
       draw();
       const n = el('input', { type: 'text', maxlength: 20, placeholder: 'Screen name', style: { flex: 1 } });
       p.append(el('p', { class: 'hint', text: 'Blocked members can’t DM or invite you, and you won’t see their messages in chat rooms. Use Invisible status to hide from everyone.' }),
+        el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', id: 'receiptsIn', checked: S.settings.prefs.receipts !== false, onchange: e => { S.settings.prefs.receipts = e.target.checked; saveSettings(); for (const w of dmWins.values()) daily.drawSeen(w); } }), 'Show when DMs were read (off: you don’t see it from others either)'),
         list, el('div', { class: 'row' }, n, el('button', { class: 'btn small red', text: 'Block', onclick: () => { const v = n.value.trim(); if (v && !blocked(v)) { toggleBlock(v); n.value = ''; draw(); } } })));
     }
     // General
@@ -2391,6 +2413,7 @@
       idleSel.value = S.settings.prefs.idleMinutes;
       idleSel.onchange = () => { S.settings.prefs.idleMinutes = Number(idleSel.value); saveSettings(); };
       p.append(
+        el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', id: 'simpleIn', checked: !!S.settings.prefs.simple, onchange: e => { S.settings.prefs.simple = e.target.checked; daily.simple(); saveSettings(); } }), 'Simple view: just the chat, without scenery, pets and text styles'),
         el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', checked: S.settings.prefs.timestamps, onchange: e => { S.settings.prefs.timestamps = e.target.checked; document.body.classList.toggle('nots', !e.target.checked); saveSettings(); } }), 'Show timestamps'),
         el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', id: 'petsInChatIn', checked: S.settings.prefs.petsInChat !== false, onchange: e => { S.settings.prefs.petsInChat = e.target.checked; drawChatPets(true); saveSettings(); } }), 'Show pets in chat'),
         ...(window.AeroExtrasPC ? [['pocket', 'Bubble Pocket: your pet on a little screen (on this device)'], ['player', 'Media player bar (on this computer)']].filter(([k]) => AeroExtrasPC.has(k)) : []).map(([k, t]) =>
@@ -3212,6 +3235,7 @@
     if (!r.ok) return;
     setEco(r.body.eco);
     if (!r.body.awarded) return;
+    if (S.settings.prefs.simple) return toast(`+${r.body.amount} Bubbles for signing on today.`, { icon: '🫧' });
     sfx('welcome');
     const { el: w } = makeWindow('daily', { title: 'Daily Sign-On Bonus', width: 300, height: 290, x: innerWidth / 2 - 150, y: innerHeight / 2 - 160 });
     const hab = el('div', { class: 'habitat', style: { height: '110px', cursor: 'default' } });
@@ -3480,7 +3504,9 @@
   };
 
   // ---------- voice calls (voice.js; 1-on-1, peer-to-peer) ----------
-  const voice = window.AeroVoice ? window.AeroVoice({ api, el, S, toast, tone, makeWindow, openDM, dmWins, isFriendN, iconEl, lower, onChange: () => drawVoiceBtn() }) : null;
+  const voice = window.AeroVoice ? window.AeroVoice({ api, el, S, toast, tone, makeWindow, openDM, dmWins, isFriendN, iconEl, lower, onChange: () => { drawVoiceBtn(); for (const w of dmWins.values()) if (isGroupN(w.name)) w.refreshHead(); }, popup: (...a) => daily.popup(...a), titleOf: r => isGroupN(r) ? convTitle(r) : r }) : null;
+  const daily = window.AeroDaily({ S, api, el, $, toast, lower, tone, makeWindow, sfx, showPop, closePop, menu, ask, dmWins, groupOf, groupTitle, convTitle, openDM, joinRoom, addLine, roomLine, blocked, fmtSize, saveSettings,
+    picSend: (f, where, ups) => sendPic(f, where, ups), voice: () => voice, save: { file: f => saveDmFile(f), view: f => viewPdf(f) } });
   // ---------- voice rooms: the 🎧 titlebar button joins this room's voice chat ----------
   function drawVoiceBtn() {
     const b = $('voiceBtn'); if (!b) return;

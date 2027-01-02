@@ -1,5 +1,5 @@
 // Messages that no longer fit in memory (server.js keeps the newest 1,000 a room and 2,000 a DM) go here instead of being thrown away:
-// <data>/archive/<chat>/<month>-<part>.gz, one message a line. Text only: files and pictures still go after 24 hours.
+// <data>/archive/<chat>/<month>-<part>.gz, one message a line. Pictures and files stay in their own folders; a line only names them.
 // All of it together stays under CAP; then the oldest months go first. A part stays small, so a search never needs much memory.
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
@@ -17,7 +17,7 @@ function all() { // every part of every chat
   let dirs = []; try { dirs = fs.readdirSync(root); } catch { return []; }
   return dirs.flatMap(d => parts(path.join(root, d)).map(f => ({ f: path.join(root, d, f), name: f, size: sizeOf(path.join(root, d, f)) })));
 }
-const slim = m => ({ id: m.id, from: m.from, ts: m.ts, ...(m.text ? { text: m.text } : {}), ...(m.poll ? { poll: { q: m.poll.q, opts: (m.poll.opts || []).map(o => ({ t: o.t })) } } : {}), ...(m.file ? { file: { name: m.file.name } } : {}), ...(m.pic ? { pic: {} } : {}) });
+const slim = m => ({ id: m.id, from: m.from, ts: m.ts, ...(m.text ? { text: m.text } : {}), ...(m.poll ? { poll: { q: m.poll.q, opts: (m.poll.opts || []).map(o => ({ t: o.t })) } } : {}), ...(m.file ? { file: m.file } : {}), ...(m.pic ? { pic: m.pic } : {}), ...(m.reply ? { reply: m.reply } : {}) });
 
 // Keeps these messages. Throws when the disk says no: the caller then holds on to them.
 function add(kind, key, list) {
@@ -49,4 +49,5 @@ async function each(kind, key, { after = 0, before = Infinity }, fn) {
   }
 }
 function drop(kind, key) { fs.rmSync(dirOf(kind, key), { recursive: true, force: true }); total = null; } // the chat was cleared or deleted: so is its past
-module.exports = { init, add, each, drop, LIMITS, _dirOf: dirOf, _parts: parts };
+const has = (kind, key) => parts(dirOf(kind, key)).length > 0;
+module.exports = { init, add, each, has, drop, LIMITS, _dirOf: dirOf, _parts: parts };

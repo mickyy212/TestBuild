@@ -40,10 +40,10 @@ let pushes = 0; http.createServer((q, r) => { q.resume(); q.on('end', () => { pu
   const e = crypto.createECDH('prime256v1'); e.generateKeys();
   const reg = await api(back.s, 'push', { act: 'on', sub: { endpoint: 'http://127.0.0.1:8868/x', keys: { p256dh: e.getPublicKey().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') } } });
   await back.off(); await api(boss.s, 'room', { room: 'Music' });
-  await api(boss.s, 'say', { text: 'a' }); await wait(200); check('no push unless asked for', reg.code === 204 && pushes === 0, [reg, pushes]);
-  A.settings.roomNotify = { music: 'phone' };
+  A.settings = A.settings || {}; A.settings.roomNotify = { music: 'pc' }; await api(boss.s, 'say', { text: 'a' }); await wait(200); check('no push for a room set to "not on my phone"', reg.code === 204 && pushes === 0, [reg, pushes]);
+  A.settings.roomNotify = {};
   await api(boss.s, 'say', { text: 'b' }); await api(boss.s, 'say', { text: 'c' }); await wait(300);
-  check('asked for it: one push, not one per message', pushes === 1, pushes);
+  check('a room pushes without being asked, once and not for each message', pushes === 1, pushes);
   A.settings.roomNotify = { music: 'none' }; await api(boss.s, 'say', { text: 'hey @Ann' }); await wait(300);
   check('a silenced room doesn’t push @mentions either', pushes === 1, pushes);
   // event nights

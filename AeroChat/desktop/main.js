@@ -103,10 +103,10 @@ function createWindow() {
   });
   // Screen sharing: the page shows its own picker (aero:sources), names the pick (aero:pick), then asks for the screen.
   win.webContents.session.setDisplayMediaRequestHandler(async (_req, cb) => {
-    const id = pickedSource; pickedSource = null;
+    const id = pickedSource, sound = pickedSound; pickedSource = null; pickedSound = false;
     try {
       const src = id && (await desktopCapturer.getSources({ types: ['screen', 'window'] })).find(x => x.id === id);
-      if (src) return cb({ video: src });
+      if (src) return cb({ video: src, ...(sound && process.platform === 'win32' ? { audio: 'loopback' } : {}) }); // loopback: what this PC plays (Windows only)
     } catch { /* fall through */ }
     cb({});
   });
@@ -234,10 +234,10 @@ ipcMain.on('aero:unread', (_e, count) => {
   if (tray) tray.setToolTip(count > 0 ? `AeroChat (${count} new)` : 'AeroChat');
 });
 ipcMain.on('aero:retry', loadChat);
-let pickedSource = null;
+let pickedSource = null, pickedSound = false;
 ipcMain.handle('aero:sources', async () => (await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 } }))
   .map(x => ({ id: x.id, name: x.name, thumb: x.thumbnail.toDataURL() })));
-ipcMain.handle('aero:pick', (_e, id) => { pickedSource = String(id || ''); return true; });
+ipcMain.handle('aero:pick', (_e, id, sound) => { pickedSource = String(id || ''); pickedSound = !!sound; return true; });
 ipcMain.handle('aero:idle', () => powerMonitor.getSystemIdleTime()); // seconds since last keyboard/mouse use anywhere
 
 app.whenReady().then(async () => {

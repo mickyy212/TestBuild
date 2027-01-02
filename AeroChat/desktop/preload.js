@@ -7,5 +7,6 @@ contextBridge.exposeInMainWorld('aero', {
   retry: () => ipcRenderer.send('aero:retry'),
   idleSeconds: () => ipcRenderer.invoke('aero:idle'),
   screenSources: () => ipcRenderer.invoke('aero:sources'),
-  pickScreen: id => ipcRenderer.invoke('aero:pick', id),
+  screenSound: true, // this app can share the computer's sound too
+  pickScreen: (id, sound) => ipcRenderer.invoke('aero:pick', id, !!sound),
 });

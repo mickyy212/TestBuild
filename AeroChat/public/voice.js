@@ -2,7 +2,7 @@
 // The chat server only relays the call steps (api type 'call', live event 'call');
 // the sound itself goes straight between the two PCs. There is no relay (TURN) server,
 // so a few strict networks can't connect: the call then ends with a clear note.
-window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, openDM, dmWins, isFriendN, iconEl, lower, onChange }) {
+window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, openDM, dmWins, isFriendN, iconEl, lower, onChange, popup = () => {}, titleOf = r => r }) {
   // STUN, plus the chat server's TURN relay when it has one (sent with 'hello'), for strict networks.
   const ice = () => (S.ice && S.ice.length ? S.ice : [{ urls: 'stun:stun.l.google.com:19302' }]);
   const RING_MS = 40000;        // give up on an unanswered call
@@ -163,8 +163,8 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     w.classList.toggle('seen', seen); w.classList.toggle('cam', !!c.cam); w.classList.toggle('video', seen || !!c.cam);
     if (!was && (seen || c.cam) && !onPhone()) { w.style.width = Math.min(560, innerWidth - 20) + 'px'; w.style.height = Math.min(520, innerHeight - 90) + 'px'; w.style.left = Math.max(4, Math.min(w.offsetLeft, innerWidth - 580)) + 'px'; }
   }
-  async function getCam(facing) {
-    try { return await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing || 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } }); }
+  async function getCam(facing, small) {
+    try { return await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing || 'user', width: { ideal: small ? 480 : 640 }, height: { ideal: small ? 360 : 480 }, frameRate: { ideal: small ? 20 : 24, max: 30 } } }); }
     catch (e) { toast(e && e.name === 'NotAllowedError' ? (window.aero ? 'The camera isn’t allowed. Update the AeroChat app, or check Windows Settings › Privacy › Camera.' : 'AeroChat isn’t allowed to use your camera. Allow it in your browser or phone settings.') : 'No camera was found.', { err: true, ms: 6000 }); return null; }
   }
   const stopCam = c => { if (c.cam) { c.cam.getTracks().forEach(t => t.stop()); c.cam = null; } };
@@ -248,7 +248,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
   }
   async function pickSpeaker(id) {
     keep(SPK_KEY, id);
-    if (vr) { for (const p of vr.peers.values()) if (p.audio) useSpeaker(p.audio, id); return; }
+    if (vr) { for (const p of vr.peers.values()) for (const a of [p.audio, p.sound]) if (a) useSpeaker(a, id); return; }
     const c = call; if (!c || !c.audio) return; // set when their voice arrives
     await useSpeaker(c.audio, id);
   }
@@ -280,6 +280,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     c.mic.getTracks().forEach(t => pc.addTrack(t, c.mic));
     pc.onicecandidate = e => { if (e.candidate && call === c) step('ice', e.candidate.toJSON()); };
     pc.ontrack = e => {
+      if (e.track.kind === 'audio' && pc.getTransceivers().indexOf(e.transceiver) === 2) { c.sound = player(); useSpeaker(c.sound, saved(SPK_KEY)); c.sound.srcObject = new MediaStream([e.track]); playNow(c.sound); return; } // the sound of their screen
       if (e.track.kind === 'video') { c.vtrack = e.track; drawVideo(); if (c.theirScreen) watch('call', `${c.name}’s screen`, c.vtrack); return; }
       if (!c.audio) { c.audio = player(); useSpeaker(c.audio, saved(SPK_KEY)); }
       c.audio.srcObject = e.streams[0] || new MediaStream([e.track]);
@@ -398,7 +399,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     stopCam(c);
     unwatch('call');
     if (c.pc) { try { c.pc.close(); } catch { /* closed */ } }
-    if (c.audio) { c.audio.srcObject = null; c.audio.remove(); }
+    quiet(c);
     if (c.meterCtx) c.meterCtx.close().catch(() => {});
     if (c.ui) c.ui.w.close();
     dock();
@@ -410,7 +411,15 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
   // ---------- screen sharing (calls and voice rooms) ----------
   const watching = new Map(); // id -> window showing someone's screen
   function videoSender(pc) { const t = pc.getTransceivers().find(x => x.receiver.track && x.receiver.track.kind === 'video'); return t && t.sender; }
-  function armVideo(pc) { for (const t of pc.getTransceivers()) if (t.receiver.track && t.receiver.track.kind === 'video' && t.direction !== 'stopped') t.direction = 'sendrecv'; }
+  function armVideo(pc) { for (const t of pc.getTransceivers()) if (t.direction !== 'stopped') t.direction = 'sendrecv'; }
+  // Every link has its lines in the same order: 0 the microphone, 1 the screen (in a 1-to-1 call also the camera), 2 the screen's sound, 3 the camera (voice rooms)
+  const MIC = 0, SCREEN = 1, SOUND = 2, CAM = 3;
+  const line = (pc, i) => { const t = pc.getTransceivers()[i]; return t && t.sender; };
+  const put = (pc, i, track) => { const s = line(pc, i); return s ? s.replaceTrack(track || null).catch(() => {}) : Promise.resolve(); };
+  function limit(pc, i, kbps, smaller = 1) { // how much one picture may use: everybody sends to everybody
+    const s = line(pc, i); if (!s || !s.track || !s.getParameters) return;
+    try { const q = s.getParameters(); if (!q.encodings || !q.encodings.length) return; q.encodings[0].maxBitrate = kbps * 1000; q.encodings[0].scaleResolutionDownBy = smaller; s.setParameters(q).catch(() => {}); } catch { /* an old browser: it decides itself */ }
+  }
   function watch(id, title, track) {
     if (watching.has(id)) return;
     const { el: w } = makeWindow('watch:' + id, { title: '🖥 ' + title, width: 640, height: 400, onClose: () => watching.delete(id) });
@@ -430,10 +439,11 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       let list = [];
       try { list = await window.aero.screenSources(); } catch { /* none */ }
       if (!list || !list.length) { toast('No screens or windows to share.', { err: true }); return done(null); }
-      let picked = null;
-      const { el: w } = makeWindow('screenpick', { title: 'Share your screen', width: 560, height: 420, onClose: () => done(picked) });
+      let picked = null; const snd = el('input', { type: 'checkbox' });
+      const { el: w } = makeWindow('screenpick', { title: 'Share your screen', width: 560, height: 420, onClose: () => done(picked && { id: picked, sound: snd.checked }) });
       w.classList.add('vc-pick');
-      w.querySelectorAll('.vc-grid').forEach(n => n.remove());
+      w.querySelectorAll('.vc-grid, .vc-snd').forEach(n => n.remove());
+      if (window.aero.screenSound) w.appendChild(el('label', { class: 'check vc-snd', style: { padding: '8px 12px 0' } }, snd, 'Also share this computer’s sound'));
       const grid = el('div', { class: 'vc-grid' });
       for (const x of list) grid.appendChild(el('button', { class: 'vc-src', title: x.name, onclick: () => { picked = x.id; w.close(); } }, el('img', { src: x.thumb, alt: '' }), el('span', { text: x.name })));
       w.appendChild(grid);
@@ -442,9 +452,11 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
   async function grabScreen() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { toast('Screen sharing doesn’t work here.', { err: true }); return null; }
     if (window.aero && !window.aero.screenSources) { toast('Update the AeroChat app to share your screen (the web page works too).', { err: true, ms: 6000 }); return null; }
+    let sound = true; // a browser asks in its own window whether the sound comes too
     try {
-      if (window.aero) { const id = await pickSource(); if (!id) return null; await window.aero.pickScreen(id); }
-      return await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 } }, audio: false });
+      if (window.aero) { const x = await pickSource(); if (!x) return null; sound = x.sound; await window.aero.pickScreen(x.id, x.sound); }
+      // restrictOwnAudio: leaves out what AeroChat itself plays, so the others don't hear themselves
+      return await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30, max: 30 } }, audio: sound && { echoCancellation: false, noiseSuppression: false, autoGainControl: false, restrictOwnAudio: true }, systemAudio: 'include' });
     } catch (e) {
       if (!(e && (e.name === 'NotAllowedError' || e.name === 'AbortError'))) toast('Couldn’t share the screen.', { err: true });
       return null;
@@ -462,6 +474,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     const track = st.getVideoTracks()[0];
     track.onended = () => { if (call === c && c.screen === st) stopCallScreen(); };
     await sender.replaceTrack(track).catch(() => {});
+    await put(c.pc, SOUND, st.getAudioTracks()[0]);
     c.screen = st;
     step('screen', { on: true });
     drawState();
@@ -471,14 +484,45 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     c.screen.getTracks().forEach(t => t.stop()); c.screen = null;
     const sender = c.pc && videoSender(c.pc);
     if (sender) sender.replaceTrack(null).catch(() => {});
+    if (c.pc) put(c.pc, SOUND, null);
     step('screen', { on: false });
     drawState();
   }
 
-  // ---------- voice rooms: everyone in the room links to everyone (fine up to ~8 people) ----------
+  // ---------- voice rooms: everyone in the room links to everyone (up to 10 people). A group call is the same, with the group's id as the room ----------
   let vr = null; // { room, mic, muted, peers: Map lname -> peer, list, screen, ui, ctx, t }
   const vsig = (to, data) => api('voice', { kind: 'sig', to, data }, { quiet: true });
-  const vstate = () => vr && api('voice', { kind: 'state', muted: !!vr.muted, screen: !!vr.screen }, { quiet: true });
+  const vstate = () => vr && api('voice', { kind: 'state', muted: !!vr.muted, screen: !!vr.screen, cam: !!vr.cam, deaf: !!vr.deaf }, { quiet: true });
+  // ---------- how loud each person is, for me only; kept on this device. Above 100% goes through an amplifier ----------
+  let vols = {}; try { vols = JSON.parse(localStorage.getItem('aeroVols') || '{}') || {}; } catch { /* everybody at 100% */ }
+  const volOf = k => (vols[k] >= 0 && vols[k] <= 2 ? vols[k] : 1);
+  function setVol(k, v) { if (v === 1) delete vols[k]; else vols[k] = v; keep('aeroVols', JSON.stringify(vols)); const p = vr && vr.peers.get(k); if (p) loud(p, k); }
+  function loud(p, k) {
+    const v = volOf(k), off = !!(vr && vr.deaf);
+    if (p.sound) { p.sound.volume = Math.min(1, v); p.sound.muted = off; }
+    if (!p.audio || !p.stream) return;
+    if (v > 1 && vr && vr.ctx && !p.amp) {
+      try {
+        const ctx = vr.ctx, g = ctx.createGain(), out = ctx.createMediaStreamDestination(); ctx.createMediaStreamSource(p.stream).connect(g); g.connect(out);
+        p.raw = player(); p.raw.muted = true; p.raw.srcObject = p.stream; playNow(p.raw); // Chrome only feeds the amplifier while a player holds the sound too
+        p.amp = g; p.audio.srcObject = out.stream; playNow(p.audio);
+      } catch { /* 100% then */ }
+    }
+    if (p.amp) p.amp.gain.value = v;
+    p.audio.volume = p.amp ? 1 : Math.min(1, v); p.audio.muted = off;
+  }
+  // ---------- push to talk: the microphone is only open while the key is held, and AeroChat is in front ----------
+  const PTT = { on: saved('aeroPtt') === 'on', key: saved('aeroPttKey') === 'default' ? 'ControlRight' : saved('aeroPttKey'), held: false, pick: false };
+  const pttOn = () => PTT.on && !onPhone();
+  const keyName = k => ({ ControlRight: 'Right Ctrl', ControlLeft: 'Left Ctrl', AltRight: 'Right Alt', AltLeft: 'Left Alt', ShiftRight: 'Right Shift', ShiftLeft: 'Left Shift', Backquote: '`', Space: 'Space' }[k] || k.replace(/^(Key|Digit)/, ''));
+  function micGate() { const v = vr; if (v) v.mic.getAudioTracks().forEach(t => { t.enabled = !v.muted && !v.deaf && (!pttOn() || PTT.held); }); }
+  const typingIn = e => e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !/^(Control|Alt|Shift|F\d)/.test(e.code); // a letter as the key still types in a text box
+  addEventListener('keydown', e => {
+    if (PTT.pick) { e.preventDefault(); e.stopPropagation(); PTT.pick = false; if (e.code && e.code !== 'Escape') { PTT.key = e.code; keep('aeroPttKey', e.code); } vDraw(); return; }
+    if (vr && pttOn() && e.code === PTT.key && !typingIn(e) && !PTT.held) { PTT.held = true; micGate(); }
+  }, true);
+  addEventListener('keyup', e => { if (PTT.held && e.code === PTT.key) { PTT.held = false; micGate(); } }, true);
+  addEventListener('blur', () => { if (PTT.held) { PTT.held = false; micGate(); } });
   function levelOf(stream) {
     if (!vr || !vr.ctx) return () => 0;
     try {
@@ -488,9 +532,9 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       return () => { an.getByteTimeDomainData(buf); let pk = 0; for (const v of buf) pk = Math.max(pk, Math.abs(v - 128)); return pk; };
     } catch { return () => 0; }
   }
-  async function joinRoom(room) {
+  async function joinRoom(room, { cam = false } = {}) {
     if (call) { toast('Hang up your call first.'); return; }
-    if (vr && vr.room === room) { if (vr.ui) vr.ui.w.style.zIndex = 99999; return; }
+    if (vr && vr.room === room) { if (vr.ui) vr.ui.w.style.zIndex = 99999; if (cam && !vr.cam) vCam(); return; }
     if (vr) leaveRoom();
     if (!window.RTCPeerConnection || !navigator.mediaDevices) { toast('Voice doesn’t work here.', { err: true }); return; }
     let ctx = null; // made during the click, so autoplay rules let it run
@@ -504,11 +548,12 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     if (r.body.ice) S.ice = r.body.ice;
     const v = vr = { room: r.body.room, mic, muted: false, peers: new Map(), list: r.body.list, ctx };
     v.myLevel = levelOf(mic);
-    vDraw();
+    micGate(); vDraw();
     if (!soundsOff()) tone([523, 784], { gap: .08, dur: .12, type: 'triangle', vol: .05 });
     for (const p of v.list) if (lower(p.name) !== lower(S.me.name)) vOffer(p.name).catch(() => {});
     v.t = setInterval(vTalk, 150);
     if (onChange) onChange();
+    if (cam) vCam();
   }
   function vPeer(name, offerer) {
     const v = vr, key = lower(name);
@@ -517,17 +562,19 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     const p = { name, pc, pendingIce: [], offerer, tries: old ? old.tries || 0 : 0 };
     v.peers.set(key, p);
     v.mic.getTracks().forEach(t => pc.addTrack(t, v.mic));
-    if (offerer) pc.addTransceiver('video', { direction: 'sendrecv' });
+    if (offerer) for (const kind of ['video', 'audio', 'video']) pc.addTransceiver(kind, { direction: 'sendrecv' }); // screen, its sound, camera: empty until somebody turns one on
     pc.onicecandidate = e => { if (e.candidate && vr === v) vsig(name, { cand: e.candidate.toJSON() }); };
     pc.ontrack = e => {
       if (vr !== v) return;
-      if (e.track.kind === 'video') { p.vtrack = e.track; vDraw(); return; }
-      const st = e.streams[0] || new MediaStream([e.track]);
+      const at = pc.getTransceivers().indexOf(e.transceiver);
+      if (e.track.kind === 'video') { if (at === CAM) p.ctrack = e.track; else p.vtrack = e.track; vDraw(); return; }
+      if (at === SOUND) { p.sound = player(); useSpeaker(p.sound, saved(SPK_KEY)); p.sound.srcObject = new MediaStream([e.track]); playNow(p.sound); loud(p, key); return; }
+      const st = p.stream = e.streams[0] || new MediaStream([e.track]);
       if (!p.audio) { p.audio = player(); useSpeaker(p.audio, saved(SPK_KEY)); }
       p.audio.srcObject = st; playNow(p.audio);
-      p.level = levelOf(st);
+      p.level = levelOf(st); loud(p, key);
     };
-    pc.onconnectionstatechange = () => { if (vr === v && v.peers.get(key) === p) { p.bad = pc.connectionState === 'failed'; vDraw(); if (pc.connectionState === 'connected') p.tries = 0; else if (p.bad && p.offerer) vAgain(p); } };
+    pc.onconnectionstatechange = () => { if (vr === v && v.peers.get(key) === p) { p.bad = pc.connectionState === 'failed'; vDraw(); if (pc.connectionState === 'connected') { p.tries = 0; vLimits(); } else if (p.bad && p.offerer) vAgain(p); } };
     return p;
   }
   function vAgain(p) { // the one who made the first offer makes a new connection: after 2, 4, 8, 16 and 30 seconds, then it stays marked with a warning
@@ -536,10 +583,33 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
   }
   async function vOffer(name) {
     const v = vr, p = vPeer(name, true);
-    if (v.screen) { const s = videoSender(p.pc); if (s) await s.replaceTrack(v.screen.getVideoTracks()[0]).catch(() => {}); }
+    await vSendAll(p);
     const offer = await p.pc.createOffer();
     await p.pc.setLocalDescription(offer);
     if (vr === v) vsig(name, { sdp: { type: offer.type, sdp: offer.sdp } });
+  }
+  async function vSendAll(p) { // what I show right now, for somebody who just came in
+    const v = vr; if (!v) return;
+    if (v.screen) { await put(p.pc, SCREEN, v.screen.getVideoTracks()[0]); await put(p.pc, SOUND, v.screen.getAudioTracks()[0]); }
+    if (v.cam) await put(p.pc, CAM, v.cam.getVideoTracks()[0]);
+  }
+  function vLimits() { // the more people, the smaller each picture, so ten cameras still fit through a home connection
+    const v = vr; if (!v) return; const n = v.peers.size;
+    for (const p of v.peers.values()) { limit(p.pc, CAM, n <= 2 ? 600 : n <= 4 ? 300 : 140, n <= 4 ? 1 : 2); limit(p.pc, SCREEN, n <= 2 ? 4000 : n <= 4 ? 2000 : 1100); }
+  }
+  async function vCam() {
+    const v = vr; if (!v || v.busyCam) return;
+    if (v.cam) { v.cam.getTracks().forEach(t => t.stop()); v.cam = null; for (const p of v.peers.values()) put(p.pc, CAM, null); vstate(); vDraw(); return; }
+    v.busyCam = true; const cam = await getCam('user', true); v.busyCam = false; if (!cam) return;
+    if (vr !== v) { cam.getTracks().forEach(t => t.stop()); return; }
+    v.cam = cam; cam.getVideoTracks()[0].onended = () => { if (vr === v && v.cam === cam) vCam(); };
+    for (const p of v.peers.values()) await put(p.pc, CAM, cam.getVideoTracks()[0]);
+    vLimits(); vstate(); vDraw();
+  }
+  function vDeaf() { // hear nobody, and nobody hears me
+    const v = vr; if (!v) return; v.deaf = !v.deaf;
+    for (const [k, p] of v.peers) loud(p, k);
+    micGate(); vstate(); vDraw();
   }
   async function onVsig(d) {
     const v = vr; if (!v || !d.data) return;
@@ -548,7 +618,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       const p = vPeer(d.from, false);
       await p.pc.setRemoteDescription(data.sdp);
       armVideo(p.pc);
-      if (v.screen) { const s = videoSender(p.pc); if (s) await s.replaceTrack(v.screen.getVideoTracks()[0]).catch(() => {}); }
+      await vSendAll(p);
       for (const c of p.pendingIce.splice(0)) await p.pc.addIceCandidate(c).catch(() => {});
       const ans = await p.pc.createAnswer();
       await p.pc.setLocalDescription(ans);
@@ -568,9 +638,10 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     const p = vr && vr.peers.get(key); if (!p) return;
     vr.peers.delete(key);
     try { p.pc.close(); } catch { /* closed */ }
-    if (p.audio) p.audio.srcObject = null;
+    quiet(p);
     unwatch('v:' + key);
   }
+  function quiet(p) { for (const a of [p.audio, p.sound, p.raw]) if (a) { a.srcObject = null; a.remove(); } p.audio = p.sound = p.raw = p.amp = null; }
   function onVoice(d) {
     const v = vr;
     if (!v || d.room !== v.room) return;
@@ -585,21 +656,22 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       if (!before.has(k) && k !== lower(S.me.name) && !soundsOff()) tone([659], { dur: .1, type: 'triangle', vol: .04 });
     }
     if ([...before].some(k => !now.has(k)) && !soundsOff()) tone([523], { dur: .1, type: 'triangle', vol: .04 });
-    vDraw();
+    vLimits(); vDraw();
   }
   function vDraw() {
     const v = vr; if (!v) return;
     if (!v.ui) {
-      const { el: w } = makeWindow('voiceroom', { title: `🎧 Voice · ${v.room}`, width: 300, height: 330, x: innerWidth - 310, y: 70, onClose: () => { if (vr === v && !v.ending) leaveRoom(); } });
+      const { el: w } = makeWindow('voiceroom', { title: `🎧 ${/^g:/.test(v.room) ? 'Call' : 'Voice'} · ${titleOf(v.room)}`, width: 320, height: 380, x: innerWidth - 310, y: 70, onClose: () => { if (vr === v && !v.ending) leaveRoom(); } });
       w.classList.add('vc', 'vr');
-      w.querySelectorAll('.vr-list, .vc-btns, .vc-dev').forEach(n => n.remove());
+      w.querySelectorAll('.vr-cams, .vr-list, .vc-btns, .vr-ptt, .vc-dev').forEach(n => n.remove());
+      const cams = el('div', { class: 'vr-cams' }), ptt = el('div', { class: 'vr-ptt' });
       const list = el('ul', { class: 'vr-list' });
       const btns = el('div', { class: 'vc-btns' });
       const micSel = el('select', { title: 'Microphone', onchange: () => pickMic(micSel.value) });
       const spkSel = el('select', { title: 'Speaker', onchange: () => pickSpeaker(spkSel.value) });
       const dev = el('div', { class: 'vc-dev' }, el('label', {}, el('b', { text: '🎤' }), micSel), el('label', {}, el('b', { text: '🔊' }), spkSel));
-      w.append(list, btns, dev);
-      v.ui = { w, list, btns, micSel, spkSel, rows: new Map() };
+      w.append(cams, list, btns, ptt, dev);
+      v.ui = { w, cams, tiles: new Map(), list, btns, ptt, micSel, spkSel, rows: new Map() };
       if (sized) sized.observe(w);
       dock();
       fillDevices();
@@ -611,19 +683,47 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       const o = S.online && S.online.get(k);
       const ic = el('span', { class: 'ic-wrap' }, iconEl(o ? o.icon : S.iconCache[k], x.name, 24));
       const li = el('li', { 'data-name': k }, ic, el('span', { class: 'nm', text: x.name + (me ? ' (you)' : '') }),
-        x.muted ? el('span', { class: 'tag', title: 'Muted', text: '🔇' }) : null,
+        x.deaf ? el('span', { class: 'tag', title: 'Hears nobody right now', text: '🙉' }) : x.muted ? el('span', { class: 'tag', title: 'Muted', text: '🔇' }) : null,
         p && p.bad ? el('span', { class: 'tag', title: 'Couldn’t connect to them (network or firewall)', text: '⚠️' }) : null,
         x.screen && me ? el('span', { class: 'tag', text: '🖥 sharing' }) : null,
-        x.screen && !me && p && p.vtrack ? el('button', { class: 'btn small silver vr-watch', text: '🖥 Watch', onclick: () => watch('v:' + k, `${x.name}’s screen`, p.vtrack) }) : null);
+        x.screen && !me && p && p.vtrack ? el('button', { class: 'btn small silver vr-watch', text: '🖥 Watch', onclick: () => watch('v:' + k, `${x.name}’s screen`, p.vtrack) }) : null,
+        me ? null : vVol(k, x.name));
       rows.set(k, li);
       list.appendChild(li);
     }
+    vTiles();
+    const ptt = v.ui.ptt; ptt.innerHTML = '';
+    ptt.append(el('label', { class: 'check', title: 'Your microphone is only open while you hold the key. Works while AeroChat is the window in front.' }, el('input', { type: 'checkbox', checked: PTT.on, onchange: e => { PTT.on = e.target.checked; keep('aeroPtt', PTT.on ? 'on' : 'off'); micGate(); vDraw(); } }), 'Push to talk'),
+      PTT.on ? el('button', { class: 'btn tiny silver', text: PTT.pick ? 'Press a key…' : 'Hold ' + keyName(PTT.key), title: 'Click, then press the key you want', onclick: e => { e.currentTarget.blur(); PTT.pick = true; vDraw(); } }) : '');
     btns.innerHTML = '';
     btns.append(
+      el('button', { class: 'btn small silver vr-deaf' + (v.deaf ? ' on' : ''), text: v.deaf ? '🙉 Hear again' : '🎧 Deafen', title: 'Hear nobody, and nobody hears you', onclick: vDeaf }),
+      el('button', { class: 'btn small silver vr-cam' + (v.cam ? ' on' : ''), text: v.cam ? '🎥 Camera off' : '🎥 Camera', onclick: vCam }),
       el('button', { class: 'btn small silver vr-mute' + (v.muted ? ' on' : ''), text: v.muted ? '🎤 Unmute' : '🔇 Mute', onclick: vMute }),
       el('button', { class: 'btn small silver vr-share' + (v.screen ? ' on' : ''), text: v.screen ? '🖥 Stop' : '🖥 Share', title: 'Share your screen', onclick: vScreen }),
       el('button', { class: 'btn small red vr-leave', text: 'Leave', onclick: leaveRoom }));
     if (!canShare) btns.querySelector('.vr-share').remove();
+  }
+  function vVol(k, name) {
+    const r = el('input', { type: 'range', class: 'vr-vol', min: 0, max: 200, step: 5, title: `How loud ${name} is for you: ${Math.round(volOf(k) * 100)}%`, 'aria-label': `How loud ${name} is for you` });
+    r.value = Math.round(volOf(k) * 100);
+    r.oninput = () => { setVol(k, Number(r.value) / 100); r.title = `How loud ${name} is for you: ${r.value}%`; };
+    r.ondblclick = () => { r.value = 100; r.oninput(); };
+    return r;
+  }
+  function vTiles() { // cameras, above the list; a tile stays as it is while its picture does, so nothing flickers
+    const v = vr, { w, cams, tiles } = v.ui, want = new Map();
+    for (const x of v.list) { const k = lower(x.name), me = k === lower(S.me.name), p = v.peers.get(k), t = me ? v.cam && v.cam.getVideoTracks()[0] : x.cam && p && p.ctrack; if (t) want.set(k, { name: x.name, me, t }); }
+    for (const [k, o] of [...tiles]) if (!want.has(k) || want.get(k).t !== o.t) { o.box.remove(); tiles.delete(k); }
+    for (const [k, o] of want) {
+      if (tiles.has(k)) continue;
+      const vid = el('video'); vid.autoplay = true; vid.muted = true; vid.playsInline = true; vid.setAttribute('playsinline', ''); vid.srcObject = new MediaStream([o.t]); vid.play().catch(() => {});
+      vid.ondblclick = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if (vid.requestFullscreen) vid.requestFullscreen().catch(() => {}); };
+      const box = el('div', { class: o.me ? 'me' : '', 'data-name': k }, vid, el('span', { text: o.me ? 'You' : o.name })); cams.appendChild(box); tiles.set(k, { t: o.t, box });
+    }
+    const on = want.size > 0, was = w.classList.contains('cams'); w.classList.toggle('cams', on);
+    if (on && !was && !onPhone()) { w.style.width = Math.max(w.offsetWidth, Math.min(460, innerWidth - 20)) + 'px'; w.style.height = Math.max(w.offsetHeight, Math.min(560, innerHeight - 90)) + 'px'; w.style.left = Math.max(4, Math.min(w.offsetLeft, innerWidth - 475)) + 'px'; }
+    dock();
   }
   function vTalk() {
     const v = vr; if (!v || !v.ui) return;
@@ -635,16 +735,15 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
   }
   function vMute() {
     const v = vr; if (!v) return;
-    v.muted = !v.muted;
-    v.mic.getAudioTracks().forEach(t => { t.enabled = !v.muted; });
-    vstate(); vDraw();
+    if (v.deaf) { v.deaf = false; v.muted = false; for (const [k, p] of v.peers) loud(p, k); } else v.muted = !v.muted;
+    micGate(); vstate(); vDraw();
   }
   async function vPickMic() {
     const v = vr; const fresh = await getMic(); if (!fresh || vr !== v) { if (fresh) fresh.getTracks().forEach(t => t.stop()); return; }
-    const track = fresh.getAudioTracks()[0]; track.enabled = !v.muted;
+    const track = fresh.getAudioTracks()[0];
     for (const p of v.peers.values()) { const s = p.pc.getSenders().find(x => x.track && x.track.kind === 'audio'); if (s) await s.replaceTrack(track).catch(() => {}); }
     v.mic.getTracks().forEach(t => t.stop());
-    v.mic = fresh; v.myLevel = levelOf(fresh);
+    v.mic = fresh; v.myLevel = levelOf(fresh); micGate();
     toast('Microphone switched.');
   }
   async function vScreen() {
@@ -656,13 +755,13 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     const track = st.getVideoTracks()[0];
     track.onended = () => { if (vr === v && v.screen === st) vStopScreen(); };
     v.screen = st;
-    for (const p of v.peers.values()) { const s = videoSender(p.pc); if (s) await s.replaceTrack(track).catch(() => {}); }
-    vstate(); vDraw();
+    for (const p of v.peers.values()) { await put(p.pc, SCREEN, track); await put(p.pc, SOUND, st.getAudioTracks()[0]); }
+    vLimits(); vstate(); vDraw();
   }
   function vStopScreen() {
     const v = vr; if (!v || !v.screen) return;
     v.screen.getTracks().forEach(t => t.stop()); v.screen = null;
-    for (const p of v.peers.values()) { const s = videoSender(p.pc); if (s) s.replaceTrack(null).catch(() => {}); }
+    for (const p of v.peers.values()) { put(p.pc, SCREEN, null); put(p.pc, SOUND, null); }
     vstate(); vDraw();
   }
   function leaveRoom() {
@@ -675,9 +774,10 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     const v = vr; if (!v) return;
     v.ending = true; vr = null;
     clearInterval(v.t);
-    for (const k of [...v.peers.keys()]) { const p = v.peers.get(k); try { p.pc.close(); } catch { /* closed */ } if (p.audio) { p.audio.srcObject = null; p.audio.remove(); } unwatch('v:' + k); }
+    for (const k of [...v.peers.keys()]) { const p = v.peers.get(k); try { p.pc.close(); } catch { /* closed */ } quiet(p); unwatch('v:' + k); }
     v.mic.getTracks().forEach(t => t.stop());
     if (v.screen) v.screen.getTracks().forEach(t => t.stop());
+    if (v.cam) v.cam.getTracks().forEach(t => t.stop());
     if (v.ctx) v.ctx.close().catch(() => {});
     if (v.ui) v.ui.w.close();
     dock();
@@ -713,7 +813,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       call = { id: d.id, peer: from, name: d.from, state: 'in', role: 'callee', video: !!(d.data && d.data.video), facing: 'user' };
       drawWindow(); markButtons();
       ringLoop('in');
-      if (window.aero) window.aero.notify('im', d.from, 'is calling you on AeroChat');
+      popup('im', d.from, 'is calling you on AeroChat', () => openDM(d.from));
       const c = call;
       c.giveUp = setTimeout(() => { if (call === c && c.state === 'in') finish(`Missed call from ${d.from}`); }, RING_MS + 5000);
       return;
@@ -727,6 +827,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
         c.state = 'connecting'; drawState();
         const pc = makePeer();
         pc.addTransceiver('video', { direction: 'sendrecv' }); // empty until someone shares a screen
+        pc.addTransceiver('audio', { direction: 'sendrecv' }); // and its sound
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         if (call === c) step('offer', { type: offer.type, sdp: offer.sdp });
@@ -780,7 +881,12 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       if (vr && d.voice !== vr.room) { endRoom(); toast('You were disconnected from voice.'); }
       else if (!vr && d.voice) api('voice', { kind: 'leave' }, { quiet: true });
     },
-    get room() { return vr ? { room: vr.room, muted: !!vr.muted, screen: !!vr.screen, peers: vr.peers.size } : null; },
+    get room() { return vr ? { room: vr.room, muted: !!vr.muted, screen: !!vr.screen, cam: !!vr.cam, deaf: !!vr.deaf, open: vr.mic.getAudioTracks().some(t => t.enabled), peers: vr.peers.size } : null; },
+    async roomFramesIn() { // for tests: pictures received from cameras and screens
+      let n = 0; if (!vr) return 0;
+      for (const p of vr.peers.values()) (await p.pc.getStats()).forEach(r => { if (r.type === 'inbound-rtp' && r.kind === 'video') n += r.framesDecoded || 0; });
+      return n;
+    },
     async roomBytesIn() { // for tests
       let n = 0; if (!vr) return 0;
       for (const p of vr.peers.values()) (await p.pc.getStats()).forEach(r => { if (r.type === 'inbound-rtp' && r.kind === 'audio') n += r.bytesReceived || 0; });

@@ -36,14 +36,22 @@
   // re-send the subscription at sign-on (a phone can get a new one), tell the server whether this page is showing
   const report = visible => {
     if (!window.aeroSess || !window.aeroSess()) return;
-    fetch('/api', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ s: window.aeroSess(), type: 'push', act: 'vis', visible }) }).catch(() => {});
+    fetch('/api', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ s: window.aeroSess(), type: 'push', act: 'vis', visible, pc: !html.classList.contains('phone') }) }).catch(() => {});
   };
-  document.addEventListener('visibilitychange', () => report(!document.hidden));
-  setInterval(() => { if (html.classList.contains('phone') && !document.hidden) report(true); }, 30000);
+  // a phone that shows the page is being looked at. A computer only while somebody uses it: a chat left open on an empty chair must not keep the phone quiet
+  let used = Date.now(), told = null;
+  const there = () => !document.hidden && (html.classList.contains('phone') || Date.now() - used < 120000);
+  const say = () => { const v = there(); if (v || told !== v) report(v); told = v; };
+  for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(ev, () => { used = Date.now(); if (told === false) say(); }, { passive: true, capture: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) used = Date.now(); say(); });
+  setInterval(say, 30000);
   addEventListener('pagehide', () => report(false));
 
   // a tap on a notification opens that chat, or Defense for a raid
-  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.dm && window.aeroOpenDM) window.aeroOpenDM(e.data.dm); if (e.data && e.data.raid && window.aeroOpenRaid) window.aeroOpenRaid(e.data.raid); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.dm && window.aeroOpenDM) window.aeroOpenDM(e.data.dm); if (e.data && e.data.raid && window.aeroOpenRaid) window.aeroOpenRaid(e.data.raid); if (e.data && e.data.room && window.aeroOpenRoom) window.aeroOpenRoom(e.data.room); });
+  // the app was closed: the tap opened it with the chat in the address. The server sends a call that still rings by itself
+  const chatLink = () => { const q = new URLSearchParams(location.search), dm = q.get('dm'), room = q.get('room'); if (!dm && !room) return; history.replaceState(null, '', location.pathname); if (dm && window.aeroOpenDM) window.aeroOpenDM(dm); if (room && window.aeroOpenRoom) window.aeroOpenRoom(room); };
+  const hush = async () => { try { const r = await navigator.serviceWorker.getRegistration(); for (const n of r ? await r.getNotifications() : []) if (/^call:/.test(n.tag)) n.close(); } catch { /* none */ } }; // the call rings here now
   const raidLink = () => { const id = new URLSearchParams(location.search).get('raid'); if (!id) return; history.replaceState(null, '', location.pathname); if (window.aeroOpenRaid) window.aeroOpenRaid(id); }; // the app was closed: the tap opened it with the planet in the address
 
   // one friendly nudge, on the phone app only, once the chat is open
@@ -52,7 +60,7 @@
     if (await status() !== 'off') return;
     const box = document.createElement('div');
     box.id = 'pushBanner';
-    box.innerHTML = '<img src="/art/app-192.png" alt=""><span class="grow"><b>Get notified</b><br>Messages, @mentions, friend requests and raids on your colonies, even when the app is closed. </span><button type="button" title="Not now">✕</button>';
+    box.innerHTML = '<img src="/art/app-192.png" alt=""><span class="grow"><b>Get notified</b><br>Messages, calls, @mentions, friend requests and raids on your colonies, even when the app is closed. </span><button type="button" title="Not now">✕</button>';
     const go = document.createElement('button');
     go.type = 'button'; go.className = 'btn small green'; go.textContent = 'Turn on';
     go.style.cssText = 'font-size:14px;min-height:34px;margin-top:4px;color:#fff';
@@ -61,5 +69,5 @@
     box.querySelector('button[title="Not now"]').onclick = () => { box.remove(); localStorage.setItem('pushAsked', '1'); };
     document.body.appendChild(box);
   }
-  const wait = setInterval(() => { const a = document.getElementById('app'); if (a && a.classList.contains('on')) { clearInterval(wait); report(true); raidLink(); setTimeout(nudge, 4000); } }, 1000);
+  const wait = setInterval(() => { const a = document.getElementById('app'); if (a && a.classList.contains('on')) { clearInterval(wait); say(); raidLink(); chatLink(); hush(); setTimeout(nudge, 4000); } }, 1000);
 })();

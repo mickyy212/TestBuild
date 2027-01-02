@@ -30,7 +30,9 @@ const ROOM_KEEP = 1000;  // Stage 4: messages kept per room (for search)
 const PIN_MAX = 25;
 const ROOM_CAP = 23; // classic member-room limit
 const MAX_ROOMS = 40;
-const VOICE_CAP = 8; // people in one voice room (peer-to-peer mesh)
+const VOICE_CAP = 10; // people in one voice room or group call (peer-to-peer mesh)
+const GIF_KEY = process.env.AEROCHAT_GIPHY_KEY || ''; // Stage 45: GIF search (giphy.com); empty = no GIF button
+const EMOJI_MAX = 100, EMOJI_SIZE = 256 * 1024; // Stage 45: the chat's own emoji
 const TURN_SECRET = process.env.AEROCHAT_TURN_SECRET || ''; // coturn static-auth-secret; empty = no relay
 const TURN_HOST = process.env.AEROCHAT_TURN_HOST || '';
 const GALAXY_ROOM = 'Galaxy News'; // Star Colonies news lives here, not in the chat rooms
@@ -167,8 +169,10 @@ const GROUP_MAX = 10;
 const dmFiles = new Map();  // file id -> { from, to, name, size, ts } (lower names); bytes in <data>/dmfiles/<id>
 const DM_KEEP = 2000;                       // messages kept per pair of friends
 const DM_FILE_MAX = 500 * 1024 * 1024;      // one file
-// Sent files and pictures together: how much one person can send in 24 hours, how much the server holds for everybody, and how long it keeps each one
-const FILES = { day: 1024 ** 3, all: 3 * 1024 ** 3, keep: 24 * 3600000 };
+// Sent files and pictures together: how much one person can send in 24 hours, how much the server holds for everybody, how long it keeps
+// files and videos (keep) and pictures and voice messages (pics), and how much of the disk always stays free. When it is full the oldest go first
+const FILES = { day: 1024 ** 3, all: (Number(process.env.AEROCHAT_FILES_GB) || 3) * 1024 ** 3, keep: 90 * 86400000, pics: 365 * 86400000, free: 1024 ** 3 };
+let emojis = []; // Stage 45: { name, id, type, by }; pictures in <data>/emoji/<id>
 const pics = new Map();     // ChrisChat: picture id -> { from, room | conv, type, size, w, h, ts }; bytes in <data>/pics/<id>
 const PIC_MAX = 10 * 1024 * 1024;            // one picture
 const FRIEND_MAX = 200;
@@ -241,6 +245,15 @@ function findPublicHost() {
   });
 }
 
+// Stage 45: who made a room, and who may open a private one. A private room from before this gets everybody who wrote in it
+function roomPeople(r) {
+  const owner = r.owner || undefined; if (!r.private) return { owner };
+  if (Array.isArray(r.members)) return { owner, members: r.members };
+  const m = [...new Set((r.messages || []).filter(x => x.from && !x.sys).map(x => lower(x.from)))]; if (owner && !m.includes(owner)) m.unshift(owner);
+  return { owner: owner || m[0], members: m };
+}
+const canEnter = (key, r) => !r.private || r.owner === key || (r.members || []).includes(key);
+
 // ---------- persistence ----------
 const file = n => path.join(DATA_DIR, n);
 function load() {
@@ -249,10 +262,10 @@ function load() {
   for (const a of read('accounts.json') || []) accounts.set(a.name.toLowerCase(), a);
   {
     for (const r of read('rooms.json') || []) {
-      rooms.set(r.name, { name: r.name, topic: r.topic || '', private: !!r.private, perm: !!r.perm, messages: (r.messages || []).map(m => m.id ? m : { ...m, id: rand(6) }), pins: Array.isArray(r.pins) ? r.pins : [], pending: Array.isArray(r.pending) ? r.pending : [] });
+      rooms.set(r.name, { name: r.name, topic: r.topic || '', private: !!r.private, perm: !!r.perm, ...roomPeople(r), messages: (r.messages || []).map(m => m.id ? m : { ...m, id: rand(6) }), pins: Array.isArray(r.pins) ? r.pins : [], pending: Array.isArray(r.pending) ? r.pending : [] });
     }
   }
-  { const a = read('admin.json') || {}; nights = Array.isArray(a.nights) ? a.nights : []; removedRooms = a.removedRooms || []; if (a.shelf && typeof a.shelf === 'object') shelf = { galaxy: a.shelf.galaxy !== false }; if (a.layout && typeof a.layout === 'object') layout = { on: !!a.layout.on, onAt: Number(a.layout.onAt) || 0 }; if (Array.isArray(a.cats)) cats = a.cats.filter(c => c && c.id && c.name).map(c => ({ id: String(c.id), name: String(c.name), rooms: (c.rooms || []).map(String) })); }
+  { const a = read('admin.json') || {}; emojis = Array.isArray(a.emojis) ? a.emojis : []; nights = Array.isArray(a.nights) ? a.nights : []; removedRooms = a.removedRooms || []; if (a.shelf && typeof a.shelf === 'object') shelf = { galaxy: a.shelf.galaxy !== false }; if (a.layout && typeof a.layout === 'object') layout = { on: !!a.layout.on, onAt: Number(a.layout.onAt) || 0 }; if (Array.isArray(a.cats)) cats = a.cats.filter(c => c && c.id && c.name).map(c => ({ id: String(c.id), name: String(c.name), rooms: (c.rooms || []).map(String) })); }
   removedRooms = removedRooms.filter(n => n !== REQ_ROOM); // built in: always there
   { const rq = rooms.get(REQ_ROOM); if (rq && rq.topic === REQ_TOPIC_OLD) rq.topic = REQ_TOPIC; // old held-back requests become open posts in the room
     if (rq && rq.pending && rq.pending.length) { for (const m of rq.pending) { const { pending, ...x } = m; x.req = 'open'; rq.messages.push(x); } rq.messages.sort((a, b) => (a.ts || 0) - (b.ts || 0)); rq.pending = []; } }
@@ -279,7 +292,7 @@ const dirty = { accounts: false, rooms: false, invites: false, dms: false, dmfil
 const LATE = {
   'accounts.json': () => [...accounts.values()], 'rooms.json': () => [...rooms.values()], 'invites.json': () => Object.fromEntries(invites), 'dms.json': () => Object.fromEntries(dms),
   'dmfiles.json': () => Object.fromEntries(dmFiles), 'pics.json': () => Object.fromEntries(pics), 'groups.json': () => [...groups.values()], 'threads.json': () => Object.fromEntries(threads),
-  'admin.json': () => ({ removedRooms, layout, cats, shelf, nights }), 'roompet.json': () => roomPet,
+  'admin.json': () => ({ removedRooms, layout, cats, shelf, nights, emojis }), 'roompet.json': () => roomPet,
 };
 store.hooks.problem = (f, err) => { // the admin hears about it in the chat: nobody reads the server's log
   for (const x of online()) if (x.key === ADMIN) send(x, 'toast', { text: err ? `⚠️ The server can’t save ${path.basename(f)} (${err.code || err.message}). It keeps trying. Check the server’s disk space.` : `✅ The server can save ${path.basename(f)} again.` });
@@ -297,7 +310,7 @@ function flush(sync) {
   if (dirty.dms) jobs.push(['dms.json', Object.fromEntries(dms)]);
   if (dirty.dmfiles) jobs.push(['dmfiles.json', Object.fromEntries(dmFiles)]);
   if (dirty.pics) jobs.push(['pics.json', Object.fromEntries(pics)]);
-  if (dirty.admin) jobs.push(['admin.json', { removedRooms, layout, cats, shelf, nights }]);
+  if (dirty.admin) jobs.push(['admin.json', { removedRooms, layout, cats, shelf, nights, emojis }]);
   if (dirty.roompet && roomPet) jobs.push(['roompet.json', roomPet]);
   if (dirty.groups) jobs.push(['groups.json', [...groups.values()]]);
   if (dirty.threads) jobs.push(['threads.json', Object.fromEntries(threads)]);
@@ -422,13 +435,38 @@ function convPush(c, fromAcc, m) {
     const u = c.group ? c.key : fk;
     a.dmUnread = a.dmUnread || {};
     a.dmUnread[u] = (a.dmUnread[u] || 0) + 1;
-    pushTo(k, { title: c.group ? `${fromAcc.name} in ${(groups.get(c.key) || {}).name || 'a group'}` : fromAcc.name, body: m.call ? `Missed ${m.call.video ? 'video' : 'voice'} call` : m.pic ? 'sent a picture' : m.file ? 'sent a file' : 'sent you a message', tag: 'dm:' + u, dm: convWith(c, k) });
+    pushTo(k, { title: c.group ? `${fromAcc.name} in ${(groups.get(c.key) || {}).name || 'a group'}` : fromAcc.name, body: m.call ? `Missed ${m.call.video ? 'video' : 'voice'} call` : m.pic ? 'sent a picture' : m.file ? 'sent ' + FILE_WORD[m.file.kind || 'file'] : 'sent you a message', tag: (m.call ? 'call:' : 'dm:') + u, dm: convWith(c, k) }, false, () => !!(a.dmUnread && a.dmUnread[u]));
   }
   save('accounts');
   convTell(c, 'dm', m);
 }
+const FILE_WORD = { file: 'a file', video: 'a video', audio: 'a sound file', voice: 'a voice message' };
+// Stage 45: read receipts. acc.dmSeen: conversation -> when they last read it. Switched off (prefs.receipts) you don't show yours and don't see theirs
+const showsSeen = a => !(a.settings && a.settings.prefs && a.settings.prefs.receipts === false);
+function markSeen(s, c) {
+  const u = c.group ? c.key : c.tk, L = dms.get(c.key) || []; let last = null;
+  for (let i = L.length - 1; i >= 0 && !last; i--) if (!L[i].sys && lower(L[i].from) !== s.key) last = L[i];
+  const at = s.acc.dmSeen = s.acc.dmSeen || {}; if (!last || at[u] >= last.ts) return;
+  at[u] = now(); save('accounts');
+  if (showsSeen(s.acc)) for (const k of c.members) if (k !== s.key && accounts.has(k) && showsSeen(accounts.get(k))) tell(k, 'dmseen', { with: convWith(c, k), name: s.acc.name, ts: at[u] });
+}
+function seenBy(s, c) {
+  const out = {}; if (!showsSeen(s.acc)) return out;
+  for (const k of c.members) { const a = k !== s.key && accounts.get(k), t = a && showsSeen(a) && a.dmSeen && a.dmSeen[c.group ? c.key : s.key]; if (t) out[a.name] = t; }
+  return out;
+}
+// Stage 45: one page of older messages, newest last: from memory, then from the archive
+async function olderPage(kind, key, arr, before, ts, n = 100) {
+  let end = arr.length; if (before) { const i = arr.findIndex(m => m.id === before); if (i >= 0) end = i; else if (ts) end = 0; }
+  const start = Math.max(0, end - n); let list = arr.slice(start, end); if (start > 0) return { list, more: true };
+  if (!archive.has(kind, key)) return { list, more: false };
+  const need = n - list.length; if (!need) return { list, more: true };
+  const cut = list.length ? list[0].ts : arr.length && end ? arr[0].ts : ts || Infinity, have = new Set(arr.map(m => m.id)), old = [];
+  await archive.each(kind, key, { before: cut < 8e15 ? cut + 1 : Infinity }, m => { if (m.ts <= cut && m.id !== before && !have.has(m.id)) old.push(m); return old.length <= need; });
+  return { list: [...old.slice(0, need).reverse(), ...list], more: old.length > need };
+}
 // a short quote of a message, stored on replies (so the quote still shows if the original is gone)
-const quoteOf = m => ({ id: m.id, from: m.from, text: m.call ? (m.call.video ? '🎥 Video call' : '📞 Voice call') : m.file ? '📎 ' + m.file.name : m.pic ? '🖼 Picture' : String(m.text || '').slice(0, 100) });
+const quoteOf = m => ({ id: m.id, from: m.from, text: m.call ? (m.call.video ? '🎥 Video call' : '📞 Voice call') : m.file ? (m.file.kind === 'voice' ? '🎤 Voice message' : '📎 ' + m.file.name) : m.pic ? '🖼 Picture' : String(m.text || '').slice(0, 100) });
 // Stage 2: @mentions. Longest names first, so "@Bob Smith" doesn't also count as "@Bob".
 function findMentions(text) {
   let low = lower(String(text || ''));
@@ -472,19 +510,19 @@ function dropMentions(room) {
 // Pings everyone mentioned (or the whole room for @room). People reading the room get the 'msg' event (the page highlights it);
 // people elsewhere get a 'mention' event and a count on that room in their room list, kept until they open the room.
 function notifyMentions(room, msg) {
-  const keys = new Set((msg.mentions || []).map(lower));
+  const keys = new Set((msg.mentions || []).map(lower)), R = rooms.get(room);
   if (msg.atRoom) for (const x of online()) if (x.room === room) keys.add(x.key);
   keys.delete(lower(msg.from));
   let changed = false;
   for (const k of keys) {
     const a = accounts.get(k);
-    if (!a || blocks(a, lower(msg.from))) continue;
+    if (!a || !R || !canEnter(k, R) || blocks(a, lower(msg.from))) continue;
     const ss = online().filter(x => x.key === k);
     if (ss.some(x => x.room === room)) continue;
     a.mentions = a.mentions || {};
     a.mentions[room] = Math.min(99, (a.mentions[room] || 0) + 1);
     changed = true;
-    if (roomMode(a, room) !== 'none') pushTo(k, { title: msg.from, body: `mentioned you in ${room}`, tag: 'at:' + room });
+    if (roomMode(a, room) !== 'none') pushTo(k, { title: msg.from, body: `mentioned you in ${room}`, tag: 'at:' + room, room }, false, () => !!(a.mentions && a.mentions[room]));
     for (const x of ss) { send(x, 'mention', { room, from: msg.from, text: msg.text, id: msg.id, ts: msg.ts }); send(x, 'rooms', { list: roomsFor(x) }); }
   }
   if (changed) save('accounts');
@@ -506,15 +544,25 @@ const sizeText = b => (b >= 1024 ** 3 ? `${Math.round(b / 1024 ** 3 * 10) / 10} 
 function takeRoom(acc, size) {
   const left = FILES.day - sentToday(acc);
   if (size > left) return { code: 413, error: `You can send ${sizeText(FILES.day)} of files and pictures in 24 hours. You have ${sizeText(Math.max(0, left))} left right now.` };
-  if (stored() + arriving + size > FILES.all) return { code: 507, error: 'The server’s space for files is full right now. Files are removed after 24 hours, so try again later.' };
+  if (!makeRoom(size)) return { code: 507, error: 'The server’s space for files is full right now. Delete some big files you sent, or try again tomorrow.' };
   const h = Math.floor(now() / 3600000); acc.sent = acc.sent || {}; acc.sent[h] = (acc.sent[h] || 0) + size; arriving += size; save('accounts');
   let over = false; const end = failed => { if (over) return; over = true; arriving -= size; if (failed && acc.sent[h]) { acc.sent[h] = Math.max(0, acc.sent[h] - size); save('accounts'); } };
   return { ok: () => end(false), back: () => end(true) };
 }
-function sweepFiles() { // every file and picture goes 24 hours after it was sent; so do leftovers nothing points to
-  const old = now() - FILES.keep;
-  for (const [id, f] of [...dmFiles]) if (!(f.ts > old)) dropDmFile(id);
-  for (const [id, p] of [...pics]) if (!(p.ts > old)) dropPic(id);
+function diskFree() { try { const d = fs.statfsSync(DATA_DIR); return d.bavail * d.bsize; } catch { return Infinity; } }
+// Full: the oldest files and videos go first, then the oldest pictures and voice messages, but nothing younger than a day
+function makeRoom(size) {
+  let over = Math.max(stored() + arriving + size - FILES.all, FILES.free - (diskFree() - arriving - size)); if (over <= 0) return true;
+  const old = now() - 86400000, small = f => f.kind === 'voice';
+  const L = [...[...dmFiles].map(([id, f]) => ({ id, f, last: small(f), drop: dropDmFile })), ...[...pics].map(([id, f]) => ({ id, f, last: true, drop: dropPic }))].filter(x => x.f.ts < old).sort((a, b) => a.last - b.last || a.f.ts - b.f.ts);
+  if (L.reduce((n, x) => n + (x.f.size || 0), 0) < over) return false;
+  for (const x of L) { if (over <= 0) break; over -= x.f.size || 0; x.drop(x.id); }
+  return true;
+}
+function sweepFiles() { // files and videos go after FILES.keep, pictures and voice messages after FILES.pics; so do leftovers nothing points to, after a day
+  const old = now() - 86400000;
+  for (const [id, f] of [...dmFiles]) if (!(f.ts > now() - (f.kind === 'voice' ? FILES.pics : FILES.keep))) dropDmFile(id);
+  for (const [id, p] of [...pics]) if (!(p.ts > now() - FILES.pics)) dropPic(id);
   for (const [dir, map] of [[dmFileDir(), dmFiles], [picDir(), pics]]) {
     let L = []; try { L = fs.readdirSync(dir); } catch { continue; /* nothing was ever sent */ }
     for (const n of L) if (!map.has(n)) { const p = path.join(dir, n); fs.stat(p, (e, st) => { if (!e && st.isFile() && st.mtimeMs < old) fs.unlink(p, () => {}); }); } // an upload on its way keeps its time fresh
@@ -533,54 +581,95 @@ function dropDmFile(id) {
 }
 const safeFileName = n => clean(n, 120).replace(/[\\/:*?"<>|]/g, '_') || 'file';
 
-// POST /dmfile?s=<session>&to=<friend>&name=<file name>, body = the raw file
+// Stage 45: what the chat can play itself. The file's first bytes decide, not its name
+const PLAYS = /^(video\/(mp4|webm|quicktime)|audio\/(mp4|webm|ogg|mpeg|wav|flac))$/;
+function mediaType(b, voice) {
+  const t = (i, n) => b.toString('latin1', i, i + n); if (b.length < 12) return null;
+  if (t(4, 4) === 'ftyp') return voice || /^M4[AB]/.test(t(8, 3)) ? 'audio/mp4' : t(8, 2) === 'qt' ? 'video/quicktime' : 'video/mp4';
+  if (b.readUInt32BE(0) === 0x1a45dfa3) return voice ? 'audio/webm' : 'video/webm';
+  if (t(0, 4) === 'OggS') return 'audio/ogg';
+  if (t(0, 4) === 'fLaC') return 'audio/flac';
+  if (t(0, 4) === 'RIFF' && t(8, 4) === 'WAVE') return 'audio/wav';
+  if (t(0, 3) === 'ID3' || (b[0] === 0xff && (b[1] & 0xe6) === 0xe2)) return 'audio/mpeg';
+  return null;
+}
+const VOICE_BYTES = 25 * 1024 * 1024; // one voice message
+// POST /dmfile?s=<session>&to=<friend or group> or &room=<the room you are in>&name=<file name>[&voice=<seconds>&reply=<id>], body = the raw file
 function dmUpload(req, res, url) {
   const s = sessions.get(url.searchParams.get('s') || '');
   if (!s || !s.res) return fail(res, 401, 'You are signed off.');
-  const c = convOf(s, url.searchParams.get('to'));
-  if (!c || !c.member) return fail(res, 403, c && c.group ? 'You’re not in that group.' : 'You can only send files to friends.');
-  if (c.blocked) return fail(res, 404, `${c.tacc.name} is not available right now.`);
+  const q = url.searchParams, roomName = q.get('room'), r = roomName ? rooms.get(roomName) : null, c = roomName ? null : convOf(s, q.get('to'));
+  if (roomName) {
+    if (!r || s.room !== r.name) return fail(res, 403, 'Join that room first.');
+    if (r.name === REQ_ROOM) return fail(res, 400, `Files can’t be sent in ${REQ_ROOM}. Describe it in words instead.`);
+  } else {
+    if (!c || !c.member) return fail(res, 403, c && c.group ? 'You’re not in that group.' : 'You can only send files to friends.');
+    if (c.blocked) return fail(res, 404, `${c.tacc.name} is not available right now.`);
+  }
+  if (warnLevel(s.acc) >= 100) return fail(res, 429, 'Your warning level is 100%. Cool down for a bit.');
+  const voice = q.has('voice') ? Math.max(1, Math.min(3600, Math.round(Number(q.get('voice'))) || 1)) : 0;
   const size = Number(req.headers['content-length']);
   if (!Number.isInteger(size) || size <= 0) return fail(res, 411, 'Empty file.');
+  if (voice && size > VOICE_BYTES) return fail(res, 413, 'That voice message is too long.');
   if (size > DM_FILE_MAX) return fail(res, 413, 'Files can be up to 500 MB.');
+  s.fileTimes = (s.fileTimes || []).filter(t => now() - t < 60000);
+  if (s.fileTimes.length >= 20) return fail(res, 429, 'That’s a lot of files. Wait a minute.');
   if ((s.uploads || 0) >= 3) return fail(res, 429, 'Wait for your other files to finish sending.');
   const room = takeRoom(s.acc, size); if (room.error) return fail(res, room.code, room.error);
   s.uploads = (s.uploads || 0) + 1;
   fs.mkdirSync(dmFileDir(), { recursive: true });
   const id = rand(12), part = path.join(dmFileDir(), id + '.part');
   const out = fs.createWriteStream(part);
-  let got = 0, done = false;
+  let got = 0, done = false, head = Buffer.alloc(0);
   const finish = err => {
     if (done) return; done = true;
     s.uploads--;
     if (err) { room.back(); out.destroy(); fs.unlink(part, () => {}); if (!res.headersSent) fail(res, 400, err); return; }
+    const type = mediaType(head, !!voice), no = (code, text) => { room.back(); fs.unlink(part, () => {}); fail(res, code, text); };
+    if (voice && !/^audio\//.test(type || '')) return no(415, 'That isn’t a voice message AeroChat can play.');
+    if (r && (rooms.get(r.name) !== r || !canEnter(s.key, r))) return no(404, 'That room is gone.');
     fs.rename(part, path.join(dmFileDir(), id), e => {
-      if (e) { room.back(); return fail(res, 500, 'Could not save the file.'); }
-      const meta = { from: s.key, to: c.group ? c.key : c.tk, name: safeFileName(url.searchParams.get('name')), size: got, ts: now() };
+      if (e) return no(500, 'Could not save the file.');
+      const kind = voice ? 'voice' : type ? type.split('/')[0] : undefined;
+      const meta = { from: s.key, ...(r ? { room: r.name } : { to: c.group ? c.key : c.tk }), name: voice ? 'Voice message' : safeFileName(q.get('name')), size: got, ts: now(), type: type || undefined, kind };
+      s.fileTimes.push(now());
       dmFiles.set(id, meta);
       room.ok();
       save('dmfiles');
-      convPush(c, s.acc, { id: rand(8), from: s.acc.name, text: '', ts: now(), file: { id, name: meta.name, size: got } });
+      const m = { id: rand(8), from: s.acc.name, text: '', ts: now(), file: { id, name: meta.name, size: got, kind, secs: voice || undefined }, reply: replyTo(r ? r.messages : dms.get(c.key) || [], q.get('reply')) };
+      if (r) { pushMsg(r.name, m); tellRoom(r, m); } else convPush(c, s.acc, m);
       json(res, 200, { id });
     });
   };
-  req.on('data', d => { got += d.length; if (got > size || got > DM_FILE_MAX) { finish('The file was bigger than it said.'); req.destroy(); } });
+  req.on('data', d => { if (head.length < 64) head = Buffer.concat([head, d.subarray(0, 64)]); got += d.length; if (got > size || got > DM_FILE_MAX) { finish('The file was bigger than it said.'); req.destroy(); } });
   req.on('aborted', () => finish('The upload was cancelled.'));
   req.on('error', () => finish('The upload failed.'));
   out.on('error', () => finish('Could not save the file.'));
   req.pipe(out);
   out.on('finish', () => { if (got === size) finish(); else finish('The upload stopped early.'); });
 }
-// GET /dmfile/<id>?s=<session>[&check=1]: only the sender and receiver can download
+// GET /dmfile/<id>?s=<session>[&check=1][&play=1]: only people who can read that chat. play: a video or sound for the player in the chat, in pieces (Range)
+const GONE = 'That file was removed. The server keeps files for 3 months, or less when it is full.';
 function dmDownload(req, res, url, id) {
   const s = sessions.get(url.searchParams.get('s') || '');
   const f = /^[0-9a-f]{24}$/.test(id) && dmFiles.get(id);
-  const allowed = s && f && (f.from === s.key || f.to === s.key || (isGroupId(f.to) && groups.has(f.to) && groups.get(f.to).members.includes(s.key)));
+  const allowed = s && f && (f.from === s.key || (f.room ? rooms.has(f.room) && canEnter(s.key, rooms.get(f.room)) : f.to === s.key || (isGroupId(f.to) && groups.has(f.to) && groups.get(f.to).members.includes(s.key))));
   const fp = allowed && path.join(dmFileDir(), id);
   fs.stat(fp || '', (err, st) => {
     const there = allowed && !err && st.isFile();
-    if (url.searchParams.get('check')) return json(res, there ? 200 : 404, there ? { ok: true } : { error: 'That file was removed. The server keeps files for 24 hours.' });
-    if (!there) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('That file was removed. The server keeps files for 24 hours.'); }
+    if (url.searchParams.get('check')) return json(res, there ? 200 : 404, there ? { ok: true } : { error: GONE });
+    if (!there) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end(GONE); }
+    if (url.searchParams.get('play') && PLAYS.test(f.type || '')) {
+      const head = { 'Content-Type': f.type, 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline', 'Cache-Control': 'private, max-age=86400', 'Content-Security-Policy': "default-src 'none'; sandbox" };
+      const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || '')); let a = 0, b = st.size - 1;
+      if (m && (m[1] || m[2])) {
+        if (m[1]) { a = +m[1]; if (m[2]) b = Math.min(b, +m[2]); } else a = Math.max(0, st.size - +m[2]);
+        if (a > b) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
+        head['Content-Range'] = `bytes ${a}-${b}/${st.size}`;
+      }
+      res.writeHead(head['Content-Range'] ? 206 : 200, { ...head, 'Content-Length': b - a + 1 });
+      const rs = fs.createReadStream(fp, { start: a, end: b }); rs.on('error', () => res.destroy()); res.on('close', () => rs.destroy()); return rs.pipe(res);
+    }
     res.writeHead(200, {
       'Content-Type': 'application/octet-stream', 'Content-Length': st.size, 'X-Content-Type-Options': 'nosniff',
       'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`, 'Cache-Control': 'private, no-store',
@@ -605,14 +694,15 @@ function dropPic(id) {
   save('pics');
   fs.unlink(path.join(picDir(), id), () => {});
 }
-const dropPicsOf = list => { for (const m of list || []) if (m && m.pic) dropPic(m.pic.id); };
-// The oldest messages leave memory 100 at a time and go to the archive (archive.js). If that can't be saved they stay a while longer.
+// a room was cleared or deleted: everything sent there goes, also what only the archive still named
+function dropRoomFiles(room) { for (const [id, p] of [...pics]) if (p.room === room) dropPic(id); for (const [id, f] of [...dmFiles]) if (f.room === room) dropDmFile(id); }
+// The oldest messages leave memory 100 at a time and go to the archive (archive.js). Their pictures and files stay until FILES says so. If that can't be saved they stay a while longer.
 const TRIM = 100;
 function trimOld(kind, key, list, keep) {
   if (list.length < keep + TRIM) return;
   const old = list.slice(0, list.length - keep);
   try { archive.add(kind, key, old); } catch (e) { console.error(`Could not archive old messages: ${e.message}`); if (list.length < keep + 2000) return; }
-  dropPicsOf(list.splice(0, old.length));
+  list.splice(0, old.length);
 }
 const picSide = v => Math.max(1, Math.min(20000, Math.round(Number(v)) || 0)) || undefined;
 
@@ -661,7 +751,7 @@ function picUpload(req, res, url) {
       save('pics');
       s.picTimes.push(now());
       const pic = { id, w, h };
-      if (r) pushMsg(r.name, { from: s.acc.name, text: '', pic, reply: replyTo(r.messages, q.get('reply')), ts: now() });
+      if (r) { const m = { from: s.acc.name, text: '', pic, reply: replyTo(r.messages, q.get('reply')), ts: now() }; pushMsg(r.name, m); tellRoom(r, m); }
       else convPush(c, s.acc, { id: rand(8), from: s.acc.name, text: '', ts: now(), pic, reply: replyTo(dms.get(c.key) || [], q.get('reply')) });
       json(res, 200, { id });
     });
@@ -676,23 +766,54 @@ function picUpload(req, res, url) {
   req.on('aborted', () => finish('The picture was cancelled.'));
   req.on('error', () => finish('The picture failed to send.'));
 }
+// Stage 45: the chat's own emoji. POST /emoji?s=<session>&name=<name>, body = a small picture; GET /emoji/<id>?s=<session>
+const emojiDir = () => path.join(DATA_DIR, 'emoji');
+function emojiUpload(req, res, url) {
+  const s = sessions.get(url.searchParams.get('s') || ''), name = String(url.searchParams.get('name') || '').toLowerCase(), size = Number(req.headers['content-length']);
+  if (!s || !s.res) return fail(res, 401, 'You are signed off.');
+  if (!/^[a-z0-9_]{2,20}$/.test(name)) return fail(res, 400, 'Names are 2 to 20 letters, numbers or _.');
+  if (emojis.some(e => e.name === name)) return fail(res, 409, `:${name}: is taken already.`);
+  if (emojis.length >= EMOJI_MAX) return fail(res, 400, `There are ${EMOJI_MAX} emoji already. Remove one first.`);
+  if (!Number.isInteger(size) || size <= 0 || size > EMOJI_SIZE) return fail(res, 413, 'An emoji can be up to 256 KB.');
+  const parts = []; let got = 0;
+  req.on('data', d => { got += d.length; if (got > size) return req.destroy(); parts.push(d); });
+  req.on('end', () => {
+    const buf = Buffer.concat(parts), type = picType(buf); if (got !== size || !type) return fail(res, 415, 'That isn’t a picture AeroChat can show (PNG, JPEG, GIF or WebP).');
+    const id = rand(12); fs.mkdirSync(emojiDir(), { recursive: true });
+    fs.writeFile(path.join(emojiDir(), id), buf, e => {
+      if (e) return fail(res, 500, 'Could not save the emoji.');
+      if (emojis.some(x => x.name === name)) { fs.unlink(path.join(emojiDir(), id), () => {}); return fail(res, 409, `:${name}: is taken already.`); }
+      emojis.push({ name, id, type, by: s.key }); save('admin');
+      for (const x of online()) send(x, 'emojis', { list: emojis });
+      json(res, 200, { id });
+    });
+  });
+  req.on('error', () => { if (!res.headersSent) fail(res, 400, 'The picture failed to send.'); });
+}
+function emojiGet(req, res, url, id) {
+  const e = sessions.has(url.searchParams.get('s') || '') && emojis.find(x => x.id === id);
+  fs.readFile(e ? path.join(emojiDir(), id) : '', (err, buf) => {
+    if (err) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': e.type, 'Content-Length': buf.length, 'Cache-Control': 'private, max-age=604800', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'" }); res.end(buf);
+  });
+}
 // GET /pic/<id>?s=<session>: shown to people who can read the room or conversation it was sent in
 function picGet(req, res, url, id) {
   const s = sessions.get(url.searchParams.get('s') || '');
   const p = /^[0-9a-f]{24}$/.test(id) && pics.get(id);
   let allowed = !!(s && p);
   if (allowed && p.from !== s.key && s.key !== ADMIN) {
-    if (p.room) { const r = rooms.get(p.room); allowed = !!r && (!r.private || s.room === r.name); }
+    if (p.room) { const r = rooms.get(p.room); allowed = !!r && canEnter(s.key, r); }
     else if (isGroupId(p.conv)) { const g = groups.get(p.conv); allowed = !!g && g.members.includes(s.key); }
     else allowed = String(p.conv).split('|').includes(s.key);
   }
   const fp = allowed && path.join(picDir(), id);
   fs.stat(fp || '', (err, st) => {
-    if (!allowed || err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('That picture was removed. The server keeps pictures for 24 hours.'); }
+    if (!allowed || err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('That picture was removed. The server keeps pictures for a year, or less when it is full.'); }
     res.writeHead(200, {
       'Content-Type': p.type, 'Content-Length': st.size, 'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Disposition': 'inline',
-      'Cache-Control': `private, max-age=${Math.max(0, Math.floor((p.ts + FILES.keep - now()) / 1000))}, immutable`, // a picture never changes, and is gone after a day
+      'Cache-Control': `private, max-age=${Math.max(0, Math.floor(Math.min(30 * 86400000, p.ts + FILES.pics - now()) / 1000))}, immutable`, // a picture never changes
     });
     fs.createReadStream(fp).pipe(res);
   });
@@ -752,11 +873,24 @@ function pushSend(acc, sub, data) {
 }
 // a session that never reports (the desktop app, a PC browser) counts as looking while connected; a phone reports every 30 s while visible
 const looking = x => x.res && !x.idleSince && (x.lookAt === undefined || now() - x.lookAt < 70000);
-function pushTo(key, data, urgent = false) { // urgent (a raid): a PC that is signed on doesn't hold it back, only a phone that shows the chat right now does
-  const a = accounts.get(key);
-  if (!a || !(a.push || []).length || online().some(x => x.key === key && looking(x) && !(urgent && x.lookAt === undefined))) return false;
+// Stage 45: a computer reports too, while somebody is using it (push.js). `still` says whether the news is still unread: what an open chat holds back
+// then waits, and goes to the phone once nobody is looking any more.
+const held = new Map(); // 'person|tag' -> { key, data, still, at }
+const HOLD_MAX = 60 * 60000;
+function pushTo(key, data, urgent = false, still = null) { // urgent (a raid): a PC that is signed on doesn't hold it back, only a phone that shows the chat right now does
+  const a = accounts.get(key), id = key + '|' + data.tag;
+  if (!a || !(a.push || []).length) return false;
+  if (online().some(x => x.key === key && looking(x) && !(urgent && (x.lookAt === undefined || x.pc)))) { if (still) held.set(id, { key, data, still, at: now() }); return false; }
+  held.delete(id);
   for (const sub of a.push.slice()) pushSend(a, sub, data);
   return true;
+}
+function sendHeld() {
+  for (const [id, h] of [...held]) {
+    if (now() - h.at > HOLD_MAX || !h.still()) { held.delete(id); continue; }
+    if (online().some(x => x.key === h.key && looking(x))) continue;
+    held.delete(id); pushTo(h.key, h.data);
+  }
 }
 
 const online = () => [...sessions.values()].filter(s => s.res);
@@ -813,7 +947,7 @@ function unreadIn(acc, r) {
   return out;
 }
 function sawRoom(acc, room) {
-  const r = rooms.get(room); if (!r || r.private) return;
+  const r = rooms.get(room); if (!r) return;
   const at = acc.roomSeen = acc.roomSeen || {};
   at[room] = now();
   for (const n of Object.keys(at)) if (!rooms.has(n)) delete at[n];
@@ -822,31 +956,33 @@ function sawRoom(acc, room) {
 const MISSED_AFTER = 30 * 60000; // away at least this long: the "What you missed" window
 function missedFor(acc) {
   if (!acc.lastSeen || now() - acc.lastSeen < MISSED_AFTER) return null;
-  const list = [...rooms.values()].filter(r => !r.private).map(r => ({ r, un: unreadIn(acc, r) })).filter(x => x.un.length)
-    .map(({ r, un }) => ({ name: r.name, n: un.length, last: { from: un[0].from, text: String(un[0].text || (un[0].pic ? '🖼 a picture' : '')).slice(0, 120), ts: un[0].ts } }))
+  const list = [...rooms.values()].filter(r => canEnter(lower(acc.name), r)).map(r => ({ r, un: unreadIn(acc, r) })).filter(x => x.un.length)
+    .map(({ r, un }) => ({ name: r.name, n: un.length, last: { from: un[0].from, text: String(un[0].text || (un[0].pic ? '🖼 a picture' : un[0].file ? '📎 ' + un[0].file.name : '')).slice(0, 120), ts: un[0].ts } }))
     .sort((x, y) => y.last.ts - x.last.ts);
   return list.length ? { since: acc.lastSeen, rooms: list } : null;
 }
-// A room message reaches people who aren't in that room: a count in their room list, and a push for those who asked for it (settings.roomNotify = 'phone')
-const roomPushAt = new Map(); // 'room|key' -> last push, so a busy room buzzes once in 5 minutes
+// A room message reaches people who aren't in that room: a count in their room list, and a push on their phone,
+// unless they chose otherwise for that room (settings.roomNotify: 'pc', 'mentions' or 'none'; 'all' and the older 'phone' are the same)
+const roomPushAt = new Map(); // 'room|key' -> last push, so a busy room buzzes once a minute
+const ROOM_PUSH_MS = 60000;
 const roomMode = (acc, room) => (acc.settings && acc.settings.roomNotify && acc.settings.roomNotify[lower(room)]) || 'all';
 function tellRoom(r, msg) {
-  if (r.private) return;
   const from = lower(msg.from);
-  for (const x of online()) if (!inRoom(x.key, r.name) && !blocks(x.acc, from)) send(x, 'unread', { room: r.name });
+  for (const x of online()) if (canEnter(x.key, r) && !inRoom(x.key, r.name) && !blocks(x.acc, from)) send(x, 'unread', { room: r.name });
   const named = new Set((msg.mentions || []).map(lower));
   for (const [k, a] of accounts) {
-    if (k === from || named.has(k) || !(a.push || []).length || roomMode(a, r.name) !== 'phone' || a.banned || blocks(a, from)) continue;
+    if (k === from || named.has(k) || !(a.push || []).length || !['all', 'phone'].includes(roomMode(a, r.name)) || !canEnter(k, r) || a.banned || blocks(a, from)) continue;
     const id = r.name + '|' + k;
-    if (now() - (roomPushAt.get(id) || 0) < 5 * 60000) continue;
-    if (pushTo(k, { title: r.name, body: `${msg.from} wrote in ${r.name}`, tag: 'room:' + r.name })) roomPushAt.set(id, now());
+    if (now() - (roomPushAt.get(id) || 0) < ROOM_PUSH_MS) continue;
+    const at = now(), still = () => rooms.has(r.name) && !devices(k).some(x => x.room === r.name && x.lookAt > at) && (inRoom(k, r.name) || unreadIn(a, r).length > 0);
+    if (pushTo(k, { title: r.name, body: `${msg.from} ${msg.pic ? 'sent a picture' : msg.file ? 'sent ' + FILE_WORD[msg.file.kind || 'file'] : 'wrote'} in ${r.name}`, tag: 'room:' + r.name, room: r.name }, false, still)) roomPushAt.set(id, now());
   }
 }
 function roomsFor(viewer) {
-  return [...rooms.values()].filter(r => !r.private || viewer.room === r.name).map(r => ({
+  return [...rooms.values()].filter(r => canEnter(viewer.key, r)).map(r => ({
     name: r.name, topic: r.topic, private: r.private,
     mine: r.owner === viewer.key || undefined, mentions: (viewer.acc.mentions && viewer.acc.mentions[r.name]) || undefined,
-    unread: !inRoom(viewer.key, r.name) && !r.private && unreadIn(viewer.acc, r).length || undefined,
+    unread: !inRoom(viewer.key, r.name) && unreadIn(viewer.acc, r).length || undefined,
     count: onePer(online().filter(s => s.room === r.name && visible(s))).length, cap: ROOM_CAP, voice: voiceIn(r.name).length || undefined,
     pending: r.name === REQ_ROOM && viewer.key === ADMIN ? (r.messages.filter(m => m.req === 'open').length || undefined) : undefined,
   }));
@@ -865,22 +1001,49 @@ function iceServers(s) {
 }
 // ---------- voice rooms: who is in which room's voice; sound + screens go peer to peer ----------
 const voiceIn = room => [...sessions.values()].filter(x => x.voice === room);
-const voiceView = room => voiceIn(room).map(x => ({ name: x.acc.name, muted: !!x.vmuted, screen: !!x.vscreen }));
+const voiceView = room => voiceIn(room).map(x => ({ name: x.acc.name, muted: !!x.vmuted, screen: !!x.vscreen, cam: !!x.vcam, deaf: !!x.vdeaf }));
+// Stage 45: a room's own people, or a group's: s.voice is a room name or a group id ('g:...')
+const gcalls = new Map(); // group id -> { by, at, t }: a group call that is still ringing the others
 function voiceTell(room) {
   const list = voiceView(room);
+  if (isGroupId(room)) { const g = groups.get(room); if (!list.length) stopGroupRing(room); for (const k of g ? g.members : []) tell(k, 'voice', { room, list }); return; }
   for (const x of online()) if (x.voice === room || x.room === room) send(x, 'voice', { room, list });
 }
 function leaveVoice(s, quiet) {
   clearTimeout(s.voiceDropT); s.voiceDropT = null;
   const room = s.voice;
   if (!room) return;
-  s.voice = null; s.vmuted = false; s.vscreen = false;
+  s.voice = null; s.vmuted = s.vscreen = s.vcam = s.vdeaf = false;
   send(s, 'voice', { room, list: voiceView(room), left: true });
   voiceTell(room);
-  const r = rooms.get(room);
-  if (r && !DEFAULT_ROOMS.includes(room) && !r.perm && countIn(room) === 0 && !voiceIn(room).length) { dropPicsOf(r.messages); archive.drop('room', room); rooms.delete(room); save('rooms'); dropMentions(room); }
+  tidyRoom(room);
   if (!quiet) refresh();
 }
+// Stage 45: a room a member made stays, with its history, when everybody steps out. Only one nobody ever wrote in goes away by itself
+function tidyRoom(name) {
+  const r = rooms.get(name);
+  if (!r || DEFAULT_ROOMS.includes(name) || r.perm || countIn(name) || voiceIn(name).length) return;
+  if (r.messages.some(m => !m.sys) || archive.has('room', name) || (r.members || []).length > 1) return;
+  deleteRoom(r);
+}
+function deleteRoom(r) {
+  const room = r.name; dropRoomFiles(room); archive.drop('room', room); rooms.delete(room); dropMentions(room); save('rooms');
+  for (const k of [...threads.keys()]) if (k.startsWith(room + '|')) { threads.delete(k); save('threads'); }
+}
+// A group call rings everybody else in the group: on their screens, and on their phones every few seconds until they answer or it is over
+function ringGroup(g, s) {
+  stopGroupRing(g.id);
+  const at = now(), C = { by: s.key, at, no: new Set() }; gcalls.set(g.id, C);
+  const buzz = () => {
+    if (gcalls.get(g.id) !== C) return; if (now() - at > CALL_RING) return stopGroupRing(g.id);
+    for (const k of g.members) if (k !== s.key && !C.no.has(k) && !blocks(accounts.get(k) || {}, s.key) && !voiceIn(g.id).some(x => x.key === k))
+      pushTo(k, { title: `📞 ${g.name || 'Group call'}`, body: `${s.acc.name} is calling the group`, tag: 'call:' + g.id, dm: g.id, call: true, ttl: 30 });
+  };
+  for (const k of g.members) if (k !== s.key && !blocks(accounts.get(k) || {}, s.key)) tell(k, 'gcall', { with: g.id, from: s.acc.name, ms: CALL_RING });
+  buzz(); C.t = setInterval(buzz, RING_EVERY); C.t.unref();
+}
+function stopGroupRing(id) { const C = gcalls.get(id); if (C) { clearInterval(C.t); gcalls.delete(id); } }
+const RING_EVERY = Number(process.env.AEROCHAT_RING_MS) || 7000; // how often a phone buzzes again while it is being called
 function send(s, event, data) { if (s.res) s.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); }
 function refresh() {
   for (const s of online()) {
@@ -1076,17 +1239,16 @@ function leaveRoom(s) {
       if (rooms.has(old) && !online().some(x => x.key === s.key && x.room === old)) pushMsg(old, { sys: 'leave', from: name, ts: now() });
     }, LEAVE_GRACE).unref());
   }
-  const or = rooms.get(old);
-  if (!DEFAULT_ROOMS.includes(old) && or && !or.perm && countIn(old) === 0 && !voiceIn(old).length) { dropPicsOf(or.messages); archive.drop('room', old); rooms.delete(old); save('rooms'); dropMentions(old); } // empty member rooms vanish
+  tidyRoom(old);
 }
 function enterRoom(s, name) {
   if (s.room === name) return;
   leaveRoom(s);
   s.room = name;
-  const r = rooms.get(name);
+  const r = rooms.get(name), seen = seenAt(s.acc, name); // what came after this gets the "new messages" line
   sawRoom(s.acc, name);
   if (s.acc.mentions && s.acc.mentions[name]) { delete s.acc.mentions[name]; save('accounts'); }
-  send(s, 'room', { room: name, topic: r.topic, private: r.private, history: r.messages.slice(-MAX_HISTORY), pins: r.pins || [], canPin: !!canPin(s, r), voice: voiceView(name), pending: pendingFor(s, r) });
+  send(s, 'room', { room: name, topic: r.topic, private: r.private, history: r.messages.slice(-MAX_HISTORY), more: r.messages.length > MAX_HISTORY || archive.has('room', name), seen, mine: r.owner === s.key || undefined, pins: r.pins || [], canPin: !!canPin(s, r), voice: voiceView(name), pending: pendingFor(s, r) });
   const lk = name + '|' + s.key;
   if (leaveWait.has(lk)) { clearTimeout(leaveWait.get(lk)); leaveWait.delete(lk); } // back within the grace: no left/entered lines
   else if (visible(s) && name !== REQ_ROOM && !online().some(x => x !== s && x.key === s.key && x.room === name)) pushMsg(name, { sys: 'join', from: s.acc.name, ts: now() });
@@ -1345,14 +1507,16 @@ function events(req, res, url) {
     whatsNew: unseenNews(acc),
     layout: layout.on,
     galaxyOff: shelf.galaxy,
-    cats: catsView(),
+    cats: catsView(), emojis, gifs: !!GIF_KEY,
+    gvoice: Object.fromEntries([...groups.values()].filter(g => g.members.includes(s.key) && voiceIn(g.id).length).map(g => [g.id, voiceView(g.id)])),
     missed, nights: nightsFor(s.key),
     mine: { status: s.status, away: s.away, mood: s.mood, others: others.length },
   });
-  const target = s.room && rooms.has(s.room) && countIn(s.room) < ROOM_CAP && !kickedFrom(s, rooms.get(s.room)) ? s.room : pickLobby(s);
+  const target = s.room && rooms.has(s.room) && countIn(s.room) < ROOM_CAP && canEnter(s.key, rooms.get(s.room)) && !kickedFrom(s, rooms.get(s.room)) ? s.room : pickLobby(s);
   s.room = null;
   enterRoom(s, target);
   for (const [id, C] of callLog) if (C.to === s.key && !C.live && now() - C.at < CALL_RING - 5000 && sessionOf(C.from)) send(s, 'call', { from: nameOf(C.from), kind: 'ring', id, data: C.video ? { video: true } : undefined }); // somebody is calling right now
+  for (const [id, C] of gcalls) { const g = groups.get(id); if (g && g.members.includes(s.key) && C.by !== s.key && !C.no.has(s.key) && !voiceIn(id).some(x => x.key === s.key)) send(s, 'gcall', { with: id, from: nameOf(C.by), ms: CALL_RING - (now() - C.at) }); }
 
   const ping = setInterval(() => res.write(': ping\n\n'), 20000);
   res.on('close', () => {
@@ -1370,7 +1534,7 @@ function events(req, res, url) {
   });
 }
 
-const ECO_API = /^(?!civ\.|say$|typing$|im$|imtyping$|dmtyping$|dm$|dmhist$|dmread$|idle$|push$|room$|call$|voice$|info$|directory$|status$|settings$|preview$)/;
+const ECO_API = /^(?!civ\.|say$|typing$|im$|imtyping$|dmtyping$|dm$|dmhist$|dmread$|roomhist$|roompeople$|gcall$|gif$|emoji$|idle$|push$|room$|call$|voice$|info$|directory$|status$|settings$|preview$)/;
 // Calls between friends are kept in their DMs, and a friend whose app is closed is rung by a notification: opening the app in time shows the call
 const callLog = new Map(); // call id -> { from, to (lower names), at: when it rang, live: when it was answered }
 const CALL_RING = 45000;
@@ -1381,8 +1545,17 @@ function logCall(id, end) { // end: 'missed', 'declined' or 'ended'. One line pe
   convPush(c, a, { id: rand(8), from: a.name, text: '', ts: now(), call: { ...(C.video ? { video: true } : {}), ...(C.live ? { secs: Math.max(1, Math.round((now() - C.live) / 1000)) } : { [end === 'declined' ? 'declined' : 'missed']: true }) } });
 }
 setInterval(() => { for (const [id, C] of callLog) if (!C.live && now() - C.at > CALL_RING + 15000) logCall(id, 'missed'); else if (C.live && now() - C.live > 86400000) callLog.delete(id); }, 15000).unref();
+// Stage 45: a phone buzzes again every few seconds for as long as the call rings
+function ringPhone(key, from, id, video) {
+  const buzz = () => pushTo(key, { title: `📞 ${from.name}`, body: video ? 'is video calling you' : 'is calling you', tag: 'call:' + lower(from.name), dm: from.name, call: true, ttl: 30 });
+  buzz(); const t = setInterval(() => { const C = callLog.get(id); if (!C || C.live || now() - C.at > CALL_RING - 5000) return clearInterval(t); buzz(); }, RING_EVERY); t.unref();
+}
 const swapped = new Set(); // calls taken back because both called at once: on a slow connection the call itself can arrive after that
 const calls = new Map(); // call id -> { person: the device they are using for this call }
+// Stage 45: a page that heard nothing back sends the same message again, with the same number (cid): it counts once
+const sentIds = new Set();
+const sentBefore = (key, cid) => !!cid && sentIds.has(key + ' ' + String(cid).slice(0, 40));
+function sentNow(key, cid) { if (!cid) return; sentIds.add(key + ' ' + String(cid).slice(0, 40)); if (sentIds.size > 2000) sentIds.delete(sentIds.values().next().value); }
 function api(req, res) {
   readBody(req, res, async body => {
     const s = body && sessions.get(body.s);
@@ -1423,6 +1596,7 @@ function api(req, res) {
         const text = cleanML(body.text, 2000).trim().split('\n').slice(0, 40).join('\n');
         const room = body.room === REQ_ROOM ? REQ_ROOM : s.room; // stage 35: the Requests window posts from whatever room you are in
         if (!text || !room) return ok();
+        if (sentBefore(s.key, body.cid)) return ok();
         const err = rateOk(); if (err) return fail(res, 429, err);
         if (false) { // (old: requests were held back until approved; now they post at once with req:'open')
           const r = rooms.get(REQ_ROOM);
@@ -1458,7 +1632,7 @@ function api(req, res) {
           if (r.messages.filter(m => m.req === 'open' && lower(m.from) === s.key).length >= REQ_MAX) return fail(res, 429, `You have ${REQ_MAX} requests waiting. Wait for the admin to look at them.`);
           msg.req = 'open';
         }
-        pushMsg(room, msg);
+        pushMsg(room, msg); sentNow(s.key, body.cid);
         tellRoom(r, msg);
         petLife.chatted(petLife.tick(eco(acc).pet)); // talking together counts for how it grows up
         if (isReq) for (const x of online()) if (x.key === ADMIN) {
@@ -1474,9 +1648,12 @@ function api(req, res) {
         let r = rooms.get(name) || [...rooms.values()].find(x => lower(x.name) === lower(name));
         if (!r) {
           if (rooms.size >= MAX_ROOMS) return fail(res, 400, 'There are too many rooms right now.');
-          r = { name, topic: '', private: !!body.private, messages: [], owner: s.key };
+          if ([...rooms.values()].filter(x => x.owner === s.key && !x.perm).length >= 10) return fail(res, 400, 'You have 10 rooms already. Delete one first (right-click it in the room list).');
+          r = { name, topic: '', private: !!body.private, messages: [], owner: s.key, ...(body.private ? { members: [s.key] } : {}) };
           rooms.set(name, r);
           save('rooms');
+        } else if (!canEnter(s.key, r)) {
+          return fail(res, 403, `"${r.name}" is a private room. Ask somebody in it for an invite.`);
         } else if (r.name !== s.room && kickedFrom(s, r)) {
           return fail(res, 403, `You were removed from "${r.name}". Try again in a minute.`);
         } else if (r.name !== s.room && countIn(r.name) >= ROOM_CAP) {
@@ -1484,6 +1661,53 @@ function api(req, res) {
         }
         enterRoom(s, r.name);
         return ok();
+      }
+      case 'roomhist': { // Stage 45: older messages of the room you are in
+        const r = rooms.get(s.room); if (!r) return fail(res, 404, 'You are not in a room.');
+        if (s.paging) return fail(res, 429, 'One moment.');
+        s.paging = true;
+        try { return json(res, 200, await olderPage('room', r.name, r.messages, String(body.before || ''), Number(body.ts) || 0)); } finally { s.paging = false; }
+      }
+      case 'roompeople': { // Stage 45: a room's people. list, add (anyone in it), remove and delete (whoever made it, or the admin), leave
+        const r = rooms.get(String(body.room || s.room)), act = String(body.act || 'list');
+        if (!r || (!canEnter(s.key, r) && s.key !== ADMIN)) return fail(res, 404, 'No such room.');
+        const boss = r.owner === s.key || s.key === ADMIN;
+        const out = (k, text) => { for (const x of devices(k)) { if (x.voice === r.name) leaveVoice(x, true); if (x.room === r.name) { if (text) send(x, 'toast', { text }); enterRoom(x, pickLobby(x)); } } };
+        if (act === 'list') return canEnter(s.key, r) ? json(res, 200, { private: r.private, owner: r.owner ? nameOf(r.owner) : '', mine: boss, members: (r.members || []).filter(k => accounts.has(k)).map(nameOf) }) : fail(res, 404, 'No such room.');
+        if (act === 'delete') {
+          if (!boss || DEFAULT_ROOMS.includes(r.name) || (r.perm && s.key !== ADMIN)) return fail(res, 403, 'Only whoever made the room can delete it.');
+          for (const x of voiceIn(r.name)) leaveVoice(x, true);
+          deleteRoom(r);
+          for (const x of online()) if (x.room === r.name) { x.room = null; send(x, 'toast', { text: `${acc.name} deleted "${r.name}".` }); enterRoom(x, pickLobby(x)); }
+          refresh(); return ok();
+        }
+        if (!r.private) return fail(res, 400, 'Everybody can come into that room.');
+        const k = act === 'leave' ? s.key : lower(clean(body.name, 20));
+        if (act === 'remove' && !boss) return fail(res, 403, 'Only whoever made the room can remove somebody.');
+        if (act !== 'leave' && act !== 'remove') return fail(res, 400, 'Unknown step.');
+        if (act === 'remove' && k === r.owner) return fail(res, 400, 'Whoever made the room stays in it.');
+        r.members = (r.members || []).filter(x => x !== k);
+        if (r.owner === k) r.owner = r.members[0]; // the next one looks after it
+        save('rooms'); out(k, act === 'remove' ? `${acc.name} removed you from "${r.name}".` : '');
+        if (!r.members.length && !countIn(r.name)) deleteRoom(r);
+        refresh(); return ok();
+      }
+      case 'gif': { // Stage 45: GIF search goes through this server, so the search service only sees the server
+        if (!GIF_KEY) return fail(res, 404, 'GIF search isn’t set up.');
+        s.gifTimes = (s.gifTimes || []).filter(t => now() - t < 60000);
+        if (s.gifTimes.length >= 30) return fail(res, 429, 'Slow down a little!'); s.gifTimes.push(now());
+        const q = clean(body.q, 60);
+        try {
+          const r = await safeGet(`https://api.giphy.com/v1/gifs/${q ? 'search' : 'trending'}?api_key=${encodeURIComponent(GIF_KEY)}&limit=24&rating=pg-13${q ? '&q=' + encodeURIComponent(q) : ''}`, 2 * 1024 * 1024);
+          const list = (JSON.parse(r.body.toString('utf8')).data || []).map(g => { const i = g.images || {}, a = (i.fixed_width_small || i.fixed_width || {}).url, b = (i.downsized || i.fixed_width || {}).url; return a && b ? { t: clean(g.title, 80), a: imgProxy(a), b: imgProxy(b) } : null; }).filter(Boolean);
+          return json(res, 200, { list });
+        } catch { return fail(res, 502, 'GIF search doesn’t answer right now.'); }
+      }
+      case 'emoji': { // Stage 45: remove one of the chat's own emoji (adding is POST /emoji)
+        const e = emojis.find(x => x.name === String(body.name || '')); if (!e) return fail(res, 404, 'That emoji is gone.');
+        if (e.by !== s.key && !isStaff(s)) return fail(res, 403, 'Only whoever added it can remove it.');
+        emojis = emojis.filter(x => x !== e); save('admin'); fs.unlink(path.join(emojiDir(), e.id), () => {});
+        for (const x of online()) send(x, 'emojis', { list: emojis }); return ok();
       }
       case 'topic': {
         const r = rooms.get(s.room);
@@ -1514,7 +1738,7 @@ function api(req, res) {
           if (s.callRings.length >= 6) return fail(res, 429, 'Too many calls. Wait a minute.');
           s.callRings.push(now());
           callLog.set(id, { from: s.key, to: tk, at: now(), video: !!body.video }); calls.set(id, { [s.key]: s.token });
-          if (!t) pushTo(tk, { title: `📞 ${acc.name}`, body: body.video ? 'is video calling you' : 'is calling you', tag: 'call:' + s.key, dm: acc.name });
+          if (!t) ringPhone(tk, acc, id, !!body.video);
           return json(res, 200, { waiting: true });
         }
         if (!t && kind === 'hangup' && mineC) { logCall(id, 'missed'); return ok(); }
@@ -1526,7 +1750,7 @@ function api(req, res) {
           if (s.callRings.length >= 6) return fail(res, 429, 'Too many calls. Wait a minute.');
           s.callRings.push(now());
           callLog.set(id, { from: s.key, to: t.key, at: now(), video: !!body.video });
-          pushTo(t.key, { title: `📞 ${acc.name}`, body: body.video ? 'is video calling you' : 'is calling you', tag: 'call:' + s.key, dm: acc.name });
+          ringPhone(t.key, acc, id, !!body.video);
         }
         let data = kind === 'ring' && body.video ? { video: true } : undefined;
         if (kind === 'offer' || kind === 'answer' || kind === 'ice' || kind === 'screen') {
@@ -1552,19 +1776,22 @@ function api(req, res) {
       case 'voice': { // voice rooms: join / leave / state / sig (WebRTC steps to one person in the same voice room)
         const kind = String(body.kind || '');
         if (kind === 'join') {
-          const r = rooms.get(String(body.room || ''));
-          if (!r || s.room !== r.name) return fail(res, 404, 'Go into that room first.');
+          const g = isGroupId(body.room) ? groups.get(body.room) : null;
+          if (isGroupId(body.room) && !(g && g.members.includes(s.key))) return fail(res, 403, 'You are not in that group.');
+          const r = g ? { name: g.id } : rooms.get(String(body.room || '')), first = g && !voiceIn(g.id).length;
+          if (!r || (!g && s.room !== r.name)) return fail(res, 404, 'Go into that room first.');
           if (voiceIn(r.name).filter(x => x.key !== s.key).length >= VOICE_CAP) return fail(res, 409, `Voice in "${r.name}" is full (${VOICE_CAP} people).`);
           if (s.voice && s.voice !== r.name) leaveVoice(s, true);
           for (const x of [...sessions.values()]) if (x.key === s.key && x !== s && x.voice) { leaveVoice(x, true); send(x, 'toast', { text: 'Voice chat moved to your other device.' }); } // one voice seat per person
-          s.voice = r.name; s.vmuted = !!body.muted; s.vscreen = false;
+          s.voice = r.name; s.vmuted = !!body.muted; s.vscreen = s.vcam = s.vdeaf = false;
           voiceTell(r.name); refresh();
+          if (first) { convPush(convOf(s, g.id), acc, { id: rand(8), sys: 'group', from: acc.name, text: 'started a group call.', ts: now() }); ringGroup(g, s); }
           return json(res, 200, { room: r.name, list: voiceView(r.name), ice: iceServers(s) });
         }
         if (kind === 'leave') { leaveVoice(s); return ok(); }
         if (!s.voice) return fail(res, 409, 'You’re not in a voice room.');
         if (kind === 'state') {
-          s.vmuted = !!body.muted; s.vscreen = !!body.screen;
+          s.vmuted = !!body.muted; s.vscreen = !!body.screen; s.vcam = !!body.cam; s.vdeaf = !!body.deaf;
           voiceTell(s.voice);
           return ok();
         }
@@ -1577,6 +1804,10 @@ function api(req, res) {
           return ok();
         }
         return fail(res, 400, 'Unknown voice step.');
+      }
+      case 'gcall': { // Stage 45: no thanks to a ringing group call; my other devices stop too
+        const C = gcalls.get(String(body.id || '')); if (C) C.no.add(s.key);
+        tell(s.key, 'gcall', { with: String(body.id || ''), over: true }, s); return ok();
       }
       case 'roomkick': { // Stage 7: admin or mod removes someone from the room they are both in (kept out for a minute)
         if (!isStaff(s)) return fail(res, 403, 'Only mods and the admin can do that.');
@@ -1679,7 +1910,7 @@ function api(req, res) {
       case 'push': { // Stage 38: key (the server's public key), on / off (this phone), vis (the page is showing)
         const act = String(body.act || '');
         if (act === 'key') return json(res, 200, { key: vapid().pub, on: (acc.push || []).length });
-        if (act === 'vis') { s.lookAt = body.visible ? now() : 0; return ok(); }
+        if (act === 'vis') { s.lookAt = body.visible ? now() : 0; s.pc = !!body.pc; return ok(); }
         const sub = body.sub || {};
         if (act === 'off') { acc.push = (acc.push || []).filter(x => x.endpoint !== String(sub.endpoint || body.endpoint || '')); save('accounts'); return ok(); }
         if (act !== 'on') return fail(res, 400, 'Unknown push action.');
@@ -1767,9 +1998,16 @@ function api(req, res) {
         if (!r) return ok();
         const names = (Array.isArray(body.to) ? body.to : [body.to]).slice(0, 20).map(lower);
         let sent = 0;
+        if (!canEnter(s.key, r)) return fail(res, 403, 'You are not in that room.');
         for (const key of names) {
-          const t = sessionOf(key);
-          if (!t || t.key === s.key || blocks(t.acc, s.key)) continue;
+          const t = sessionOf(key), ta = accounts.get(key);
+          if (!ta || ta.banned || key === s.key || blocks(ta, s.key)) continue;
+          if (r.private && !canEnter(key, r)) { // the invite is the key: from now on they see the room and can open it
+            if ((r.members || []).length >= 50) continue;
+            (r.members = r.members || []).push(key); save('rooms');
+          }
+          if (!t) { if (r.private) { sent++; pushTo(key, { title: acc.name, body: `invited you to ${r.name}`, tag: 'inv:' + r.name, room: r.name }); } continue; }
+          send(t, 'rooms', { list: roomsFor(t) });
           tell(key, 'invite', { from: acc.name, room: r.name, private: r.private, message: clean(body.message, 140) });
           sent++;
         }
@@ -1986,8 +2224,9 @@ function api(req, res) {
         if (!c || !c.member) return fail(res, 403, c && c.group ? 'You are not in that group.' : 'You can only DM friends.');
         if (c.blocked) return fail(res, 404, `${c.tacc.name} is not available right now.`);
         const text = cleanML(body.text, 2000).trim();
-        if (!text) return ok();
+        if (!text || sentBefore(s.key, body.cid)) return ok();
         const err = rateOk(); if (err) return fail(res, 429, err);
+        sentNow(s.key, body.cid);
         const m = { id: rand(8), from: acc.name, text, style: cleanStyle(body.style), reply: replyTo(dms.get(c.key) || [], body.reply), ts: now() };
         if (!m.reply) delete m.reply;
         convPush(c, acc, m);
@@ -1997,12 +2236,11 @@ function api(req, res) {
       case 'dmhist': { // newest 100 (or 100 before an id); reading the newest marks them read
         const c = convOf(s, body.with);
         if (!c || !c.canRead) return fail(res, 403, c && c.group ? 'You are not in that group.' : 'You can only DM friends.');
-        const arr = dms.get(c.key) || [], uk = c.group ? c.key : c.tk;
-        let end = arr.length;
-        if (body.before) { const i = arr.findIndex(m => m.id === body.before); if (i >= 0) end = i; }
-        const start = Math.max(0, end - 100);
-        if (!body.before && acc.dmUnread && acc.dmUnread[uk]) { delete acc.dmUnread[uk]; save('accounts'); tell(s.key, 'friends', { ...friendsView(acc), note: null }, s); }
-        return json(res, 200, { list: arr.slice(start, end), more: start > 0, friend: c.member, group: c.group ? groupView(c.group, acc) : undefined });
+        const arr = dms.get(c.key) || [], uk = c.group ? c.key : c.tk, unread = (acc.dmUnread && acc.dmUnread[uk]) || 0;
+        const page = await olderPage('dm', c.key, arr, String(body.before || ''), Number(body.ts) || 0), peek = !!body.peek; // peek: the window opened by itself, nobody has read it yet
+        if (!body.before && !peek && c.member) markSeen(s, c);
+        if (!body.before && !peek && acc.dmUnread && acc.dmUnread[uk]) { delete acc.dmUnread[uk]; save('accounts'); tell(s.key, 'friends', { ...friendsView(acc), note: null }, s); }
+        return json(res, 200, { ...page, unread: body.before ? 0 : unread, seen: c.member ? seenBy(s, c) : {}, friend: c.member, group: c.group ? groupView(c.group, acc) : undefined });
       }
       case 'thread': { // Stage 33: a thread on a message in the room you are in (action 'get' or 'say')
         const r = s.room && rooms.get(s.room);
@@ -2087,7 +2325,8 @@ function api(req, res) {
         return ok();
       }
       case 'dmread': {
-        const tk = isGroupId(body.with) ? body.with : lower(clean(body.with, 20));
+        const tk = isGroupId(body.with) ? body.with : lower(clean(body.with, 20)), c = convOf(s, tk);
+        if (c && c.member) markSeen(s, c);
         if (acc.dmUnread && acc.dmUnread[tk]) { delete acc.dmUnread[tk]; save('accounts'); tell(s.key, 'friends', { ...friendsView(acc), note: null }, s); }
         return ok();
       }
@@ -2161,7 +2400,7 @@ function api(req, res) {
           if (c.blocked) return fail(res, 404, `${c.tacc.name} is not available right now.`);
           m.id = rand(8);
           convPush(c, acc, m);
-        } else if (s.room) pushMsg(s.room, m);
+        } else if (s.room) { pushMsg(s.room, m); if (rooms.has(s.room)) tellRoom(rooms.get(s.room), m); }
         return ok();
       }
       case 'group': { // Stage 5 group DMs: create, add, leave, rename
@@ -2192,6 +2431,7 @@ function api(req, res) {
           sys(convOf(s, g.id), `added ${nameOf(k)}.`);
         } else if (act === 'leave') {
           sys(convOf(s, g.id), 'left the group.');
+          for (const x of devices(s.key)) if (x.voice === g.id) leaveVoice(x, true);
           g.members = g.members.filter(k => k !== s.key);
           if (acc.dmUnread) delete acc.dmUnread[g.id];
           save('accounts');
@@ -2322,7 +2562,7 @@ function api(req, res) {
           const name = clean(body.room, 24).replace(/[^\w .\-'!?&#]/g, '').trim();
           if (!name) return fail(res, 400, 'Pick a room name.');
           if ([...rooms.keys()].some(n => lower(n) === lower(name))) {
-            const r = [...rooms.values()].find(x => lower(x.name) === lower(name)); r.perm = true; r.private = false;
+            const r = [...rooms.values()].find(x => lower(x.name) === lower(name)); r.perm = true; // a private one stays private
           } else rooms.set(name, { name, topic: clean(body.topic, 80), private: false, perm: true, messages: [] });
           removedRooms = removedRooms.filter(n => lower(n) !== lower(name)); save('admin');
           save('rooms'); refresh();
@@ -2333,12 +2573,10 @@ function api(req, res) {
         if (act === 'delroom') {
           if (r.name === 'Lobby' || r.name === GALAXY_ROOM || r.name === REQ_ROOM) return fail(res, 400, `${r.name} can’t be deleted.`);
           for (const x of voiceIn(r.name)) leaveVoice(x, true);
-          dropPicsOf(r.messages); archive.drop('room', r.name);
-          rooms.delete(r.name);
-          dropMentions(r.name);
+          deleteRoom(r);
           if (DEFAULT_ROOMS.includes(r.name)) { removedRooms.push(r.name); save('admin'); }
           save('rooms');
-          for (const x of online()) if (x.room === r.name) { x.room = null; send(x, 'toast', { text: `The admin closed "${r.name}".` }); enterRoom(x, pickLobby()); }
+          for (const x of online()) if (x.room === r.name) { x.room = null; send(x, 'toast', { text: `The admin closed "${r.name}".` }); enterRoom(x, pickLobby(x)); }
           refresh();
           return json(res, 200, { done: `"${r.name}" was deleted.` });
         }
@@ -2347,12 +2585,13 @@ function api(req, res) {
           if (i < 0) return fail(res, 404, 'That message is already gone.');
           const gone = r.messages.splice(i, 1)[0]; save('rooms');
           if (gone.pic) dropPic(gone.pic.id);
+          if (gone.file) dropDmFile(gone.file.id);
           for (const x of online()) if (x.room === r.name) send(x, 'delmsg', { room: r.name, id: body.id });
           if ((r.pins || []).some(p => p.id === gone.id)) { r.pins = r.pins.filter(p => p.id !== gone.id); sendPins(r); }
           return json(res, 200, { done: 'Message deleted.' });
         }
         if (act === 'clearroom') {
-          dropPicsOf(r.messages); archive.drop('room', r.name); r.messages = []; r.pins = []; save('rooms'); sendPins(r);
+          dropRoomFiles(r.name); archive.drop('room', r.name); r.messages = []; r.pins = []; save('rooms'); sendPins(r);
           for (const x of online()) if (x.room === r.name) send(x, 'clearroom', { room: r.name });
           return json(res, 200, { done: `Cleared the chat in "${r.name}".` });
         }
@@ -2479,6 +2718,8 @@ function handler(req, res) {
   if (req.method === 'POST' && url.pathname === '/login') return login(req, res);
   if (req.method === 'POST' && url.pathname === '/api') return api(req, res);
   if (req.method === 'POST' && url.pathname === '/dmfile') return dmUpload(req, res, url);
+  if (req.method === 'POST' && url.pathname === '/emoji') return emojiUpload(req, res, url);
+  if (req.method === 'GET' && url.pathname.startsWith('/emoji/')) return emojiGet(req, res, url, url.pathname.slice(7));
   if (req.method === 'POST' && url.pathname === '/pic') return picUpload(req, res, url);
   if (req.method === 'GET' && url.pathname.startsWith('/pic/')) return picGet(req, res, url, url.pathname.slice(5));
   if (req.method === 'GET' && url.pathname === '/preview-img') return previewImg(req, res, url);
@@ -2544,6 +2785,7 @@ function start({ dataDir, log = console.log } = {}) {
     },
   });
   setInterval(petMinute, 60000).unref();
+  setInterval(sendHeld, 15000).unref(); // notifications an open chat held back
   setInterval(nightTick, 60000).unref();
   setInterval(() => { const text = civ.dayLine(); if (text) pushMsg('Lobby', { sys: 'galaxy', who: 'Galaxy', text, ts: now() }); }, 60000).unref(); // one line an evening, only when somebody played
   setInterval(sweepFiles, 600000).unref();
@@ -2564,7 +2806,7 @@ function start({ dataDir, log = console.log } = {}) {
   }));
 }
 
-module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles, _FILES: FILES, _sweepFiles: sweepFiles, _pics: pics, _groups: groups, _test: { privateIp, pushEncrypt, civNotify }, _petMinute: petMinute, _nights: () => nights, _nightTick: nightTick, _rooms: rooms, _roomPet: () => roomPetGet() }; // _accounts, _sessions: for tests
+module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles, _FILES: FILES, _sweepFiles: sweepFiles, _makeRoom: makeRoom, _sendHeld: sendHeld, _held: held, _pics: pics, _groups: groups, _test: { privateIp, pushEncrypt, civNotify }, _petMinute: petMinute, _nights: () => nights, _nightTick: nightTick, _rooms: rooms, _roomPet: () => roomPetGet() }; // _accounts, _sessions: for tests
 
 if (require.main === module) {
   start().then(r => {
