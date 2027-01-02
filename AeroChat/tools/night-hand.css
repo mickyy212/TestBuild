@@ -46,3 +46,16 @@ html.night .info-banner { filter: brightness(.58); }
 html.night .info-top .nm { text-shadow: 1px 1px 0 #0a1630, 0 0 4px #0a1630; }
 html.night .habitat { filter: brightness(.74); }
 html.night.px .px-swatch.off { background: #0d1732; color: #e6efff; border-color: #3d639f; }
+/* ---------- Star Colonies (the picture Joey approved, 2027-01-02) ---------- */
+/* a night sky over the colony; the ground is dimmed with a veil, because its own filter gives each world its colour */
+html.night.px #galaxy .cv-scene .px-sky { filter: brightness(.34) saturate(1.1); }
+html.night.px #galaxy .cv-ground::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(8, 14, 44, .42); pointer-events: none; }
+html.night.hm #galaxy .cv-pres .pr-side { background: linear-gradient(#14264f, #1d3a6b 60%, #24503a 60%, #1c4030) !important; border-color: #3d639f !important; }
+html.night.hm #galaxy .cv-crate.ready { background: #2b2a45 !important; border-color: #c79a3a !important; }
+html.night.hm #galaxy .xbtn, html.night.hm .cv-tutmenu .xbtn { background: linear-gradient(#6a9ad6 0 3px, #35588f 3px 50%, #284678 50%) !important; border-color: #0a1838 !important; color: #eef5ff !important; }
+html.night.hm #galaxy .tabs .tab.on { background: #24508c !important; border-color: #6fb0f5 !important; color: #ffffff !important; }
+/* red, green and yellow boxes: the colour is in the edge, the ground stays quiet */
+html.night body .cv-inv, html.night body .cv-rep.lost, html.night body .cv-nest, html.night body .cv-war, html.night body .cv-need.red, html.night body [style*="background: rgb(255, 240, 236)"] { background: #351a24 !important; border-color: #b4523f !important; }
+html.night body .cv-rep.won, html.night body .cv-market, html.night body .cv-trade.forme, html.night body .cv-stages > div.on, html.night body .cv-g2back, html.night body .cv-prep.chosen, html.night body .cv-scout.easy, html.night body .cv-orders .on, html.night body .cv-ranks > div.got, html.night body .cv-tech.done { background: #14332c !important; border-color: #4c9a3f !important; }
+html.night body .cv-warn, html.night body .cv-need.hot, html.night #galaxy .cv-chip.full, html.night body .cv-lead tr.me td, html.night body .cv-mset, html.night body .cv-supply, html.night body .cv-order, html.night body .cv-players, html.night body .cv-monument, html.night body .cv-tech.busy { background: #2b2a3c !important; border-color: #a8843a !important; }
+html.night #galaxy svg [stroke="#1f5f9e"] { stroke: #7dc5f8; } html.night #galaxy svg [stroke="#d7e3ef"] { stroke: #2b4a80; } /* the lines of a price chart */

@@ -29,8 +29,9 @@ function rules(s) {
 }
 
 // ---------- which parts stay out, and which keep their own colours ----------
-const OUTSIDE = /#galaxy|#galaxies|\.cv-|\.cvp|\.gx-|\.phone\b|\.dc\b|\.dc-|\.dcdark|#phoneTabs|#phoneInstall|\.sp-/; // Star Colonies, phones and the admin's layout: no rule at all
+const OUTSIDE = /#galaxies|\.phone\b|\.dc\b|\.dc-|\.dcdark|#phoneTabs|#phoneInstall|\.sp-/; // phones and the admin's layout: no rule at all
 const KEEP = /(^|[\s>])\.(st|swatch|px-swatch|unread|dot|orb|cc-orb|rec-dot)(?![\w-])|\.snd-bar|\.snd-play|\.dm-unread|\.fr-heart|\.hab-|\.habitat|\.aero-scene|\.signon-scene|\.ph-(ufo|scene|spark|fishbub|gate|lanes|bimg)|\.pet-anim|\.cp-(bit|act|z)|\.px-bub|\.chat-vid|\.vr-cams|\.pic-view|\.art-|\.sunb|\.xbtn|slider-thumb|\.mp-lcd|\.meter i|\.bar i|\.(gstar|gplanet|cloud|bub|sun-rays|sun-glow|ring|pat-pad|ufo-mini|orb)(?![\w-])|\.ph-(moon|zap|bub|banner)|\.aero-(orb|bubble|sparkle)|\.home-/; // small bright marks, pictures and things that are dark already
+const SPACE = /\.cvp|\.cv-(pl|sys|scene|ground|bld|crops|plot|float|sw|swatch|flag|tourist|walker|guest|visit|look|pbub|walk-say|tv|dot|ship|traffic|rally|rallyshade|lvl|owner|tough|badge|found|pres-in|ceo-walk|tut-hi|hatprev|colonist|lines|cheerbadge)(?![\w-])|\.cv-bar(\.\w+)? i|\.cv-hab > i|\.cv-streak span\.on|\.cv-tick \.tk|\.cv-reopen \.cnt|\.cv-tut \.dots|\.pr-sw|\.rg-|\.gx-(aqua|aurora|sunset|center|plane|deco|hint|orbit)/; // Star Colonies: its worlds, map marks and badges
 const PROP = /^(color|caret-color|-webkit-text-fill-color|background(-.*)?|border(-.*)?|outline(-.*)?|box-shadow|text-shadow|content)$/;
 const ART = { 'px-wall': 1, 'px-frame': 1, 'px-titlebar': 1, 'px-lagoon': 1, 'px-strip-sky': 1, 'px-strip-reef': 1, 'px-strip-meadow': 1 };
 const COLOUR = /#[0-9a-f]{3,8}\b|rgba?\([^()]*\)|\b(?:white|black|gold|red|navy)\b/gi;
@@ -60,7 +61,7 @@ function copy(text, file) {
     if (head[0] === '@') continue; // keyframes, fonts
     const sel = cut(head, ',').filter(s => !OUTSIDE.test(s)); if (!sel.length) continue;
     for (const keep of [false, true]) { // a list can hold both kinds
-      const mine = sel.filter(s => KEEP.test(s) === keep), d = []; if (!mine.length) continue;
+      const mine = sel.filter(s => (KEEP.test(s) || SPACE.test(s)) === keep), d = []; if (!mine.length) continue;
       for (const x of cut(body, ';')) {
         const i = x.indexOf(':'), prop = x.slice(0, i).trim().toLowerCase(); let v = x.slice(i + 1).trim(); if (prop.startsWith('--') || !PROP.test(prop)) continue;
         const imp = /\s*!\s*important$/i.test(v); v = v.replace(/\s*!\s*important$/i, '');
@@ -76,10 +77,15 @@ function build() {
   for (const f of SHEETS) o += `\n/* ---------- ${f}.css ---------- */\n` + copy(read(f + '.css'), f);
   const mp = /css\.textContent = `([\s\S]*?)`;/.exec(read('mediaplayer.js')); if (!mp) throw new Error('no stylesheet in mediaplayer.js');
   o += '\n/* ---------- mediaplayer.js ---------- */\n' + copy(mp[1].replace(/\$\{H\}/g, '70'), 'mediaplayer');
+  const game = /el\('style', \{ text: `([\s\S]*?)` \}\)/.exec(read('civ-ui.js')); if (!game || game[1].includes('${')) throw new Error('no plain stylesheet in civ-ui.js');
+  o += '\n/* ---------- civ-ui.js: Star Colonies ---------- */\n' + copy(game[1], 'civ-ui');
   // colours the pages set on a single element
   o += '\n/* ---------- inline colours ---------- */\n'; const seen = new Set();
   for (const f of ['app.js', 'daily.js', 'voice.js', 'extras.js', 'menu.js', 'checkin.js']) for (const m of read(f).matchAll(/style: \{[^{}]*?\bcolor: '(#[0-9a-f]{3,6})'/gi)) seen.add(m[1].toLowerCase());
-  for (const c of [...seen].sort()) { const p = C.parse(c); if (C.ink(c) !== C.out(p)) o += `.night body :not(#galaxy *)[style*="color: rgb(${p.slice(0, 3).join(', ')})"]:not([style*="-color: rgb(${p.slice(0, 3).join(', ')})"]):not([style*="--nc"]) { color: ${C.ink(c)} !important; }\n`; }
+  const grounds = new Set(), code = read('civ-ui.js'); // the game also picks one of two colours (a ? 'x' : 'y'), and sets light grounds
+  for (const m of code.replace(game[0], '').matchAll(/\{([^{}`]*)\}/g)) for (const d of cut(m[1], ',')) { const hex = [...d.matchAll(/'(#[0-9a-f]{3,6})'/gi)].map(x => x[1].toLowerCase()); if (/^color:/.test(d)) hex.forEach(c => seen.add(c)); if (/^background:/.test(d)) hex.filter(c => C.lum(C.parse(c)) > .7).forEach(c => grounds.add(c)); }
+  for (const c of [...grounds].sort()) o += `.night body [style*="background: rgb(${C.parse(c).slice(0, 3).join(', ')})"] { background: ${C.ground(c)} !important; }\n`;
+  for (const c of [...seen].sort()) { const p = C.parse(c); if (C.ink(c) !== C.out(p)) o += `.night body [style*="color: rgb(${p.slice(0, 3).join(', ')})"]:not([style*="-color: rgb(${p.slice(0, 3).join(', ')})"]):not([style*="--nc"]) { color: ${C.ink(c)} !important; }\n`; }
   return o + '\n/* ---------- by hand: tools/night-hand.css ---------- */\n' + fs.readFileSync(path.join(__dirname, 'night-hand.css'), 'utf8').replace(/\r\n/g, '\n');
 }
 if (require.main === module) {

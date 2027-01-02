@@ -7,7 +7,7 @@ const css = fs.readFileSync(path.join(__dirname, '../public/night.css'), 'utf8')
 check('night.css is up to date (if not: node tools/night-css.js)', css === build());
 const heads = t => rules(t.replace(/\/\*[\s\S]*?\*\//g, '')).flatMap(([h, b]) => h[0] === '@' ? heads(b) : cut(h, ',')), loose = heads(css).filter(h => !/^(html|:root)?\.night(?![\w-])/.test(h));
 check('every rule is for the night only', !loose.length, loose.slice(0, 5));
-check('no word of Star Colonies, phones or the admin’s layout', !/\.cv-|\.gx-|html[^ ]*\.phone|html[^ ]*\.dc\b/.test(css));
+check('Star Colonies is in it, and no word of phones or the admin’s layout', /\.cv-side/.test(css) && !/html[^ ]*\.phone|html[^ ]*\.dc\b/.test(css));
 const art = [...new Set([...css.matchAll(/\/art\/([\w-]+\.png)/g)].map(m => m[1]))];
 check('its pictures are there', art.length > 6 && art.every(f => fs.existsSync(path.join(__dirname, '../public/art', f))), art);
 

@@ -2469,7 +2469,7 @@
           t.onchange = () => { S.settings.prefs.theme = t.value; if (window.AeroDC) AeroDC.theme(t.value); if (window.AeroNight) AeroNight.theme(t.value); saveSettings(); };
           return t;
         })()),
-        el('p', { class: 'hint sp-pc', text: 'Auto: night mode comes on at 9 PM and day at 10 AM, Eastern time. Star Colonies keeps its own look.' }),
+        el('p', { class: 'hint sp-pc', text: 'Auto: night mode comes on at 9 PM and day at 10 AM, Eastern time. Star Colonies turns dark too.' }),
         el('h4', { class: 'sp-pc', text: 'Keyboard tips', style: { marginTop: '14px' } }),
         el('p', { class: 'hint', text: 'Enter sends, Shift+Enter makes a new line. Right-click anyone in your lists for more options. Type /help in a room for commands.' }));
     }

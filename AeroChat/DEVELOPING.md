@@ -92,6 +92,7 @@ The same page file, downloaded in 5-second runs:
 - `public/night.js` puts `.night` on `<html>` (computers only, 9 PM to 10 AM Eastern, or as set in Preferences > General) and fetches `night.css` only then. With `?quiet` auto stays day; `?night`, `?day` and `?quiet&auto` are for looking and testing.
 - `public/night.css` is written by a tool. **After any change of colours in base, aero, chat, scene, handmade, pixel or daily.css, or in mediaplayer.js, run `node tools/night-css.js`**: `night-test` fails when it is out of date. Hand-made night rules go in `tools/night-hand.css`.
 - A colour set from code: `inkOf(element, colour)` in app.js for words, so night gets a lighter one. A fixed `color:` in a `style: {}` is picked up by the tool.
+- Star Colonies is dark too. The tool reads its stylesheet and the fixed colours out of `civ-ui.js`, so **run it after a colour change there as well**. Worlds, map marks and badges keep their day colours: the list `SPACE` in the tool. The game's pop-ups (`.cv-tutmenu`) hang on `<body>`, not in `#galaxy`: a rule for both starts with `html.night body`. Never put a `filter` on `.cv-ground`: its own filter gives each world its colour. Test: `ui-night-civ-test` (port 8923); the word checker of both night tests is `tests/night-look.js`.
 - Night pictures: `node tools/pixel-night.js` (it runs the code of `tools/pixel-art.js` with night colours).
 
 ## Gotchas that cost time before

@@ -1,6 +1,6 @@
 // Night mode (stage 47): from 9 PM to 10 AM Eastern the page on a computer turns dark. Puts .night on <html>; the looks are in night.css, which is
-// only fetched when night comes. Not on phones (they have their own dark look), not in the admin's new layout, not with ?classic or ?nopixel, and not
-// while Star Colonies is open (#galaxy.on), which keeps its own look. Preferences > General > "Light or dark" decides: auto, light or dark.
+// only fetched when night comes. Not on phones (they have their own dark look), not in the admin's new layout, not with ?classic or ?nopixel.
+// Star Colonies turns dark too. Preferences > General > "Light or dark" decides: auto, light or dark.
 // ?night and ?day in the address force it, for tests and for a look. With ?quiet (the screen tests) auto stays day, or they would differ by the hour; ?quiet&auto doesn't. tools/night-css.js uses the colour part below to write night.css.
 (function () {
   // ---------- colours: what a daytime colour becomes at night ----------
@@ -45,7 +45,7 @@
   const still = /[?&]quiet\b/.test(q) && !/[?&]auto\b/.test(q);
   const MODES = ['auto', 'light', 'dark'];
   let mode = 'auto'; try { if (MODES.includes(localStorage[KEY])) mode = localStorage[KEY]; } catch { /* private mode: auto until signed on */ } // kept here too, so the page starts in the right look
-  const fits = () => html.classList.contains('px') && html.classList.contains('hm') && !html.classList.contains('phone') && !html.classList.contains('dc') && !document.getElementById('galaxy')?.classList.contains('on');
+  const fits = () => html.classList.contains('px') && html.classList.contains('hm') && !html.classList.contains('phone') && !html.classList.contains('dc');
   let sheet = false;
   function apply() {
     const m = force || mode, on = fits() && (m === 'dark' || (m === 'auto' && !still && isNight()));
@@ -61,7 +61,7 @@
   document.addEventListener('visibilitychange', apply);
   const watch = n => n && new MutationObserver(apply).observe(n, { attributes: true, attributeFilter: ['class'] });
   watch(html); // a phone, or the admin's new layout
-  addEventListener('DOMContentLoaded', () => { watch(document.getElementById('galaxy')); apply(); });
+  addEventListener('DOMContentLoaded', apply);
 
   window.AeroNight = {
     theme(t) { mode = MODES.includes(t) ? t : 'auto'; try { localStorage[KEY] = mode; } catch { /* only until the next reload */ } apply(); },

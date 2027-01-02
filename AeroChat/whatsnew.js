@@ -3,6 +3,13 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
+  { // Star Colonies at night. `at`: put the real time here before it goes live
+    id: 'nightciv47-1', at: Date.parse('2027-01-02T12:00:00Z'), icon: '🌌', title: 'Star Colonies turns dark at night too',
+    points: [
+      'On a computer, Star Colonies now has the same night look as the chat, from 9 PM to 10 AM Eastern, with a night sky over your colony.',
+      'To keep it light or dark all day: Preferences > General > Light or dark. It counts for the chat and the game.',
+    ],
+  },
   { // stage 47
     id: 'night47-1', at: Date.parse('2027-01-02T08:02:00Z'), icon: '🌙', title: 'Night mode, and one Buddy List',
     points: [
