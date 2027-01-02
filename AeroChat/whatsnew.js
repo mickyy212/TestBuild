@@ -3,11 +3,11 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
-  { // stage 45: set `at` to the moment it goes live
-    id: 'daily45-1', at: Date.parse('2027-01-02T12:00:00Z'), icon: '💬', title: 'Group calls, voice messages, videos, and messages that arrive',
+  { // stage 45
+    id: 'daily45-1', at: Date.parse('2027-01-02T03:36:00Z'), icon: '💬', title: 'Group calls, voice messages, videos, and messages that arrive',
     points: [
       'Groups have a call button: it rings for everybody, up to ten people fit, with cameras. You can set how loud each person is, deafen, or use push to talk.',
-      '🎤 records a voice message. Videos play right in the chat, and files work in rooms too. Photos now stay for a year.',
+      'The 🎤 button records a voice message. Videos play right in the chat, and files work in rooms too. Photos now stay for a year.',
       'Room messages reach your phone. Too much? Open the room’s menu and choose "not on my phone".',
       'You see when a DM was read (switch it off in Preferences, under Privacy), and a line shows where the new messages begin.',
       'Rooms keep their messages, and only invited people can open a private room.',

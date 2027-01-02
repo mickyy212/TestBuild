@@ -257,7 +257,7 @@ window.AeroDaily = function AeroDaily({ S, api, el, $, toast, lower, tone, makeW
   function groupButtons(id) {
     const V = voice(); if (!V) return [];
     const n = (S.voiceLists[id] || []).length, inIt = V.room && V.room.room === id;
-    return [el('button', { class: 'fbtn grp-call' + (n ? ' live' : ''), title: inIt ? 'In the call' : n ? `Join: ${n} in the group call` : 'Call: ring everybody in the group', text: n ? `📞 ${n}` : '📞', 'data-hm-word': inIt ? `In call (${n})` : n ? `Join (${n})` : 'Call', onclick: e => { e.stopPropagation(); V.joinRoom(id); } }),
+    return [el('button', { class: 'fbtn grp-call' + (n ? ' live' : ''), title: inIt ? 'In the call' : n ? `Join: ${n} in the group call` : 'Call: ring everybody in the group', text: '📞', 'data-hm-word': inIt ? 'In call' : n ? `Join ${n}` : 'Call', onclick: e => { e.stopPropagation(); V.joinRoom(id); } }),
       el('button', { class: 'fbtn grp-vcall', title: 'Video: join the group call with your camera on', text: '🎥', onclick: e => { e.stopPropagation(); V.joinRoom(id, { cam: true }); } })];
   }
 
