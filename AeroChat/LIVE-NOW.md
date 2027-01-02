@@ -7,7 +7,8 @@
 - **Undo:** `node tools/sync.js rollback` (back to Stage 37; subscriptions stay saved and work again when re-sent).
 - Tests: `run.js node` 58/58 (worktree, and by the send file in the deploy folder); push-test (RFC 8291 example byte for byte, decrypts like a phone, VAPID signature, SSRF address check, 410 clean-up), ui-phone, ui-pic (2nd try, parallel flakiness), ui-chat, ui-dm, ui-layout, ui-msg pass.
 - Checked after: service active, page 200, push.js/sw.js/phone.css 200, sw.js has notificationclick, index loads push.js, whatsnew has push38-1, server.js has pushTo, "in sync", clean log. NOT checked: a real iPhone or Android (the real test), `vapid.json` not made yet.
-- **To do (Joey):** on the iPhone, open the Home Screen app, Preferences > Sounds > Turn on notifications, close the app, have someone send a TC. If nothing arrives: `<service log> | grep push` shows `push to <host> failed: <status>`.
+- **Tried by Joey on his iPhone 2026-12-22: works** (the Preferences section only showed after fully closing and reopening the Home Screen app: an open app keeps the old page). Android not tried.
+- (was) on the iPhone, open the Home Screen app, Preferences > Sounds > Turn on notifications, close the app, have someone send a TC. If nothing arrives: `<service log> | grep push` shows `push to <host> failed: <status>`.
 - Still open from Stage 37: backups and `pics/` (`sync.js server` should hard-link pics instead of copying 20 times; `backup-from-server.ps1` add `--exclude=./pics`). Droplet 5.1 GB free.
 
 ## 2026-12-22 01:11 UTC: Stage 37 "Pictures and the phone app" is live
