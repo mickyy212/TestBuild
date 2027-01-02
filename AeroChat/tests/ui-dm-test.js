@@ -56,6 +56,11 @@ app.whenReady().then(async () => {
   check(await js(`const r = msgIn.getBoundingClientRect(); return !document.querySelector('.win.dm') && !document.querySelector('#buddies li.on') && getComputedStyle(log).visibility === 'visible' && msgIn.value === 'half a room message' && /said in the room/.test(log.textContent) && document.elementFromPoint(r.x + 20, r.y + 8) === msgIn;`), 'back in the room, with what I was typing');
   await js(`msgIn.value = ''; aeroOpenDM('Bolt');`); await wait(700); check(await js(`return document.querySelector('.win.dm form input[type=text]').value === 'half a DM';`), 'the half-written DM is kept too');
   await js(`document.querySelector('#rooms li.on').click();`); await wait(300); check(await js(`return !document.querySelector('.win.dm');`), 'a click on the room leads back as well'); await js(`aeroOpenDM('Bolt');`); await wait(700);
+  await js(`coloniesBtn.click();`); await wait(1200); await post('/api', { s: bolt, type: 'dm', to: 'Nova', text: 'are you playing?' }); await wait(600);
+  check(await js(`return galaxy.classList.contains('on') && !document.querySelector('.win.dm') && [...document.querySelectorAll('.toast')].some(t => /are you playing/.test(t.textContent));`), 'in Star Colonies a DM shows a note and is not taken as read');
+  await js(`[...document.querySelectorAll('.toast')].find(t => /are you playing/.test(t.textContent)).click();`); await wait(700);
+  check(await js(`const d = document.querySelector('.win.dm'), r = d.getBoundingClientRect(); return d.parentElement === document.body && d.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));`), 'a click on it opens the DM on top of the game'); await shot('2-game');
+  await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click()); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));`); await wait(500); check(await js(`return !galaxy.classList.contains('on');`), 'Escape leaves the game'); await js(`aeroOpenDM('Bolt');`); await wait(700);
   await js(`const f = document.querySelector('.win.dm form'); f.querySelector('input[type=text]').value = 'nice!'; f.requestSubmit();`);
   await wait(700);
   check(await js(`return /nice!/.test(document.querySelector('.win.dm .imlog').textContent);`), 'reply shows');

@@ -1959,13 +1959,16 @@
     if (!convOpen(w.name)) return toast(isGroupN(w.name) ? 'You’re not in that group anymore.' : 'You can only send files to friends.', { err: true });
     daily.sendFile(file, { to: w.name }, w.ups);
   }
-  // On a computer a DM or group takes the place of the room's chat (the window sits over it; the room stays joined). Not on phones or in the admin's new layout.
-  const dmInMain = () => !onPhone() && !(window.AeroDC && AeroDC.on), dmDrafts = new Map();
+  // On a computer a DM or group takes the place of the room's chat (the window sits over it; the room stays joined). Not on phones or in the admin's new layout,
+  // and not while Star Colonies covers the page: there a DM floats on top.
+  const dmInMain = () => !onPhone() && !(window.AeroDC && AeroDC.on) && !$('galaxy').classList.contains('on'), dmDrafts = new Map();
   const mainDM = () => document.querySelector('#app .win.dm-main');
   function showRoomChat() { const w = mainDM(); if (w) w.close(); }
   function openDM(name) {
     if (window.AeroDC && AeroDC.on && !AeroDC.opening) return AeroDC.dm(name); // Stage 33: DMs open in the middle of the new layout
     const k = lower(name);
+    if (!dmInMain()) showRoomChat(); // one left open under the game
+    else if (dmWins.has(k) && !dmWins.get(k).el.classList.contains('dm-main')) dmWins.get(k).el.close(); // one that floated over the game moves into the page
     if (dmWins.has(k)) { const w = dmWins.get(k); w.el.style.zIndex = ++zTop; return w; }
     const grp = isGroupN(name);
     const main = dmInMain(); if (main) showRoomChat(); // one chat at a time, as in Discord
@@ -2109,9 +2112,10 @@
   function onDM(m) {
     const mine = lower(m.from) === lower(S.me.name);
     if (!mine && blocked(m.from)) return;
+    if (!dmInMain()) showRoomChat(); // Star Colonies covers it: nobody reads it there
     if (!(m.call && !m.call.missed) && !dmWins.has(lower(m.with))) { // it counts in the list of friends (a phone: in its list of chats) and a note says so; the chat you are reading stays
       if (mine) return;
-      if (dmInMain()) {
+      if (!onPhone() && !(window.AeroDC && AeroDC.on)) {
         const g = isGroupN(m.with) && groupOf(m.with), t = m.call ? `Missed ${m.call.video ? 'video' : 'voice'} call` : m.file ? (m.file.kind === 'voice' ? '🎤 Voice message' : '📎 ' + m.file.name) : m.pic ? '🖼 Picture' : m.poll ? '📊 Poll' : m.text || '';
         toast(`${g ? `${m.from} in ${groupTitle(g)}` : m.from}: ${t.length > 80 ? t.slice(0, 80) + '…' : t}`, { ms: 5000, onclick: () => writeDM(m.with) });
       }
@@ -3414,7 +3418,7 @@
   }
   function closeGalaxy() { $('galaxy').className = ''; $('galaxy').innerHTML = ''; S.galaxyOwner = null; }
   $('galaxyBtn').onclick = $('galaxyBtn2').onclick = () => showGalaxy(S.me.name, S.me.eco.galaxy);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('galaxy').classList.contains('on') && !openPop && !document.querySelector('.float')) closeGalaxy(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('galaxy').classList.contains('on') && !openPop && !document.querySelector('.float:not(.dm-main)')) closeGalaxy(); });
   let gxResize = null;
   addEventListener('resize', () => { clearTimeout(gxResize); gxResize = setTimeout(() => { if (S.galaxyOwner) showGalaxy(S.galaxyOwner, S.galaxyData); }, 250); });
 
