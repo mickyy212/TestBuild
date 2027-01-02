@@ -35,7 +35,7 @@ app.whenReady().then(async () => {
   const say = (t, d) => post('/api', { s: bolt, type: t, ...d });
   await say('friend', { action: 'request', name: 'Nova' }); await p.until(`[...document.querySelectorAll('#buddies .freq button')].length`); await p.js(`document.querySelector('#buddies .freq button').click();`); await wait(400);
   for (let i = 1; i <= 18; i++) { await say('dm', { to: 'Nova', text: 'message ' + i + (i % 4 ? '' : ', a longer one that needs a second line on a small screen') }); await wait(i % 6 ? 60 : 5200); }
-  await p.until(`document.querySelectorAll('.float.dm .imlog .line').length >= 18`); await wait(500);
+  await p.js(`document.querySelector('[data-chat="f:bolt"]').click();`); await p.until(`document.querySelectorAll('.float.dm .imlog .line').length >= 18`); await wait(500);
   check(await p.js(`const l = document.querySelector('.float.dm .imlog'), i = document.querySelector('.float.dm form input[type=text]'); i.focus(); return l.querySelectorAll('.line').length === 18 && document.activeElement === i;`), '18 messages, typing'); await keyboard(470, 90); await wait(900);
   let r = await lines('.float.dm .imlog', '.float.dm form', '.line'); check(r.last && r.n >= 5 && r.box, 'DM with the keyboard open: newest message, at least 5, and the message box ' + JSON.stringify(r)); await p.shot('dm-kb');
   await say('dm', { to: 'Nova', text: 'one more' }); await wait(700); r = await lines('.float.dm .imlog', '.float.dm form', '.line'); check(r.last && r.box, 'a new message shows while typing');
@@ -44,7 +44,7 @@ app.whenReady().then(async () => {
   await keyboard(850, 0); await p.js(`document.activeElement.blur();`); await wait(500);
   check(await p.js(`return !document.documentElement.classList.contains('kb') && document.querySelector('.float.dm .im-head').offsetHeight > 0 && document.querySelector('.float.dm').getBoundingClientRect().top === 0;`), 'keyboard closed: everything is back'); await closeAll(p);
   for (let i = 1; i <= 12; i++) { await say('say', { text: 'room line ' + i }); await wait(i % 6 ? 60 : 5200); }
-  await p.js(`msgIn.focus();`); await keyboard(470, 90); await wait(900); r = await lines('#log', '.composer', '.line'); check(r.last && r.n >= 5 && r.box, 'room chat with the keyboard open ' + JSON.stringify(r)); await p.shot('room-kb');
+  await p.js(`document.querySelector('[data-chat="r:Lobby"]').click();`); await wait(600); await p.js(`msgIn.focus();`); await keyboard(470, 90); await wait(900); r = await lines('#log', '.composer', '.line'); check(r.last && r.n >= 5 && r.box, 'room chat with the keyboard open ' + JSON.stringify(r)); await p.shot('room-kb');
   await p.js(`document.activeElement.blur();`); await keyboard(850, 0); await wait(400);
   // Star Colonies
   const fits = () => p.js(`const bad = [...document.querySelectorAll('#galaxy .btn, #galaxy .cv-prep, #galaxy .cv-sec, .checkin .btn, .checkin .card')].filter(e => { const r = e.getBoundingClientRect(); return r.width && !e.closest('.tabs, .cv-res, table') && (r.right > innerWidth + 1 || r.left < -1); }).map(e => e.className + ':' + e.textContent.slice(0, 30)); return bad.join(' | ');`);

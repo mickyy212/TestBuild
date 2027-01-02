@@ -164,7 +164,7 @@
   function dm(w) { // app.js opened a DM or a group
     if (!phone()) return; const h = H(), grp = h.isGroupN(w.name);
     for (const o of [...h.dmWins.values()]) if (o !== w) o.el.close(); // one chat at a time: back leads to the list
-    w.el.classList.toggle('sp-one', !grp); watch(w.log);
+    w.el.classList.toggle('sp-one', !grp); document.querySelectorAll('#toasts .toast:not(.err)').forEach(n => n.remove()); watch(w.log);
     const form = w.el.querySelector('form'), p = round('plus', 'Photo, file, emoji, poll', () => plus(p, w), 'sp-plus'), mic = form.querySelector('.rec-btn'), send = form.querySelector('.btn.green');
     form.prepend(p); send.classList.add('sp-send'); send.title = 'Send'; stay(send); mic.addEventListener('sp-rec', () => mic.onclick()); holdMic(mic);
     w.el.querySelector('.im-head').addEventListener('click', e => { if (!phone() || e.target.closest('button')) return; e.stopPropagation(); info(grp ? { group: h.lower(w.name) } : { friend: w.name }); }, true);

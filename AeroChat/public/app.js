@@ -1986,7 +1986,7 @@
               g ? el('button', { class: 'fbtn', title: 'Rename: change the group name', text: '✎', onclick: () => groupRename(g) }) : null,
               g ? el('button', { class: 'fbtn', title: 'Leave: quit the group', text: '🚪', 'data-pop': '', onclick: e => groupLeave(g, e) }) : null));
           for (const c of [input, sendBtn, clip, emoji, mic]) c.disabled = !g;
-          input.placeholder = g ? 'Message the group… (/poll Question | a | b)' : 'You’re not in this group';
+          input.placeholder = g ? (onPhone() ? 'Message…' : 'Message the group… (/poll Question | a | b)') : 'You’re not in this group';
           return;
         }
         const p = S.online.get(k);

@@ -972,8 +972,8 @@ function lineOf(m) {
   return { from: m.from, ts: m.ts, text: m.call ? `${m.call.missed ? 'Missed ' : ''}${m.call.video ? (m.call.missed ? 'video' : 'Video') : m.call.missed ? 'voice' : 'Voice'} call` : m.poll ? 'Poll: ' + String(m.poll.q).slice(0, 100)
     : m.pic ? 'Photo' : m.file ? (m.file.kind === 'voice' ? 'Voice message' + secs : m.file.kind === 'video' ? 'Video' : 'File: ' + m.file.name) : String(m.text || '').slice(0, 160) };
 }
-function lastLine(L, acc) { // not the "entered the room" lines, and nothing from people they blocked
-  for (let i = L.length - 1; i >= 0; i--) if (!L[i].sys && !blocks(acc, lower(L[i].from))) return lineOf(L[i]);
+function lastLine(L, acc) { // not the "entered the room" lines (a group's own lines do count: a new group belongs on top), and nothing from people they blocked
+  for (let i = L.length - 1; i >= 0; i--) if ((!L[i].sys || L[i].sys === 'group') && !blocks(acc, lower(L[i].from))) return lineOf(L[i]);
   return undefined;
 }
 function tellRoom(r, msg) {

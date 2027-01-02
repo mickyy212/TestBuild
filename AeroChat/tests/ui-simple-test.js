@@ -19,7 +19,7 @@ app.whenReady().then(async () => {
   const fits = `[...document.querySelectorAll('.sp-page *, .sp-head *, .composer *, .win.float *, .sp-sheet *, .pop *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && (r.right > innerWidth + 1 || r.left < -1) && !e.closest('.habitat, svg, #spPet, .emoji-tabs'); }).map(e => e.className + ':' + e.tagName).slice(0, 4).join()`;
   const shut = () => js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click()); document.querySelector('.sp-dim')?.click(); document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));`);
 
-  const S = {}; for (const n of ['Mina', 'Theo']) { S[n] = (await post('/login', { name: n, password: 'bubbles12', create: true })).session; fetch(BASE + '/events?s=' + S[n]).catch(() => {}); } // both stay signed on
+  const S = {}; for (const n of ['Mina', 'Theo']) { S[n] = (await post('/login', { name: n, password: 'bubbles12', create: true })).session; require('http').get(BASE + '/events?s=' + S[n], r => r.resume()); } // both stay signed on
   await w.loadURL(BASE + '/?quiet'); await wait(500);
   check(await js(`return getComputedStyle(signon).display !== 'none' && !document.querySelector('.sp-page')?.offsetHeight;`), 'sign-on looks as before');
   await js(`localStorage.phoneInstallSeen = '1'; modeBtn.click(); nameIn.value='Nova'; pwIn.value='bubbles12'; pw2In.value='bubbles12'; signonBtn.click();`); check(await is(`app.classList.contains('on') && document.querySelector('#spList .sp-row')`), 'signs on to the list of chats'); await wait(900); await shut();
@@ -37,7 +37,7 @@ app.whenReady().then(async () => {
   await js(`spFind.value = 'mina'; spFind.oninput();`); check(await is(`document.querySelector('[data-chat="f:mina"]') && !document.querySelector('[data-chat="f:theo"]')`), 'search'); await js(`spFind.value = ''; spFind.oninput();`);
   await js(`spNew.click();`); check(await js(`return ['Add a friend', 'New group', 'New room', 'Message a friend', 'Find people'].every(t => document.querySelector('.sp-sheet').innerText.includes(t));`), 'New chat menu'); await shot('2-new');
   await js(`[...document.querySelectorAll('.sp-sheet .sp-op')].find(b => /New room/.test(b.innerText)).click(); spRoomName.value = 'Plans'; spRoomLock.click();`); await shot('3-newroom'); await js(`spRoomGo.click();`);
-  check(await is(`document.documentElement.dataset.tab === 'chat' && document.querySelector('#spHead b').textContent === 'Plans' && !document.querySelector('.win.float')`), 'a new private room opens'); check((await as('Mina', { type: 'chats' })).rooms.Plans === undefined, 'others don’t get anything of a private room');
+  check(await is(`document.documentElement.dataset.tab === 'chat' && document.querySelector('#spHead b').textContent === 'Plans' && !document.querySelector('.win.float')`), 'a new private room opens'); await js(`msgIn.value = 'a secret plan'; sendBtn.click();`); check(await until(() => js(`return /secret plan/.test((await aeroApi('chats', {})).body.rooms.Plans?.text || '');`)), 'its words are in my list'); check((await as('Mina', { type: 'chats' })).rooms.Plans === undefined, 'others don’t get anything of a private room');
 
   // the group
   await js(`document.querySelector('#spHead .sp-back').click(); document.querySelector('[data-chat="${gid}"]').click();`); check(await is(`document.querySelectorAll('.win.dm .line').length >= 2`), 'the group opens');
@@ -72,6 +72,8 @@ app.whenReady().then(async () => {
   await js(`spMore.click();`); await both('25-more'); await js(`spStatus.value = 'busy'; spStatus.onchange(); spMind.value = 'in space'; spMind.onchange();`); check(await until(async () => { const a = [...chat._sessions.values()].find(s => s.key === 'nova' && s.res); return a.status === 'busy' && a.mood === 'in space'; }), 'status and mood from there'); await shut();
   for (const t of ['profile', 'general', 'sounds', 'privacy', 'account']) { await js(`AeroDCHooks.openPrefs('${t}');`); await both('26-prefs-' + t); check(await js(`return ${fits};`) === '', 'preferences fit: ' + t, await js(`return ${fits};`)); await shut(); }
   await js(`AeroDCHooks.openInfo('Mina');`); await wait(300); await both('27-profile'); await shut(); await js(`AeroDCHooks.openDirectory();`); await wait(300); await shot('28-people'); await shut(); await js(`AeroDCHooks.newGroup();`); await shot('29-newgroup'); await shut();
+  // blocked people
+  check(/Nova|Mina/.test((await as('Theo', { type: 'chats' })).rooms.Gaming.from), 'Theo sees the newest line of Gaming'); await as('Theo', { type: 'settings', settings: { blocked: ['Nova', 'Mina'] } }); check((await as('Theo', { type: 'chats' })).rooms.Gaming === undefined, 'nothing from people you blocked');
   // a small phone
   w.setContentSize(320, 568); await wait(500); await js(`dispatchEvent(new Event('orientationchange'));`); await wait(500); for (const t of ['chats', 'play', 'me']) { await js(`document.querySelector('#phoneTabs [data-tab=${t}]').click();`); await wait(150); check(await js(`return ${fits};`) === '', 'small phone: ' + t); await shot('30-small-' + t); }
   check(!errors.length, 'no console errors', errors.slice(0, 5)); console.log(bad ? bad + ' FAILED' : 'ALL PASS'); app.exit(bad ? 1 : 0);
