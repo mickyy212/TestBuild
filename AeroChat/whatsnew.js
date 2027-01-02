@@ -3,6 +3,15 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
+  { // stage 46
+    id: 'phone46-1', at: Date.parse('2027-01-02T12:00:00Z'), icon: '📱', title: 'A simpler AeroChat on phones',
+    points: [
+      'All your rooms, groups and friends are in one list, the newest on top, with the last message and how many are new.',
+      'In a chat, + sends photos, files, emoji and polls. Tap the microphone, or hold it and talk. Tap the chat’s name for search, pins, members and the rest.',
+      'Play has your pet and Star Colonies. Me has your picture, notifications, text size and settings.',
+      'Dark mode is on. Like it light? Switch it off under Me. Computers stay as they were.',
+    ],
+  },
   { // stage 45
     id: 'daily45-1', at: Date.parse('2027-01-02T03:36:00Z'), icon: '💬', title: 'Group calls, voice messages, videos, and messages that arrive',
     points: [

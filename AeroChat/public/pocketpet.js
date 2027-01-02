@@ -330,13 +330,13 @@
   // ---------- the Bubble Pocket race (window-only): your pet, Pebble and up to two more friends ----------
   // Like the chat's /race but on this screen, so Pebble can run too. Your pet's real energy helps, and cheering
   // (3 times at most) gives it a push. No Bubbles are won: it's just for fun and friendship.
-  // bring this screen into view: on a phone it lives in the Rooms & Pet tab. False when it isn't on the page (switched off, or Star Colonies is open)
+  // bring this screen into view: on a phone it has a page of its own, opened from the Play tab. False when it isn't on the page (switched off, or Star Colonies is open)
   function show() {
     const gal = document.getElementById('galaxy');
     if (!shown() || !box.isConnected || (gal && gal.classList.contains('on'))) return false;
     if (document.documentElement.classList.contains('phone')) {
       if (document.activeElement) document.activeElement.blur(); // the keyboard would cover it
-      const t = document.querySelector('#phoneTabs [data-tab="rooms"]'); if (t) t.click();
+      if (window.AeroPhone) AeroPhone.setTab('pocket');
     }
     box.scrollIntoView({ block: 'nearest' });
     box.classList.remove('look'); void box.offsetWidth; box.classList.add('look');

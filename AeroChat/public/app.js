@@ -149,7 +149,7 @@
     if (onclick) t.style.cursor = 'pointer';
     setTimeout(gone, ms);
   }
-  window.aeroApi = (...a) => api(...a); window.aeroSess = () => S.session; window.aeroOpenDM = n => openDM(n); window.aeroOpenRoom = n => { if (n !== S.room) joinRoom(n); }; window.aeroOpenRaid = id => civ.openColony(id, 'defense'); // for push.js
+  window.aeroApi = (...a) => api(...a); window.aeroSess = () => S.session; window.aeroOpenDM = n => openDM(n); window.aeroOpenRoom = n => { if (n !== S.room || window.AeroSimple) joinRoom(n); }; window.aeroOpenRaid = id => civ.openColony(id, 'defense'); // for push.js
   async function api(type, data = {}, { quiet = false, ms = 0 } = {}) {
     if (!S.session) return { ok: false };
     try {
@@ -287,7 +287,7 @@
   const wins = new Map();
   function makeWindow(id, { title, width = 320, height = 360, x, y, onClose } = {}) {
     if (wins.has(id)) { const w = wins.get(id); w.style.zIndex = ++zTop; return { el: w, existed: true }; }
-    const w = el('div', { class: 'win float' });
+    const w = el('div', { class: 'win float' + (['care', 'shop', 'roompet', 'admin', 'daily', 'checkin'].includes(id) ? ' sp-keep' : ''), 'data-win': String(id).split(':')[0] }); // sp-keep: keeps its own colours in the phone's dark mode (simple.css)
     const left = x ?? Math.min(innerWidth - width - 20, 240 + (cascade % 7) * 28);
     const top = y ?? Math.min(innerHeight - height - 20, 70 + (cascade % 7) * 28);
     cascade++;
@@ -505,7 +505,7 @@
     if (S.es) S.es.close();
     if (window.AeroExtrasPC) AeroExtrasPC.state = S; // for Bubble Pocket when it is switched on later
     const es = S.es = new EventSource('/events?s=' + encodeURIComponent(S.session));
-    const on = (ev, fn) => es.addEventListener(ev, e => { if (S.es === es) fn(JSON.parse(e.data)); });
+    const on = (ev, fn) => es.addEventListener(ev, e => { if (S.es !== es) return; const d = JSON.parse(e.data); fn(d); if (window.AeroSimple) AeroSimple.event(ev, d); });
     on('hello', onHello);
     on('room', d => {
       if (S.room !== d.room) endReply(S, $('replyBar'));
@@ -715,7 +715,7 @@
     if (window.AeroDC) { AeroDC.theme(S.settings.prefs.theme); AeroDC.set(d.layout); } // Stage 33: the admin's layout switch
     setGalaxyOff(!!d.galaxyOff);
     const unreadFrom = Object.keys(S.friends.unread || {});
-    if (unreadFrom.length) toast(`New DMs from ${unreadFrom.join(', ')}. Click them under Friends.`, { ms: 6000 });
+    if (unreadFrom.length && !onPhone()) toast(`New DMs from ${unreadFrom.join(', ')}. Click them under Friends.`, { ms: 6000 });
     if (S.friends.incoming.length) toast(`🤝 Friend request from ${S.friends.incoming.join(', ')}.`, { ms: 6000 });
     $('msgIn').focus();
   }
@@ -1138,6 +1138,7 @@
       li.oncontextmenu = e => { e.preventDefault(); roomMenu(r, e.clientX, e.clientY); };
       ul.appendChild(li);
     }
+    if (window.AeroSimple) AeroSimple.draw();
     if (window.AeroDC && AeroDC.on) AeroDC.rooms(); // Stage 33: the new layout groups the rooms into categories
   }
   // ---------- Stage 7 roles: admin + mods get a coloured name and a small tag ----------
@@ -1207,6 +1208,7 @@
     for (const w of dmWins.values()) w.refreshHead();
   }
   function renderBuddies(arrivals = new Set(), departures = new Set()) {
+    if (window.AeroSimple) AeroSimple.draw();
     if (window.AeroDC && AeroDC.on) queueMicrotask(() => AeroDC.friends()); // Stage 33: the Direct Messages list follows the Buddy List
     const ul = $('buddies'); ul.innerHTML = '';
     const me = S.me ? lower(S.me.name) : '';
@@ -1459,7 +1461,8 @@
     if (e.key === 'Escape' && S.reply) { endReply(S, $('replyBar')); return; }
     if (Date.now() - lastTyping > 2500 && !e.key.startsWith('Arrow')) { lastTyping = Date.now(); petMove(S.me.name, 'hop', 2400); api('typing', {}, { quiet: true }); }
   };
-  function joinRoom(name) { if (name === 'Requests' && S.room !== 'Requests') return openReqs(); api('room', { room: name }); } // stage 35: Requests opens as a window, your room stays
+  const onPhone = () => document.documentElement.classList.contains('phone');
+  function joinRoom(name) { if (name === 'Requests' && S.room !== 'Requests') return openReqs(); if (window.AeroSimple && AeroSimple.joining(name)) return; api('room', { room: name }).then(r => { if (!r.ok && window.AeroSimple) AeroSimple.joining(''); }); } // stage 35: Requests opens as a window, your room stays
   // ---------- Stage 2: @ name list while typing ----------
   let atPop = null, atSel = 0, atItems = [], atStart = -1;
   function atClose() { if (atPop) atPop.remove(); atPop = null; atItems = []; atStart = -1; }
@@ -1756,7 +1759,7 @@
     for (const w of dmWins.values()) w.refreshHead();
     const now = isFriendN(name);
     toast(action === 'remove' ? `${name} is no longer your friend. Your DM history stays.`
-      : now ? `🤝 You and ${name} are friends now! Click them under Friends to DM.`
+      : now ? `🤝 You and ${name} are friends now! ${onPhone() ? 'You’ll find them in Chats.' : 'Click them under Friends to DM.'}`
       : action === 'request' ? `Friend request sent to ${name}.`
       : action === 'cancel' ? 'Friend request cancelled.' : 'Friend request declined.');
   }
@@ -1766,8 +1769,8 @@
     for (const w of dmWins.values()) w.refreshHead();
     if (d.note && !blocked(d.note.name)) {
       sfx('im');
-      if (d.note.kind === 'request') toast(`🤝 ${d.note.name} wants to be your friend. Accept in your buddy list.`, { ms: 7000 });
-      else toast(`🤝 ${d.note.name} accepted your friend request! Click them under Friends to DM.`, { ms: 7000 });
+      if (d.note.kind === 'request') toast(`🤝 ${d.note.name} wants to be your friend. ${onPhone() ? 'Accept in Chats.' : 'Accept in your buddy list.'}`, { ms: 7000 });
+      else toast(`🤝 ${d.note.name} accepted your friend request! ${onPhone() ? 'You’ll find them in Chats.' : 'Click them under Friends to DM.'}`, { ms: 7000 });
       daily.popup('im', d.note.name, d.note.kind === 'request' ? 'sent you a friend request' : 'accepted your friend request');
     }
   }
@@ -2071,13 +2074,15 @@
     obj.render();
     dmWins.set(k, obj);
     obj.load();
+    if (window.AeroSimple) AeroSimple.dm(obj);
     return obj;
   }
   function onDM(m) {
     const mine = lower(m.from) === lower(S.me.name);
     if (!mine && blocked(m.from)) return;
-    if (window.AeroDC && AeroDC.on && !(m.call && !m.call.missed) && !dmWins.has(lower(m.with))) { // Stage 33: the new layout counts it in the Direct Messages list instead
+    if (((window.AeroDC && AeroDC.on) || onPhone()) && !(m.call && !m.call.missed) && !dmWins.has(lower(m.with))) { // Stage 33: the new layout counts it in the Direct Messages list instead, a phone (stage 46) in its list of chats
       if (mine) return;
+      if (window.AeroSimple) AeroSimple.news(m);
       if (isGroupN(m.with)) { const g = groupOf(m.with); if (g) g.unread = (g.unread || 0) + 1; } else S.friends.unread[m.with] = (S.friends.unread[m.with] || 0) + 1;
       sfx('im'); renderBuddies();
       if (document.hidden) bumpTitle();
@@ -2095,7 +2100,10 @@
       daily.readDM(w.name); // read once somebody is really looking; until then it stays unread on my other devices, and my phone gets it
     }
   }
-  window.AeroDCHooks = { S, api, renderRooms, renderPeople, richText, fmtTime, isFriendN, openDM, talkTo, openInfo, dmWins, iconEl, stateOf, subLine, groupOf, groupTitle, isGroupN, lower, fmtDate }; // Stage 33: what dc.js needs from the page
+  window.AeroDCHooks = { S, api, renderRooms, renderPeople, richText, fmtTime, isFriendN, openDM, talkTo, openInfo, dmWins, iconEl, stateOf, subLine, groupOf, groupTitle, isGroupN, lower, fmtDate, // Stage 33: what dc.js needs from the page
+    el, toast, menu, ask, makeWindow, closePop, emojiPicker, insertAt, blocked, roomMenu, personMenu, joinRoom, writeDM, newGroup, groupAddMenu, groupRename, groupLeave, openSearch, openInvite, addFriendAsk, friendAct, roomFiles, sendDmFile, endReply, // and simple.js (stage 46)
+    openPrefs, openDirectory, openFriendInvite, toggleBlock, warn, habitatInto: (...a) => habitatInto(...a), withCare: e => withCare(e), openCare: () => openCare(), careAct: (...a) => careAct(...a), openShop: (...a) => openShop(...a), roleOfName, subText: fillAway,
+    get daily() { return daily; }, get voice() { return voice; } };
   async function warn(name) {
     const anon = el('label', { class: 'check', style: { marginTop: '8px' } }, el('input', { type: 'checkbox', id: 'warnAnon' }), 'Warn anonymously (smaller warning)');
     const ok = await ask({ title: `Warn ${name}?`, label: `Warning ${name} raises their warning level, which slows down how fast they can send messages. You can only warn someone right after they send you a DM.`, value: 'Being rude', ok: 'Warn', extra: anon });

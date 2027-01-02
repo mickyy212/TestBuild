@@ -1,5 +1,5 @@
 // The phone app. Puts .phone on <html> on a phone or tablet (never a PC browser window, however narrow),
-// adds the tab bar (Chat, Rooms, Friends), keeps the classic layout there (the admin's new desktop layout needs a wide screen),
+// adds the tab bar (Chats, Play, Me; what is in them is in simple.js), keeps the classic layout there (the admin's new desktop layout needs a wide screen),
 // registers the service worker so the browser offers to install the chat as an app, and shows how to install it.
 (function () {
   const html = document.documentElement;
@@ -19,10 +19,11 @@
   // the admin's new desktop layout stays off on phones
   if (window.AeroDC) { const set = AeroDC.set; AeroDC.set = v => set(!!v && !isPhone()); }
 
-  function setTab(t) {
-    html.dataset.tab = t;
+  function setTab(t) { // chats, play, me; and two pages without a tab of their own: chat (the open room) and pocket (Bubble Pocket, shop, galaxy)
+    const was = html.dataset.tab; html.dataset.tab = t;
     for (const b of document.querySelectorAll('#phoneTabs button')) b.classList.toggle('on', b.dataset.tab === t);
-    if (t === 'chat') { dot('chat', 0); const log = $('log'); if (log) requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; }); }
+    if (t === 'chat') { const log = $('log'); if (log) requestAnimationFrame(() => { const l = log.querySelector('.new-line'); log.scrollTop = l && was !== 'chat' ? Math.max(0, l.offsetTop - log.offsetTop - 60) : log.scrollHeight; }); }
+    dispatchEvent(new CustomEvent('aero-tab', { detail: t }));
   }
   function dot(t, n) {
     const d = document.querySelector(`#phoneTabs button[data-tab="${t}"] .dot`);
@@ -37,30 +38,20 @@
     const nav = document.createElement('nav');
     nav.id = 'phoneTabs';
     nav.setAttribute('aria-label', 'Sections');
-    for (const [tab, ic, label] of [['rooms', 'px-i-r-lobby', 'Rooms & Pet'], ['chat', 'px-i-chat', 'Chat'], ['friends', 'px-i-heart', 'Friends']]) {
+    for (const [tab, label] of [['chats', 'Chats'], ['play', 'Play'], ['me', 'Me']]) {
       const b = document.createElement('button');
       b.type = 'button'; b.dataset.tab = tab;
-      b.innerHTML = `<img class="ic" alt="" src="/art/${ic}.png"><span class="lb"></span><span class="dot"></span>`; // pictures: the pixel look hides unknown emoji
+      b.innerHTML = `${window.AeroSimple ? AeroSimple.icon(tab) : ''}<span class="lb"></span><span class="dot"></span>`;
       b.querySelector('.lb').textContent = label;
       b.onclick = () => setTab(tab);
       nav.appendChild(b);
     }
     app.after(nav);
-    const mi = $('msgIn'); if (mi) mi.placeholder = 'Message… (/help for commands)';
-    setTab('chat');
-    // picking a room goes to the chat
-    $('rooms').addEventListener('click', e => { if (e.target.closest('li')) setTimeout(() => setTab('chat'), 50); });
-    // a dot on Chat for new room messages while you look elsewhere, on Friends for unread DMs
-    let seen = 0;
-    new MutationObserver(ms => {
-      if (html.dataset.tab === 'chat') return;
-      for (const m of ms) for (const n of m.addedNodes) if (n.classList && n.classList.contains('line') && !n.classList.contains('sys') && !n.classList.contains('mine')) seen++;
-      dot('chat', seen);
-    }).observe($('log'), { childList: true });
-    nav.querySelector('[data-tab="chat"]').addEventListener('click', () => { seen = 0; });
-    const countDMs = () => dot('friends', [...document.querySelectorAll('#buddies .dm-unread')].reduce((n, x) => n + (Number(x.textContent) || 0), 0));
-    new MutationObserver(countDMs).observe($('buddies'), { childList: true, subtree: true, characterData: true });
+    const mi = $('msgIn'); if (mi) mi.placeholder = 'Message';
+    if (window.AeroSimple) AeroSimple.build();
+    setTab('chats');
   }
+  window.AeroPhone = { setTab, dot };
 
   // iPhones have no long-press menu event: hold a room, a person or a message to get the menu a right-click gives on a computer
   if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
@@ -68,7 +59,7 @@
     const stop = () => { clearTimeout(t); t = null; };
     document.addEventListener('touchstart', e => {
       held = false; stop();
-      const n = html.classList.contains('phone') && e.touches.length === 1 && e.target.closest('#rooms li, #buddies li, #people li');
+      const n = html.classList.contains('phone') && e.touches.length === 1 && e.target.closest('#rooms li, #buddies li, #people li, .sp-row');
       if (!n) return;
       at = e.touches[0];
       t = setTimeout(() => { held = true; n.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: at.clientX, clientY: at.clientY })); }, 550);

@@ -34,7 +34,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     .vc .vc-dev label { display: flex; align-items: center; gap: 6px; }
     .vc .vc-dev label b { width: 18px; text-align: center; font-weight: 400; }
     .vc .vc-dev select { flex: 1; min-width: 0; font-size: 12px; }
-    html:not(.phone) .vc .vc-mini { display: none !important; }
+    html:not(.phone) .vc .vc-mini, html:not(.phone) .vc .vr-top { display: none !important; }
     .dm .dm-call, .dc-dmpart .dm-call { display: inline-flex; gap: 6px; align-items: center; background: rgba(255,255,255,.9); border: 1px solid rgba(0,60,110,.2); border-radius: 6px; padding: 3px 8px; color: #1e5a34; }
     .dm .dm-call.missed, .dc-dmpart .dm-call.missed { color: #b3261e; }
     .im-tools { display: flex; align-items: center; gap: 2px; }
@@ -77,6 +77,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     video: 'M17 10.5V7c0-.6-.4-1-1-1H4c-.6 0-1 .4-1 1v10c0 .6.4 1 1 1h12c.6 0 1-.4 1-1v-3.5l4 4v-11z',
     mic: 'M12 14c1.7 0 3-1.3 3-3V5c0-1.7-1.3-3-3-3S9 3.300 9 5v6c0 1.700 1.300 3 3 3zm5-3c0 2.800-2.200 5-5 5s-5-2.200-5-5H5c0 3.500 2.600 6.400 6 6.900V21h2v-3.100c3.400-.5 6-3.400 6-6.900z',
     flip: 'M12 5V2L7 7l5 5V8c2.800 0 5 2.200 5 5 0 .8-.2 1.600-.5 2.300l1.500 1.500c.6-1.100 1-2.400 1-3.800 0-3.900-3.100-8-7-8zM7 13c0-.8.2-1.600.5-2.300L6 9.200C5.400 10.300 5 11.600 5 13c0 3.900 3.100 7 7 7v3l5-5-5-5v4c-2.800 0-5-1.200-5-4z',
+    speaker: 'M3 9v6h4l5 5V4L7 9H3zm13.500 3c0-1.800-1-3.300-2.500-4v8c1.500-.7 2.500-2.200 2.500-4zM14 3.200v2.100c2.900.9 5 3.500 5 6.700s-2.100 5.800-5 6.700v2.100c4-.9 7-4.500 7-8.800s-3-7.900-7-8.800z',
     screen: 'M21 3H3c-1.100 0-2 .9-2 2v11c0 1.100.9 2 2 2h7l-1 3h6l-1-3h7c1.100 0 2-.9 2-2V5c0-1.100-.9-2-2-2zm0 13H3V5h18z',
   };
   function svg(name, off) {
@@ -195,7 +196,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     w.classList.toggle('ringing', c.state === 'in');
     w.classList.toggle('off', c.muted);
     state.textContent = { out: c.rings ? 'Ringing…' : 'Calling…', in: c.video ? 'is video calling you…' : 'is calling you…', connecting: 'Connecting…', live: c.lost ? 'Reconnecting…' : (c.muted ? 'Muted · ' : '') + fmt(Date.now() - c.liveAt) }[c.state];
-    const key = [c.state, !!c.muted, !!c.screen, !!c.cam].join(); if (c.ui.key === key && btns.children.length) return; c.ui.key = key; // the timer runs every second: the buttons only change when something did
+    const key = [c.state, !!c.muted, !!c.screen, !!c.cam, !!c.deaf].join(); if (c.ui.key === key && btns.children.length) return; c.ui.key = key; // the timer runs every second: the buttons only change when something did
     btns.innerHTML = '';
     if (c.state === 'in') {
       btns.append(round('phone', 'Decline', 'red end', decline), round(c.video ? 'video' : 'phone', 'Answer', 'green', answer));
@@ -205,6 +206,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       if (live) btns.append(round('video', c.cam ? 'Video off' : 'Video', 'cam-btn' + (c.cam ? ' on' : ''), toggleCam, !c.cam));
       if (live && canShare) btns.append(round('screen', c.screen ? 'Stop' : 'Share', 'vc-share' + (c.screen ? ' on' : ''), toggleScreen));
       if (c.state !== 'out') btns.append(round('mic', c.muted ? 'Unmute' : 'Mute', 'mic-btn' + (c.muted ? ' on' : ''), toggleMute, c.muted));
+      if (live && onPhone()) btns.append(round('speaker', c.deaf ? 'Speaker off' : 'Speaker', 'spk-btn' + (c.deaf ? ' on' : ''), () => { c.deaf = !c.deaf; if (c.audio) c.audio.muted = c.deaf; drawState(); }, c.deaf)); // a phone's browser can't pick the loudspeaker: this turns their sound off and on
       btns.append(round('phone', c.state === 'out' ? 'Cancel' : 'Hang Up', 'red end', hangUp));
     }
   }
@@ -282,7 +284,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     pc.ontrack = e => {
       if (e.track.kind === 'audio' && pc.getTransceivers().indexOf(e.transceiver) === 2) { c.sound = player(); useSpeaker(c.sound, saved(SPK_KEY)); c.sound.srcObject = new MediaStream([e.track]); playNow(c.sound); return; } // the sound of their screen
       if (e.track.kind === 'video') { c.vtrack = e.track; drawVideo(); if (c.theirScreen) watch('call', `${c.name}’s screen`, c.vtrack); return; }
-      if (!c.audio) { c.audio = player(); useSpeaker(c.audio, saved(SPK_KEY)); }
+      if (!c.audio) { c.audio = player(); c.audio.muted = !!c.deaf; useSpeaker(c.audio, saved(SPK_KEY)); }
       c.audio.srcObject = e.streams[0] || new MediaStream([e.track]);
       playNow(c.audio);
       meter(e.streams[0] || new MediaStream([e.track]));
@@ -663,15 +665,21 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     if (!v.ui) {
       const { el: w } = makeWindow('voiceroom', { title: `🎧 ${/^g:/.test(v.room) ? 'Call' : 'Voice'} · ${titleOf(v.room)}`, width: 320, height: 380, x: innerWidth - 310, y: 70, onClose: () => { if (vr === v && !v.ending) leaveRoom(); } });
       w.classList.add('vc', 'vr');
-      w.querySelectorAll('.vr-cams, .vr-list, .vc-btns, .vr-ptt, .vc-dev').forEach(n => n.remove());
+      w.querySelectorAll('.vr-top, .vr-cams, .vr-list, .vc-btns, .vr-ptt, .vc-dev').forEach(n => n.remove());
+      // phones: the call fills the screen, with who it is and how long on top; made small it is a bar
+      const time = el('span', { class: 'vc-state' }), full = on => { w.classList.toggle('full', on); if (on && document.activeElement) document.activeElement.blur(); dock(); };
+      const top = el('div', { class: 'vr-top' }, el('button', { class: 'btn small silver vc-mini', text: '⌄ Chat', title: 'Make the call small', onclick: e => { e.stopPropagation(); full(false); if (/^g:/.test(v.room)) openDM(v.room); } }), el('b', { class: 'vc-name', text: titleOf(v.room) }), time);
+      w.addEventListener('click', e => { if (onPhone() && !w.classList.contains('full') && !e.target.closest('button, input')) full(true); });
+      if (onPhone()) full(true);
       const cams = el('div', { class: 'vr-cams' }), ptt = el('div', { class: 'vr-ptt' });
       const list = el('ul', { class: 'vr-list' });
       const btns = el('div', { class: 'vc-btns' });
       const micSel = el('select', { title: 'Microphone', onchange: () => pickMic(micSel.value) });
       const spkSel = el('select', { title: 'Speaker', onchange: () => pickSpeaker(spkSel.value) });
       const dev = el('div', { class: 'vc-dev' }, el('label', {}, el('b', { text: '🎤' }), micSel), el('label', {}, el('b', { text: '🔊' }), spkSel));
-      w.append(cams, list, btns, ptt, dev);
-      v.ui = { w, cams, tiles: new Map(), list, btns, ptt, micSel, spkSel, rows: new Map() };
+      w.append(top, cams, list, btns, ptt, dev);
+      v.at = v.at || Date.now();
+      v.ui = { w, time, cams, tiles: new Map(), list, btns, ptt, micSel, spkSel, rows: new Map() };
       if (sized) sized.observe(w);
       dock();
       fillDevices();
@@ -696,6 +704,8 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     ptt.append(el('label', { class: 'check', title: 'Your microphone is only open while you hold the key. Works while AeroChat is the window in front.' }, el('input', { type: 'checkbox', checked: PTT.on, onchange: e => { PTT.on = e.target.checked; keep('aeroPtt', PTT.on ? 'on' : 'off'); micGate(); vDraw(); } }), 'Push to talk'),
       PTT.on ? el('button', { class: 'btn tiny silver', text: PTT.pick ? 'Press a key…' : 'Hold ' + keyName(PTT.key), title: 'Click, then press the key you want', onclick: e => { e.currentTarget.blur(); PTT.pick = true; vDraw(); } }) : '');
     btns.innerHTML = '';
+    if (onPhone()) return btns.append(round('mic', v.muted || v.deaf ? 'Unmute' : 'Mute', 'vr-mute' + (v.muted || v.deaf ? ' on' : ''), vMute, v.muted || v.deaf), round('video', 'Camera', 'vr-cam' + (v.cam ? ' on' : ''), vCam, !v.cam),
+      round('speaker', v.deaf ? 'Speaker off' : 'Speaker', 'vr-deaf' + (v.deaf ? ' on' : ''), vDeaf, v.deaf), round('phone', 'Leave', 'red end vr-leave', leaveRoom));
     btns.append(
       el('button', { class: 'btn small silver vr-deaf' + (v.deaf ? ' on' : ''), text: v.deaf ? '🙉 Hear again' : '🎧 Deafen', title: 'Hear nobody, and nobody hears you', onclick: vDeaf }),
       el('button', { class: 'btn small silver vr-cam' + (v.cam ? ' on' : ''), text: v.cam ? '🎥 Camera off' : '🎥 Camera', onclick: vCam }),
@@ -721,12 +731,14 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
       vid.ondblclick = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if (vid.requestFullscreen) vid.requestFullscreen().catch(() => {}); };
       const box = el('div', { class: o.me ? 'me' : '', 'data-name': k }, vid, el('span', { text: o.me ? 'You' : o.name })); cams.appendChild(box); tiles.set(k, { t: o.t, box });
     }
+    for (const [k, li] of v.ui.rows) li.classList.toggle('has-cam', want.has(k));
     const on = want.size > 0, was = w.classList.contains('cams'); w.classList.toggle('cams', on);
     if (on && !was && !onPhone()) { w.style.width = Math.max(w.offsetWidth, Math.min(460, innerWidth - 20)) + 'px'; w.style.height = Math.max(w.offsetHeight, Math.min(560, innerHeight - 90)) + 'px'; w.style.left = Math.max(4, Math.min(w.offsetLeft, innerWidth - 475)) + 'px'; }
     dock();
   }
   function vTalk() {
     const v = vr; if (!v || !v.ui) return;
+    const t = fmt(Date.now() - v.at); if (v.ui.time.textContent !== t) v.ui.time.textContent = t;
     for (const [k, li] of v.ui.rows) {
       const me = k === lower(S.me.name), p = v.peers.get(k);
       const lvl = me ? (v.muted ? 0 : v.myLevel()) : (p && p.level ? p.level() : 0);

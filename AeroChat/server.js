@@ -966,9 +966,19 @@ function missedFor(acc) {
 const roomPushAt = new Map(); // 'room|key' -> last push, so a busy room buzzes once a minute
 const ROOM_PUSH_MS = 60000;
 const roomMode = (acc, room) => (acc.settings && acc.settings.roomNotify && acc.settings.roomNotify[lower(room)]) || 'all';
+// Stage 46: the newest line of a chat, for the phone's list of chats
+function lineOf(m) {
+  const secs = m.file && m.file.secs ? `, ${Math.floor(m.file.secs / 60)}:${String(Math.floor(m.file.secs % 60)).padStart(2, '0')}` : '';
+  return { from: m.from, ts: m.ts, text: m.call ? `${m.call.missed ? 'Missed ' : ''}${m.call.video ? (m.call.missed ? 'video' : 'Video') : m.call.missed ? 'voice' : 'Voice'} call` : m.poll ? 'Poll: ' + String(m.poll.q).slice(0, 100)
+    : m.pic ? 'Photo' : m.file ? (m.file.kind === 'voice' ? 'Voice message' + secs : m.file.kind === 'video' ? 'Video' : 'File: ' + m.file.name) : String(m.text || '').slice(0, 160) };
+}
+function lastLine(L, acc) { // not the "entered the room" lines, and nothing from people they blocked
+  for (let i = L.length - 1; i >= 0; i--) if (!L[i].sys && !blocks(acc, lower(L[i].from))) return lineOf(L[i]);
+  return undefined;
+}
 function tellRoom(r, msg) {
-  const from = lower(msg.from);
-  for (const x of online()) if (canEnter(x.key, r) && !inRoom(x.key, r.name) && !blocks(x.acc, from)) send(x, 'unread', { room: r.name });
+  const from = lower(msg.from), last = lineOf(msg);
+  for (const x of online()) if (canEnter(x.key, r) && !inRoom(x.key, r.name) && !blocks(x.acc, from)) send(x, 'unread', { room: r.name, last });
   const named = new Set((msg.mentions || []).map(lower));
   for (const [k, a] of accounts) {
     if (k === from || named.has(k) || !(a.push || []).length || !['all', 'phone'].includes(roomMode(a, r.name)) || !canEnter(k, r) || a.banned || blocks(a, from)) continue;
@@ -2232,6 +2242,13 @@ function api(req, res) {
         convPush(c, acc, m);
         if (!c.group) for (const t of devices(c.tk).slice(0, 1)) t.imFrom.set(s.key, now()); // who wrote to them just now: they may warn that person
         return json(res, 200, { id: m.id });
+      }
+      case 'chats': { // Stage 46: the newest line of every room, friend and group this person can open
+        const out = { rooms: {}, dms: {} };
+        for (const r of rooms.values()) if (r.name !== REQ_ROOM && canEnter(s.key, r)) { const m = lastLine(r.messages, acc); if (m) out.rooms[r.name] = m; }
+        for (const k of acc.friends || []) { const m = accounts.has(k) && lastLine(dms.get(pairKey(s.key, k)) || [], acc); if (m) out.dms[k] = m; }
+        for (const g of groups.values()) if (g.members.includes(s.key)) { const m = lastLine(dms.get(g.id) || [], acc); if (m) out.dms[g.id] = m; }
+        return json(res, 200, out);
       }
       case 'dmhist': { // newest 100 (or 100 before an id); reading the newest marks them read
         const c = convOf(s, body.with);
