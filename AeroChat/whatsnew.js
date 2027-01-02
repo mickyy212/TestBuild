@@ -4,7 +4,7 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   { // stage 46
-    id: 'phone46-1', at: Date.parse('2027-01-02T12:00:00Z'), icon: '📱', title: 'A simpler AeroChat on phones',
+    id: 'phone46-1', at: Date.parse('2027-01-02T04:39:00Z'), icon: '📱', title: 'A simpler AeroChat on phones',
     points: [
       'All your rooms, groups and friends are in one list, the newest on top, with the last message and how many are new.',
       'In a chat, + sends photos, files, emoji and polls. Tap the microphone, or hold it and talk. Tap the chat’s name for search, pins, members and the rest.',
