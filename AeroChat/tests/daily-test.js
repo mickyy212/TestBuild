@@ -107,7 +107,7 @@ const inList = (u, room) => (u.last('rooms').list || []).some(r => r.name === ro
   const e1 = await emo(cat, 'blobcat', png); await wait(60); check('our own emoji, for everybody', e1.code === 200 && ann.last('emojis').list[0].name === 'blobcat' && (await fetch(`${B}/emoji/${e1.body.id}?s=${ann.s}`)).headers.get('content-type') === 'image/png');
   check('not twice, no odd names, pictures only', (await emo(ann, 'blobcat', png)).code === 409 && (await emo(ann, 'a b', png)).code === 400 && (await emo(ann, 'page', Buffer.from('<html>hello there</html>'))).code === 415);
   check('only who added it takes it away', (await api(ann, 'emoji', { name: 'blobcat' })).code === 403 && (await api(cat, 'emoji', { name: 'blobcat' })).code === 204);
-  check('no GIF key: no GIF button', ann.last('hello').gifs === false && (await api(ann, 'gif', { q: 'cat' })).code === 404);
+  check('no GIF key: no GIF button', cat.last('hello').gifs === false && (await api(ann, 'gif', { q: 'cat' })).code === 404);
 
   await wait(1200); const saved = JSON.parse(fs.readFileSync(path.join(DATA, 'rooms.json'), 'utf8')).find(r => r.name === 'Plans'); check('who may come in is kept on the disk', saved.owner === 'ann' && saved.members.join() === 'ann,cat', saved);
   srv.stop(); fs.rmSync(DATA, { recursive: true, force: true }); console.log(bad ? `${bad} FAILED` : 'ALL PASS'); process.exit(bad ? 1 : 0);

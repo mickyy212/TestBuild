@@ -6,7 +6,7 @@
 #log .room-more { display: block; margin: 2px auto 8px; }
 .dm-seen { display: block; flex-basis: 100%; width: 100%; text-align: right; font-size: 11px; color: #4f6b82; } .dm-seen.yes { color: #0a6fb5; }
 .file-body { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; }
-.chat-vid { display: block; flex-basis: 100%; max-width: min(360px, 100%); max-height: 280px; background: #10141f; border-radius: 6px; }
+.chat-vid { display: block; flex-basis: 100%; width: 320px; max-width: 100%; height: 220px; object-fit: contain; background: #10141f; border-radius: 6px; }
 .snd { display: inline-flex; align-items: center; gap: 8px; min-width: 210px; max-width: 100%; padding: 5px 10px 5px 6px; border-radius: 18px; background: rgba(255,255,255,.9); border: 1px solid rgba(0,60,110,.2); color: #17414f; }
 .snd button { flex: none; border: 0; cursor: pointer; font: inherit; color: inherit; background: none; padding: 0; }
 .snd .snd-play { width: 32px; height: 32px; border-radius: 50%; background: #25a35a; color: #fff; font-size: 13px; line-height: 1; } .snd .snd-fast { font-size: 12px; font-weight: 700; min-width: 30px; min-height: 28px; }
@@ -31,9 +31,13 @@
 html.phone .vr-ptt, html.phone .vr-list li .vr-vol { display: none; }
 html.phone .win.float.vc.vr.cams .vr-cams { display: grid; order: -1; flex: 1 0 100%; grid-template-columns: repeat(3, 1fr); max-height: 32vh; box-sizing: border-box; }
 html.phone .win.float.vc.vr { flex-wrap: wrap; max-height: 60vh !important; } html.phone .win.float.vc.vr .vr-list { flex: 1 0 100%; box-sizing: border-box; }
-html.phone .win.float.vc.vr .vc-btns { flex: 1 0 100%; box-sizing: border-box; padding: 2px 8px 8px; } html.phone .win.float.vc.vr .vc-btns .btn { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 13px; }
+html.phone .win.float.vc.vr .vr-list { padding: 3px 8px 0; } html.phone .win.float.vc.vr .vr-list li { min-height: 26px; } html.phone .win.float.vc.vr .vr-list li img { width: 22px; height: 22px; }
+html.phone .win.float.vc.vr .vc-btns { flex: 1 0 100%; box-sizing: border-box; padding: 2px 8px 5px; } html.phone .win.float.vc.vr .vc-btns .btn { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 13px; min-height: 38px; height: 38px; }
+html.phone #fmtBar { flex-wrap: nowrap; overflow-x: auto; gap: 0; } html.phone #fmtBar .fbtn { flex: 1 0 32px; min-width: 32px; padding: 0 2px; }
+html.phone .win.float.gcall .body { display: flex; flex-direction: column; justify-content: center; font-size: 18px; } html.phone .win.float.gcall .body b { font-size: 26px; }
+html.phone .win.float.gcall .foot { display: flex; gap: 12px; padding: 16px 16px 28px; } html.phone .win.float.gcall .foot .btn { flex: 1; min-height: 54px; font-size: 18px; }
 /* the simple view: the chat and nothing around it */
 html.simple #sky, html.simple .ph-scene:not(.abs), html.simple .ph-spark, html.simple .ph-fishbub, html.simple #petStrip, html.simple #ccPocket, html.simple .pet-pod, html.simple #galaxyBtn2, html.simple .deco, html.simple #raceBar:empty { display: none !important; }
 html.simple body { background: #d7e6ee !important; }
-html.simple #log, html.simple .imlog { background: #fff !important; background-image: none !important; }
+html.simple.simple.simple #app #log, html.simple.simple.simple .imlog, html.simple.simple.simple #app .list { background: #fff !important; background-image: none !important; }
 html.simple .line.sys[data-sys="join"], html.simple .line.sys[data-sys="leave"] { display: none; }

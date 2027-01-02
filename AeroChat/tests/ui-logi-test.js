@@ -25,7 +25,7 @@ app.whenReady().then(async () => {
   civ.api('nova', 'Nova', { type: 'civ.found', ptype: 'lush', name: 'Bubbleton' });
   civ.api('bolt', 'Bolt', { type: 'civ.found', ptype: 'desert', name: 'Boltburg' });
   const k = civ.api('bolt', 'Bolt', { type: 'civ.contractoffer', pay: { metal: 30 }, res: 'energy', share: 25, hours: 3, to: 'nova' });
-  await js(`coloniesBtn.click();`); await wait(1300);
+  await js(`coloniesBtn.click(); for (let i = 0; i < 60 && ![...document.querySelectorAll('.cv-nav .btn')].some(x => x.textContent.includes('Hub')); i++) await new Promise(r => setTimeout(r, 200));`); await wait(500);
   await js(`[...document.querySelectorAll('.cv-nav .btn')].find(x => x.textContent.includes('Hub')).click(); ${sleep} [...document.querySelectorAll('.cv-hub .tabs .tab')].find(b => b.textContent.includes('Trade')).click(); ${sleep}`);
   check(await js(`return !!document.querySelector('.cv-contract') && [...document.querySelectorAll('.cv-trade')].some(x => x.textContent.includes('25% of'));`), 'Trade tab shows contract form + the offer from Bolt');
   await js(`[...document.querySelectorAll('.cv-trade .btn')].find(b => b.textContent.includes('Sign')).click(); ${sleep}`);

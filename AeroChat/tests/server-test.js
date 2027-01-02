@@ -131,7 +131,9 @@ function stream(session) {
   await api(aSess, 'room', { room: 'Lobby' });
   await api(bSess, 'room', { room: 'Lobby' });
   await wait(100);
-  check('empty member room removed', !B.got('rooms').pop()[1].list.some(x => x.name === 'Secret Club'));
+  check('a private room stays when everybody steps out', B.got('rooms').pop()[1].list.some(x => x.name === 'Secret Club')); // stage 45: only its maker deletes it
+  await api(bSess, 'room', { room: 'Empty Try' }); await api(bSess, 'room', { room: 'Lobby' }); await wait(100);
+  check('a room nobody wrote in is removed when empty', !B.got('rooms').pop()[1].list.some(x => x.name === 'Empty Try'));
 
   // icon + profile + info + directory
   r = await api(aSess, 'icon', { emoji: '🦊', bg: '#ffd36e' });

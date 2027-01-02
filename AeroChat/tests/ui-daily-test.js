@@ -26,7 +26,9 @@ app.whenReady().then(async () => {
     await w.js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`); return w;
   };
   const A = await mk('Ann'), B = await mk('Bob'), C = await mk('Cat', true);
-  for (const n of ['ann', 'bob', 'cat']) chat._accounts.get(n).friends = ['ann', 'bob', 'cat'].filter(x => x !== n);
+  for (const [w, n] of [[A, 'Bob'], [A, 'Cat'], [B, 'Cat']]) { await w.js(`await aeroApi('friend', { action: 'request', name: '${n}' }); return 1;`); }
+  for (const [w, n] of [[B, 'Ann'], [C, 'Ann'], [C, 'Bob']]) { await w.js(`await aeroApi('friend', { action: 'accept', name: '${n}' }); return 1;`); }
+  await wait(400); await C.js(`localStorage.setItem('phoneInstallSeen', '1'); const x = document.querySelector('#phoneInstall button'); if (x) x.click(); return 1;`);
   const say = (w, t) => w.js(`msgIn.value = ${JSON.stringify(t)}; sendBtn.click();`), log = (w, re) => until(() => w.js(`return ${re}.test(log.textContent)`));
 
   // not sent
@@ -51,6 +53,7 @@ app.whenReady().then(async () => {
     const d = new DataTransfer(); d.items.add(new File(p, 'party.webm', { type: 'video/webm' })); log.closest('.win').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: d })); return 1;`);
   check(await until(() => B.js(`const v = log.querySelector('video.chat-vid'); return !!v && v.videoWidth === 160`)), 'a video shows in the room, ready to play');
   check(await B.js(`const v = log.querySelector('video.chat-vid'); v.muted = true; await v.play(); await new Promise(k => setTimeout(k, 500)); return v.currentTime > 0`), 'and plays'); await B.shot('3-video');
+  check(await A.js(`return log.scrollHeight - log.scrollTop - log.clientHeight < 60`), 'the chat stays at its newest line under a video');
   await A.js(`window.aeroOpenDM('Bob'); return 1;`); await wait(600); await A.js(`document.querySelector('.float.dm .rec-btn').click(); return 1;`); check(await until(() => A.js(`return !!document.querySelector('.float.dm .rec-row')`)), 'recording'); await wait(1700); await A.shot('4-recording');
   await A.js(`document.querySelector('.float.dm .rec-yes').click(); return 1;`); check(await until(() => B.js(`return !!document.querySelector('.float.dm .snd.voice')`)), 'the voice message arrives');
   await B.js(`document.querySelector('.float.dm .snd-play').click(); return 1;`); check(await until(() => B.js(`return parseFloat(document.querySelector('.float.dm .snd-bar i').style.width) > 0`)), 'and plays'); await B.shot('5-voice');
@@ -81,7 +84,7 @@ app.whenReady().then(async () => {
   // private room menu, preferences, simple view
   await A.js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click()); lockBtn.click(); newRoomIn.value = 'Plans'; newRoom.onsubmit(new Event('submit')); return 1;`); await wait(600); await A.js(`document.querySelector('#rooms li[data-room="Plans"]').oncontextmenu(new MouseEvent('contextmenu', { clientX: 120, clientY: 160 })); return 1;`);
   check(await A.js(`const t = document.body.textContent; return /Who can open this room/.test(t) && /Delete my room/.test(t)`), 'a private room’s menu'); await A.shot('13-roommenu'); await A.js(`document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); return 1;`);
-  await A.js(`prefsBtn.click(); document.querySelector('[data-t="general"]').click(); const c = document.getElementById('simpleIn'); c.click(); return 1;`); check(await A.js(`const gone = s => { const n = document.querySelector(s); return !n || getComputedStyle(n).display === 'none'; }; return document.documentElement.classList.contains('simple') && gone('.pet-pod') && gone('#fmtBar select') && gone('#petStrip') && !gone('#fmtBar .rec-btn')`), 'the simple view'); await A.shot('14-prefs'); await A.js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click()); document.querySelector('#rooms li[data-room="Lobby"]').click(); return 1;`); await wait(500); await A.shot('15-simple');
+  await A.js(`prefsBtn.click(); document.querySelector('[data-t="general"]').click(); const c = document.getElementById('simpleIn'); c.click(); return 1;`); check(await A.js(`const gone = s => { const n = document.querySelector(s); return !n || getComputedStyle(n).display === 'none'; }; return document.documentElement.classList.contains('simple') && gone('.pet-pod') && gone('#fmtBar select') && gone('#petStrip') && getComputedStyle(log).backgroundImage === 'none' && !gone('#fmtBar .rec-btn')`), 'the simple view'); await A.shot('14-prefs'); await A.js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click()); document.querySelector('#rooms li[data-room="Lobby"]').click(); return 1;`); await wait(500); await A.shot('15-simple');
   await C.js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click()); return 1;`); await C.shot('16-phone-room'); await C.js(`window.aeroOpenDM('${gid}'); return 1;`); await C.shot('17-phone-group');
   check(await C.js(`const f = document.querySelector('.float.dm form').getBoundingClientRect(), i = document.querySelector('.float.dm form input[type="text"]').getBoundingClientRect(), s = [...document.querySelectorAll('.float.dm form .btn')].pop().getBoundingClientRect(); return f.right <= innerWidth + 1 && s.right <= innerWidth + 1 && i.width >= 110;`), 'phone: the message box still has room'); check(await C.js(`return [...document.querySelectorAll('.float.dm .im-tools button')].every(b => b.getBoundingClientRect().right <= innerWidth + 1);`), 'phone: the group’s buttons fit');
   check(!errors.length, 'no console errors', errors.slice(0, 6));
