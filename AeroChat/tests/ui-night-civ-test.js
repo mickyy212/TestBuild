@@ -17,7 +17,7 @@ app.whenReady().then(async () => {
   const clear = () => js(`document.querySelectorAll('.float .xbtn, .cv-tutmenu .xbtn').forEach(b => b.click()); document.querySelectorAll('.toast').forEach(t => t.remove());`);
   // click the first one that is there, can be used and says re
   const hit = (sel, re = '') => until(() => js(`const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find(x => new RegExp(${JSON.stringify(re)}).test(x.textContent) && !x.disabled && x.offsetWidth); if (!b) return 'not there'; b.scrollIntoView({ block: 'center' }); b.click(); return true;`), 4000);
-  const nav = async l => { check(await hit('.cv-nav .btn', l), 'menu ' + l); await wait(600); await clear(); };
+  const nav = async l => { check(await hit('.cv-nav .btn', l), 'menu ' + l); check(await is(`document.querySelector('.cv-nav .btn.on')?.textContent.includes('${l}')`), l + ' is open'); await wait(600); await clear(); };
   const tab = async t => { check(await hit('#galaxy .tabs .tab', t), 'tab ' + t); await wait(300); };
   // the names on the map and in the colony's own picture lie on a scene and have an outline: day and night the same
   const { look, bright } = require('./night-look.js')({ shot, js, check, windows: '.float, .cv-tutmenu, .cv-tut, #galaxy .win, #galaxy .gx-bar', skip: q => q.scene });
