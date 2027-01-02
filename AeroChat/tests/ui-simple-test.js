@@ -7,7 +7,7 @@ const chat = require('../server.js'), BASE = 'http://127.0.0.1:8864', wait = ms 
 const check = (ok, what, x = '') => { if (ok !== true) bad++; console.log((ok === true ? 'PASS ' : 'FAIL ') + what + (ok === true ? '' : '  ' + JSON.stringify(ok) + ' ' + JSON.stringify(x))); };
 const until = async (f, ms = 9000) => { const t = Date.now(); let r; while (Date.now() - t < ms) { r = await f(); if (r === true) return true; await wait(150); } return r; };
 process.on('unhandledRejection', e => { console.log('CRASH ' + e.stack); app.exit(1); }); setTimeout(() => { console.log('CRASH: test took too long'); app.exit(1); }, 200000).unref();
-const post = (p, b) => fetch(BASE + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json());
+const post = (p, b) => fetch(BASE + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.text()).then(x => x ? JSON.parse(x) : {});
 app.whenReady().then(async () => {
   await chat.start({ dataDir: DATA, log: () => {} });
   const w = new BrowserWindow({ width: 390, height: 844, show: false, webPreferences: { offscreen: true, backgroundThrottling: false, partition: 'simple' } });
