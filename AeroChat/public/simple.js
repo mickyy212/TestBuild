@@ -170,7 +170,7 @@
     w.el.querySelector('.im-head').addEventListener('click', e => { if (!phone() || e.target.closest('button')) return; e.stopPropagation(); info(grp ? { group: h.lower(w.name) } : { friend: w.name }); }, true);
   }
   function news(m) { // a DM came in and its chat isn't open: it counts in the list, and a tap on the note opens it
-    if (!phone() || document.hidden) return; const h = H(), g = h.isGroupN(m.with) && h.groupOf(m.with), t = lineOf(m).text;
+    if (!phone() || document.hidden || (document.documentElement.dataset.tab === 'chats' && !document.querySelector('.win.float'))) return; /* the list shows it */ const h = H(), g = h.isGroupN(m.with) && h.groupOf(m.with), t = lineOf(m).text;
     h.toast(`${g ? `${m.from} in ${h.groupTitle(g)}` : m.from}: ${t.length > 80 ? t.slice(0, 80) + '…' : t}`, { ms: 4500, onclick: () => h.writeDM(m.with) });
   }
 

@@ -2102,7 +2102,7 @@
   }
   window.AeroDCHooks = { S, api, renderRooms, renderPeople, richText, fmtTime, isFriendN, openDM, talkTo, openInfo, dmWins, iconEl, stateOf, subLine, groupOf, groupTitle, isGroupN, lower, fmtDate, // Stage 33: what dc.js needs from the page
     el, toast, menu, ask, makeWindow, closePop, emojiPicker, insertAt, blocked, roomMenu, personMenu, joinRoom, writeDM, newGroup, groupAddMenu, groupRename, groupLeave, openSearch, openInvite, addFriendAsk, friendAct, roomFiles, sendDmFile, endReply, // and simple.js (stage 46)
-    openPrefs, openDirectory, openFriendInvite, toggleBlock, warn, habitatInto: (...a) => habitatInto(...a), withCare: e => withCare(e), openCare: () => openCare(), careAct: (...a) => careAct(...a), openShop: (...a) => openShop(...a), roleOfName, subText: fillAway,
+    openPrefs, openDirectory, openFriendInvite, toggleBlock, warn, habitatInto: (...a) => habitatInto(...a), withCare: e => withCare(e), openCare: () => openCare(), careAct: (...a) => careAct(...a), openShop: (...a) => openShop(...a), roleOfName, subText: fillAway, showWhatsNew,
     get daily() { return daily; }, get voice() { return voice; } };
   async function warn(name) {
     const anon = el('label', { class: 'check', style: { marginTop: '8px' } }, el('input', { type: 'checkbox', id: 'warnAnon' }), 'Warn anonymously (smaller warning)');
@@ -2421,20 +2421,20 @@
       idleSel.value = S.settings.prefs.idleMinutes;
       idleSel.onchange = () => { S.settings.prefs.idleMinutes = Number(idleSel.value); saveSettings(); };
       p.append(
-        el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', id: 'simpleIn', checked: !!S.settings.prefs.simple, onchange: e => { S.settings.prefs.simple = e.target.checked; daily.simple(); saveSettings(); } }), 'Simple view: just the chat, without scenery, pets and text styles'),
+        el('label', { class: 'check sp-pc', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', id: 'simpleIn', checked: !!S.settings.prefs.simple, onchange: e => { S.settings.prefs.simple = e.target.checked; daily.simple(); saveSettings(); } }), 'Simple view: just the chat, without scenery, pets and text styles'),
         el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', checked: S.settings.prefs.timestamps, onchange: e => { S.settings.prefs.timestamps = e.target.checked; document.body.classList.toggle('nots', !e.target.checked); saveSettings(); } }), 'Show timestamps'),
-        el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', id: 'petsInChatIn', checked: S.settings.prefs.petsInChat !== false, onchange: e => { S.settings.prefs.petsInChat = e.target.checked; drawChatPets(true); saveSettings(); } }), 'Show pets in chat'),
+        el('label', { class: 'check sp-pc', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', id: 'petsInChatIn', checked: S.settings.prefs.petsInChat !== false, onchange: e => { S.settings.prefs.petsInChat = e.target.checked; drawChatPets(true); saveSettings(); } }), 'Show pets in chat'),
         ...(window.AeroExtrasPC ? [['pocket', 'Bubble Pocket: your pet on a little screen (on this device)'], ['player', 'Media player bar (on this computer)']].filter(([k]) => AeroExtrasPC.has(k)) : []).map(([k, t]) =>
           el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', id: k + 'In', checked: AeroExtrasPC.on(k), onchange: e => AeroExtrasPC.set(k, e.target.checked) }), t)),
         el('div', { class: 'row' }, el('span', { text: 'Show me as idle after' }), idleSel),
-        el('div', { class: 'row', style: { marginTop: '10px' } }, el('span', { text: 'Light or dark' }), (() => {
+        el('div', { class: 'row sp-pc', style: { marginTop: '10px' } }, el('span', { text: 'Light or dark' }), (() => {
           const t = el('select', { id: 'themeSel' }, [['auto', 'Auto (dark at night)'], ['light', 'Light'], ['dark', 'Dark']].map(([v, x]) => el('option', { value: v, text: x })));
           t.value = S.settings.prefs.theme || 'auto';
           t.onchange = () => { S.settings.prefs.theme = t.value; if (window.AeroDC) AeroDC.theme(t.value); saveSettings(); };
           return t;
         })()),
-        el('p', { class: 'hint', text: 'Light, Dark and Auto change how the new layout looks once the admin turns it on. Auto goes dark from 7 PM to 7 AM by your computer’s clock.' }),
-        el('h4', { text: 'Keyboard tips', style: { marginTop: '14px' } }),
+        el('p', { class: 'hint sp-pc', text: 'Light, Dark and Auto change how the new layout looks once the admin turns it on. Auto goes dark from 7 PM to 7 AM by your computer’s clock.' }),
+        el('h4', { class: 'sp-pc', text: 'Keyboard tips', style: { marginTop: '14px' } }),
         el('p', { class: 'hint', text: 'Enter sends, Shift+Enter makes a new line. Right-click anyone in your lists for more options. Type /help in a room for commands.' }));
     }
 
