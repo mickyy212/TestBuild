@@ -3,6 +3,16 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
+  { // DMs in the main chat on computers, and by touch on phones
+    id: 'dmmain46-1', at: Date.parse('2027-01-02T07:15:00Z'), icon: '✉️', title: 'DMs open in the main chat, and reacting works on phones',
+    points: [
+      'On a computer, a DM or group now opens in the middle, where the room chat is. The button with the room’s name at the top, or a click on the room, takes you back.',
+      'A new DM no longer pops open over what you are reading. You hear it, see a number next to your friend, and get a note you can click.',
+      'What you were typing is kept when you switch between chats.',
+      'On a phone, tap a message to react or reply. For a picture, voice message or file, hold it.',
+      'Files with long names look right on phones, with Save beside them.',
+    ],
+  },
   { // stage 46
     id: 'phone46-1', at: Date.parse('2027-01-02T04:39:00Z'), icon: '📱', title: 'A simpler AeroChat on phones',
     points: [
