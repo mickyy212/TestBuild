@@ -3164,7 +3164,7 @@
   async function roomPetDo(what) {
     const r = await api('roompet', { do: what }, { quiet: true }), b = r.body || {};
     if (b.room) S.roomPet = { ...b.room };
-    roomMsg = b.error || b.msg || '';
+    if (what !== 'view' || b.error) roomMsg = b.error || b.msg || ''; // a late answer to opening it doesn't wipe what feeding said
     drawChatPets(); drawRoomPet();
   }
   let roomMsg = '';

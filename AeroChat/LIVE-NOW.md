@@ -1,9 +1,25 @@
 # What the live server runs (read this first)
 
-## Built, not live: stage 45, daily chat (2027-01-01)
+## Stage 45, daily chat: built, being tested, NOT live when this was written (updated 2027-01-01, 22:25 ET)
 
-- Branch `claude/stage-45-daily-chat`, on top of what is live. What is in it and what to do before sending: `STAGE-45-DAILY-CHAT.md`.
-- Tests run on GitHub only, never on Joey's PC (Joey's rule).
+**Where it stands.** Branch `claude/stage-45-daily-chat`, pushed, code at 7d424d9, on top of the live commit ae2c8c1. What is in it: `STAGE-45-DAILY-CHAT.md`. GitHub run 2 (0a8f1a4): all six screen groups passed; the server group failed only on the wording of a What's new line, fixed in 7d424d9 together with two small looks fixes. GitHub run 3 (53241703334, on 7d424d9) was still going.
+
+**Next step.** From `C:\Users\Fekre\ClaudeFiles\aero-speed-notes`:
+1. `gh run view 53241703334`. If something failed, fix it, push, and wait for a run where everything passes.
+2. Joey said on 2027-01-01: "send it live once the tests pass". So when everything passed: check with `node AeroChat/tools/sync.js` whether it is live already (`live server:` line). If not, commit this note (the tool refuses uncommitted changes; notes are not sent), then `node AeroChat/tools/sync.js server`. It copies the data first and restarts the chat for a few seconds. Undo: `node AeroChat/tools/sync.js rollback`.
+3. The dry run on 7d424d9 listed 10 files: archive.js, server.js, whatsnew.js, and in public: app.js, daily.css, daily.js, index.html, push.js, sw.js, voice.js. More than those means something else got in.
+4. The What's new entry `daily45-1` has `at` 2027-01-02T03:36Z. If it goes live much later, set it to that moment.
+5. Afterwards: check that the chat runs and the server's free space, and update this file. Another Claude session, "GitHub repo sync and local-only projects", asked to be told the final commit and test result.
+
+**Not tested or not sure.** Real phones (notifications, calls), ten real people in one call, sound from a shared screen, GIF search. Rolling back later: the older code deletes files and pictures after 24 hours, so what was sent meanwhile would go.
+
+**Waiting on Joey.** A free Giphy key if GIFs are wanted (`AEROCHAT_GIPHY_KEY` on the server). Whether to build a new desktop installer: screen sound in the desktop app needs one; not approved yet.
+
+**Joey's rules and decisions.**
+- Run ALL tests on GitHub, never on Joey's PC. Pushing this branch for that is approved; ask before any other push.
+- No real Android or iPhone app now. The chat is meant for about 10 people.
+- Nothing goes live without Joey's yes. The yes above is for stage 45 on the server only, after every test passes.
+- Storage: 3 GB for everything people send, 1 GB of disk always free, oldest out first. Explained to Joey on 2027-01-01, no objection. The server had 5.1 GB free that day.
 
 ## Live now: Bubble Pocket stands in for My Pet (2026-12-29, 00:53 ET)
 

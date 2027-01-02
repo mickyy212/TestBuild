@@ -1,5 +1,6 @@
 # AeroChat's tests, on every push that touches it: the server tests on one machine, the screen tests split over six.
 # The server and its tests need only Node. The screen tests also get Electron, the version the desktop app uses.
+# A commit message with a line like "Only tests: ui-daily-test ui-pet-together-test" runs just those, on one machine.
 name: AeroChat tests
 on:
   push:
@@ -12,6 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   server:
+    if: ${{ !contains(github.event.head_commit.message, 'Only tests:') }}
     runs-on: windows-latest # the same system the tests are written on
     timeout-minutes: 15
     steps:
@@ -29,6 +31,7 @@ jobs:
           path: AeroChat/tests/.runlogs
           include-hidden-files: true
   screen:
+    if: ${{ !contains(github.event.head_commit.message, 'Only tests:') }}
     runs-on: windows-latest
     timeout-minutes: 40
     strategy:
@@ -61,6 +64,46 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: logs-screen-${{ matrix.part }}
+          path: |
+            AeroChat/tests/.runlogs
+            AeroChat/*.png
+          include-hidden-files: true
+  only:
+    if: ${{ contains(github.event.head_commit.message, 'Only tests:') }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: A screen as big as a PC's
+        shell: powershell
+        continue-on-error: true
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Start-Sleep 2; Get-DisplayResolution
+      - name: Get Electron
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/el" && cd "$RUNNER_TEMP/el" && npm init -y > /dev/null
+          npm install --no-audit --no-fund electron@45.7.0
+          node node_modules/electron/install.js
+          test -f node_modules/electron/dist/electron.exe
+          echo "AEROCHAT_ELECTRON=$(cygpath -m "$PWD")/node_modules/electron/dist/electron.exe" >> "$GITHUB_ENV"
+      - shell: bash
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          names=$(printf '%s\n' "$MESSAGE" | tr -d '\r' | sed -n 's/^Only tests: *//p' | head -1 | tr -cd 'a-z0-9 -')
+          test -n "$names"
+          node tests/run.js $names -j2
+        working-directory: AeroChat
+      - if: always() # the pictures are worth a look when all is well too
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-only
           path: |
             AeroChat/tests/.runlogs
             AeroChat/*.png

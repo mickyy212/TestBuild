@@ -37,7 +37,7 @@ app.whenReady().then(async () => {
   // ----- the room pet -----
   check('the Lobby has its own pet in the strip', await a.until(`!!document.querySelector('#petStrip .room-pet')`) && await b.until(`!!document.querySelector('#petStrip .room-pet')`));
   await a.js(`document.querySelector('#petStrip .room-pet').click();`); await a.until(`!!document.querySelector('.float .scrap')`);
-  let m = await a.btn('Feed'); check('anyone can feed it', /munches/.test(m) && /You fed it today/.test(await a.text('.scrap')), m);
+  let m = await a.btn('Feed'); await a.until(`/munches/.test((document.querySelector('.float .care-msg') || {}).textContent)`); m = await a.text('.scrap'); check('anyone can feed it', /munches/.test(m) && /You fed it today/.test(m), m);
   check('the other person sees it eat', await b.until(`document.querySelector('#petStrip .room-pet .cp-act').classList.contains('cp-eat')`, 2000));
   const RS = chat._roomPet(); Object.assign(RS, { sick: true, sickAt: Date.now(), cure: [] });
   await a.shut(); await a.js(`document.querySelector('#petStrip .room-pet').click();`);
