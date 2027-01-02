@@ -143,7 +143,7 @@
     t.style.setProperty('--ms', ms + 'ms');
     const box = $('toasts');
     box.appendChild(t);
-    while (box.children.length > 4) box.firstChild.remove();
+    while (box.children.length > (onPhone() ? 2 : 4)) box.firstChild.remove();
     const gone = () => { if (!t.isConnected || t.classList.contains('out')) return; t.classList.add('out'); setTimeout(() => t.remove(), 260); };
     t.onclick = onclick ? () => { gone(); onclick(); } : gone; // stage 35: a toast can lead somewhere
     if (onclick) t.style.cursor = 'pointer';
