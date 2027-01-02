@@ -1,5 +1,5 @@
 /* What the tool can't work out. The colours are the ones of the picture Joey approved (2027-01-02). */
-html.night { color-scheme: dark; }
+html.night { color-scheme: dark; --ink: #e6efff; --ink-soft: #a4c0d5; --ink-faint: #a4c0d5; --aqua-deep: #7dc5f8; } /* (words some windows colour by name) */
 html.night.px #sky, html.night.px #signonScene { background: #0b1439; }
 html.night #sky .px-bub { opacity: .45; }
 /* rows, and the one that is chosen */
@@ -39,3 +39,10 @@ html.night.px #ccPlayer .mp-ctl button:hover { mix-blend-mode: normal; filter: b
 html.night.px #ccPlayer .mp-seekrow button { background: #1f3963; border-color: #0b1c44; color: #e6efff; }
 html.night.px #ccPlayer input[type=range]::-webkit-slider-runnable-track { background: #101d42; border-color: #0b1c44; }
 html.night.px #ccPlayer .mp-vol::-webkit-slider-runnable-track { background: linear-gradient(90deg, #6fd24a var(--v, 40%), #101d42 var(--v, 40%)); }
+/* a tall title bar shows more of its light top band: a veil keeps the words clear */
+html.night.px.hm #app .titlebar, html.night.px.hm body.ph #app .titlebar, html.night.px.hm .float > .titlebar, html.night.px.hm #signon .titlebar { background: linear-gradient(transparent 2px, rgba(10, 22, 48, .38) 2px), url(/art/px-night-titlebar.png) repeat-x 0 0 / 4px 100% !important; }
+/* the profile's picture strip and the pet's home are day scenes: dimmed */
+html.night .info-banner { filter: brightness(.58); }
+html.night .info-top .nm { text-shadow: 1px 1px 0 #0a1630, 0 0 4px #0a1630; }
+html.night .habitat { filter: brightness(.74); }
+html.night.px .px-swatch.off { background: #0d1732; color: #e6efff; border-color: #3d639f; }

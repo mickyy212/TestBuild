@@ -97,7 +97,7 @@ app.whenReady().then(async () => {
   const click = (w, t) => js(w, `const b = [...document.querySelectorAll('button, .tab')].find(x => x.textContent.includes(${JSON.stringify(t)}) && !x.disabled); if (!b) return 'STEPERR: no button ' + ${JSON.stringify(t)}; b.click(); await new Promise(r => setTimeout(r, 400));`);
 
   // 1. Enter gate (the only screen without ?quiet)
-  await a.loadURL('http://127.0.0.1:8813/' + (CLASSIC ? '?classic' : ''));
+  await a.loadURL('http://127.0.0.1:8813/' + (CLASSIC ? '?classic' : '?day')); // (?day: night mode would change the pictures after 9 PM)
   await wait(1800);
   await shot(a, '1-gate'); await audit(a, 'gate');
   // 2. sign-on

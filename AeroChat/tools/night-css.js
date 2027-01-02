@@ -87,4 +87,4 @@ if (require.main === module) {
   if (process.argv[2] === 'check') { const ok = fs.existsSync(OUT) && read('night.css') === o; console.log(ok ? 'night.css is up to date' : 'night.css is out of date: run node tools/night-css.js'); process.exit(ok ? 0 : 1); }
   fs.writeFileSync(OUT, o); console.log('night.css: ' + Math.round(o.length / 1024) + ' KB');
 }
-module.exports = { build };
+module.exports = { build, rules, cut };

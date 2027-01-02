@@ -37,7 +37,7 @@ app.whenReady().then(async () => {
   await w.loadURL(BASE + '/?quiet'); await wait(500);
   await js(`modeBtn.click(); nameIn.value = 'Nova'; pwIn.value = 'bubbles12'; pw2In.value = 'bubbles12'; signonBtn.click();`); check(await is(`app.classList.contains('on') && document.querySelector('#buddies .here-h')`), 'signs on'); await wait(900); await closeAll();
   for (const n of ['Mina', 'Theo']) { await js(`await aeroApi('friend', { action: 'request', name: '${n}' });`); await as(n, { type: 'friend', action: 'accept', name: 'Nova' }); }
-  await js(`AeroDCHooks.S.settings.groups = [{ name: 'Buddies', members: ['Oldie', 'Bolt'], open: true }, { name: 'Family', members: [], open: true }]; Object.assign(AeroDCHooks.S.settings, { everyoneOpen: true, offlineOpen: true, friendsOpen: true }); await aeroApi('settings', { settings: AeroDCHooks.S.settings });`);
+  await js(`AeroDCHooks.S.settings.groups = [{ name: 'Buddies', members: ['Oldie', 'Bolt'], open: true }, { name: 'Family', members: [], open: true }]; Object.assign(AeroDCHooks.S.settings, { everyoneOpen: true, offlineOpen: true, friendsOpen: true }); await aeroApi('settings', { settings: AeroDCHooks.S.settings }); AeroDCHooks.renderPeople(AeroDCHooks.S.peopleList);`);
   const list = () => js(`return [...document.querySelectorAll('#buddies > li')].map(l => l.classList.contains('group-h') ? '# ' + l.textContent.replace(/[^\\w ()\\/]/g, '').trim() : l.dataset.name || l.textContent.trim());`);
   const want = ['# Here in Lobby (3)', 'nova', 'bolt', 'mina', '# Friends (2/2)', 'theo', '# Everyone Online (1)', 'kelpie', '# Offline (1)', 'oldie'];
   check(await until(async () => JSON.stringify(await list()) === JSON.stringify(want), 8000), 'who is here on top, then Friends, Everyone Online and Offline, and everybody once', await list());
@@ -55,7 +55,7 @@ app.whenReady().then(async () => {
   const on = `document.documentElement.classList.contains('night')`, dark = `getComputedStyle(document.querySelector('#rooms')).backgroundColor === 'rgb(20, 32, 63)'`;
   check(await js(`return !${on} && !document.querySelector('link[href="/night.css"]') && getComputedStyle(document.querySelector('#rooms')).backgroundColor === 'rgb(255, 255, 255)';`), 'by day nothing changes, and night.css is not fetched');
   await closeAll(); await shot('00-day');
-  await js(`prefsBtn.click(); themeSel.value = 'dark'; themeSel.onchange();`); check(await is(`${on} && ${dark}`), 'Dark in the preferences: night at once'); await js(`themeSel.value = 'light'; themeSel.onchange();`); check(await js(`return !${on} && !${dark};`), 'Light: day');
+  await js(`prefsBtn.click(); themeSel.value = 'dark'; themeSel.onchange();`); check(await is(`${on} && ${dark}`), 'Dark in the preferences: night at once'); await js(`themeSel.value = 'light'; themeSel.onchange();`); check(await is(`!${on} && !${dark}`), 'Light: day', await js(`return [document.documentElement.className, getComputedStyle(document.querySelector('#rooms')).backgroundColor, themeSel.value];`));
   await js(`themeSel.value = 'auto'; themeSel.onchange();`); await wait(900);
   await w.loadURL(BASE + '/?quiet&auto'); check(await is(`app.classList.contains('on')`), 'signed on again'); await wait(600);
   for (const [t, n] of [['2027-01-15T01:59:30Z', false], ['2027-01-15T02:00:10Z', true], ['2027-01-15T14:59:30Z', true], ['2027-01-15T15:00:10Z', false], ['2027-07-15T00:59:30Z', false], ['2027-07-15T01:00:10Z', true], ['2027-07-15T14:00:10Z', false]])

@@ -1,11 +1,12 @@
 // Night mode without a screen: night.css is what the tool writes now, every colour it makes can be read, and night is 9 PM to 10 AM Eastern, in winter and in summer. No port.
 const fs = require('fs'), path = require('path');
-const C = require('../public/night.js'), { build } = require('../tools/night-css.js');
+const C = require('../public/night.js'), { build, rules, cut } = require('../tools/night-css.js');
 let bad = 0; const check = (n, ok, x = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${n}${ok ? '' : '  ' + JSON.stringify(x)}`); };
 
 const css = fs.readFileSync(path.join(__dirname, '../public/night.css'), 'utf8').replace(/\r\n/g, '\n');
 check('night.css is up to date (if not: node tools/night-css.js)', css === build());
-check('every rule is for the night only', css.split('\n').filter(l => /\{.*\}/.test(l) && !/^\/\*|^@/.test(l)).every(l => l.slice(0, l.indexOf('{')).split(/,(?![^(]*\))/).every(s => /^\s*((html|:root)?\.night)/.test(s))), css.split('\n').filter(l => /\{.*\}/.test(l) && !/^\s*((html|:root)?\.night)|^@|^\/\*/.test(l)).slice(0, 3));
+const heads = t => rules(t.replace(/\/\*[\s\S]*?\*\//g, '')).flatMap(([h, b]) => h[0] === '@' ? heads(b) : cut(h, ',')), loose = heads(css).filter(h => !/^(html|:root)?\.night(?![\w-])/.test(h));
+check('every rule is for the night only', !loose.length, loose.slice(0, 5));
 check('no word of Star Colonies, phones or the admin’s layout', !/\.cv-|\.gx-|html[^ ]*\.phone|html[^ ]*\.dc\b/.test(css));
 const art = [...new Set([...css.matchAll(/\/art\/([\w-]+\.png)/g)].map(m => m[1]))];
 check('its pictures are there', art.length > 6 && art.every(f => fs.existsSync(path.join(__dirname, '../public/art', f))), art);
