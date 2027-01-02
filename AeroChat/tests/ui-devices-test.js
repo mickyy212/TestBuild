@@ -37,7 +37,7 @@ app.whenReady().then(async () => {
   chat._accounts.get('nova').friends = ['bolt']; chat._accounts.get('bolt').friends = ['nova'];
   await post('/api', { s: bolt, type: 'friend', action: 'request', name: 'Nova' }); for (const u of [d, p]) await u.js(`const r = await window.aeroApi('dmhist', { with: 'Bolt' });`);
   await d.js(`await window.aeroApi('dm', { to: 'Bolt', text: 'from the desk' });`); await wait(400); check(await ims(p) === 0, 'what I write on the desktop opens nothing on the phone');
-  await post('/api', { s: bolt, type: 'dm', to: 'Nova', text: 'hello nova' }); await wait(500); check(await ims(d) >= 1 && await p.js(`return /hello nova/.test(document.querySelector('[data-chat="f:bolt"]').innerText);`), 'Bolt’s message shows on both'); await p.js(`document.querySelector('[data-chat="f:bolt"]').click();`); await wait(600);
+  await post('/api', { s: bolt, type: 'dm', to: 'Nova', text: 'hello nova' }); await d.js(`aeroOpenDM('Bolt');`); await wait(900); check(await ims(d) >= 1 && await p.js(`return /hello nova/.test(document.querySelector('[data-chat="f:bolt"]').innerText);`), 'Bolt’s message shows on both'); await p.js(`document.querySelector('[data-chat="f:bolt"]').click();`); await wait(600);
   await d.js(`await window.aeroApi('dm', { to: 'Bolt', text: 'second line' });`); check(await p.until(`/second line/.test(document.body.innerText)`), 'with the chat open, my answer shows on the phone too');
   await post('/api', { s: bolt, type: 'call', to: 'Nova', kind: 'ring', id: 'k1' });
   const ringing = `[...document.querySelectorAll('.float .vc-r')].some(b => b.textContent === 'Decline')`;

@@ -64,7 +64,7 @@ app.whenReady().then(async () => {
   await js(`[...document.querySelectorAll('#buddies li.freq button')].find(b => b.textContent === 'Accept').click();`);
   await wait(600);
   await post('/api', { s: bolt, type: 'dm', to: 'Nova', text: 'send me the view!' });
-  await wait(1200);
+  await js(`aeroOpenDM('Bolt');`); await wait(1200);
   const dmSel = `[...document.querySelectorAll('.dm, .dc-dmpart')].find(x => x.querySelector('input[type=file]'))`;
   check(await js(`return !!${dmSel};`), 'DM is open');
   await js(`${makePic} const f = ${dmSel}.querySelector('input[type=file]'); f.files = dt.files; f.dispatchEvent(new Event('change'));`);

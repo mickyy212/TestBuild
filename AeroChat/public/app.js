@@ -149,7 +149,7 @@
     if (onclick) t.style.cursor = 'pointer';
     setTimeout(gone, ms);
   }
-  window.aeroApi = (...a) => api(...a); window.aeroSess = () => S.session; window.aeroOpenDM = n => openDM(n); window.aeroOpenRoom = n => { if (n !== S.room || window.AeroSimple) joinRoom(n); }; window.aeroOpenRaid = id => civ.openColony(id, 'defense'); // for push.js
+  window.aeroApi = (...a) => api(...a); window.aeroSess = () => S.session; window.aeroOpenDM = n => openDM(n); window.aeroOpenRoom = n => { if (n !== S.room || window.AeroSimple) joinRoom(n); else showRoomChat(); }; window.aeroOpenRaid = id => civ.openColony(id, 'defense'); // for push.js
   async function api(type, data = {}, { quiet = false, ms = 0 } = {}) {
     if (!S.session) return { ok: false };
     try {
@@ -487,7 +487,7 @@
     afterLogin(res);
     return true;
   }
-  function showSignOn(msg) {
+  function showSignOn(msg) { showRoomChat(); dmDrafts.clear();
     if (S.es) { S.es.close(); S.es = null; }
     S.session = null;
     for (const w of [...wins.values()]) w.close();
@@ -508,7 +508,7 @@
     const on = (ev, fn) => es.addEventListener(ev, e => { if (S.es !== es) return; const d = JSON.parse(e.data); fn(d); if (window.AeroSimple) AeroSimple.event(ev, d); });
     on('hello', onHello);
     on('room', d => {
-      if (S.room !== d.room) endReply(S, $('replyBar'));
+      if (S.room !== d.room) { endReply(S, $('replyBar')); if (S.room) showRoomChat(); }
       S.room = d.room; S.roomPrivate = d.private; $('raceBar').style.display = 'none';
       S.pins = d.pins || []; S.canPin = !!d.canPin; drawPins();
       S.voiceLists[d.room] = d.voice || []; drawVoiceBtn();
@@ -530,6 +530,7 @@
       if (!m.sys && blocked(m.from)) return;
       addLine(m); petHears(m);
       if (m.from === S.me.name) return;
+      if (!m.sys && mainDM()) mainDM().roomNews();
       if (!m.sys) daily.liveLine($('log'), $('log').lastElementChild);
       const mode = roomNotify(m.room);
       if (m.sys === 'join') { if (mode === 'all') sfx('join'); }
@@ -601,6 +602,7 @@
       if (adminBody) drawAdmin();
     });
     on('layout', d => { // Stage 33: the admin switched everyone's layout
+      if (d.on) showRoomChat();
       if (window.AeroDC) AeroDC.set(d.on);
       if ((d.news || []).length) showWhatsNew(d.news);
       else toast(d.on ? 'AeroChat switched to the new layout.' : 'AeroChat switched back to the Aero Classic Layout.');
@@ -842,6 +844,7 @@
   function jumpLog(log, id) {
     const n = log && log.querySelector(`.line[data-id="${CSS.escape(id)}"]`);
     if (!n) return toast('That message is no longer here.');
+    if (log === $('log')) showRoomChat();
     n.scrollIntoView({ block: 'center', behavior: 'smooth' });
     n.classList.remove('msg-flash'); void n.offsetWidth; n.classList.add('msg-flash');
   }
@@ -1250,6 +1253,7 @@
         li.classList.add('friend');
         li.title = 'Click to open your DMs';
         li.onclick = () => writeDM(n);
+        if (mainDM() && dmWins.has(lower(n))) li.classList.add('on');
         add(li, lower(n));
       });
       (F.groups || []).forEach(g => {
@@ -1258,6 +1262,7 @@
           el('span', { class: 'who-text' }, el('span', { class: 'nm', text: groupTitle(g) }), el('span', { class: 'sub', text: `Group · ${g.members.length} people` })),
           g.unread ? el('span', { class: 'count dm-unread', text: String(g.unread) }) : null);
         li.onclick = () => writeDM(g.id);
+        if (mainDM() && dmWins.has(lower(g.id))) li.classList.add('on');
         li.oncontextmenu = e => { e.preventDefault(); menu([{ icon: '✉️', label: 'Open group chat', click: () => writeDM(g.id) }, { icon: '✎', label: 'Rename…', click: () => groupRename(g) }, '-', { icon: '🚪', label: 'Leave group', click: () => api('group', { act: 'leave', id: g.id }) }], e.clientX, e.clientY); };
         ul.appendChild(li);
       });
@@ -1472,7 +1477,7 @@
     if (Date.now() - lastTyping > 2500 && !e.key.startsWith('Arrow')) { lastTyping = Date.now(); petMove(S.me.name, 'hop', 2400); api('typing', {}, { quiet: true }); }
   };
   const onPhone = () => document.documentElement.classList.contains('phone');
-  function joinRoom(name) { if (name === 'Requests' && S.room !== 'Requests') return openReqs(); if (window.AeroSimple && AeroSimple.joining(name)) return; api('room', { room: name }).then(r => { if (!r.ok && window.AeroSimple) AeroSimple.joining(''); }); } // stage 35: Requests opens as a window, your room stays
+  function joinRoom(name) { if (name === 'Requests' && S.room !== 'Requests') return openReqs(); showRoomChat(); if (window.AeroSimple && AeroSimple.joining(name)) return; api('room', { room: name }).then(r => { if (!r.ok && window.AeroSimple) AeroSimple.joining(''); }); } // stage 35: Requests opens as a window, your room stays
   // ---------- Stage 2: @ name list while typing ----------
   let atPop = null, atSel = 0, atItems = [], atStart = -1;
   function atClose() { if (atPop) atPop.remove(); atPop = null; atItems = []; atStart = -1; }
@@ -1954,18 +1959,30 @@
     if (!convOpen(w.name)) return toast(isGroupN(w.name) ? 'You’re not in that group anymore.' : 'You can only send files to friends.', { err: true });
     daily.sendFile(file, { to: w.name }, w.ups);
   }
+  // On a computer a DM or group takes the place of the room's chat (the window sits over it; the room stays joined). Not on phones or in the admin's new layout.
+  const dmInMain = () => !onPhone() && !(window.AeroDC && AeroDC.on), dmDrafts = new Map();
+  const mainDM = () => document.querySelector('#app .win.dm-main');
+  function showRoomChat() { const w = mainDM(); if (w) w.close(); }
   function openDM(name) {
     if (window.AeroDC && AeroDC.on && !AeroDC.opening) return AeroDC.dm(name); // Stage 33: DMs open in the middle of the new layout
     const k = lower(name);
     if (dmWins.has(k)) { const w = dmWins.get(k); w.el.style.zIndex = ++zTop; return w; }
     const grp = isGroupN(name);
-    const { el: w } = makeWindow('dm:' + k, { title: grp ? `Group: ${convTitle(name)}` : `DMs with ${name}`, width: 430, height: 500, onClose: () => dmWins.delete(k) });
+    const main = dmInMain(); if (main) showRoomChat(); // one chat at a time, as in Discord
+    const { el: w } = makeWindow('dm:' + k, { title: grp ? `Group: ${convTitle(name)}` : `DMs with ${name}`, width: 430, height: 500, onClose: () => { if (input.value) dmDrafts.set(k, input.value); else dmDrafts.delete(k); dmWins.delete(k); if (main && S.me) renderBuddies(); } });
     w.classList.add('im', 'dm');
+    if (main) {
+      w.classList.add('dm-main');
+      const back = el('button', { class: 'tb-btn dm-room', onclick: showRoomChat }); let missed = 0;
+      w.roomNews = (n = 1) => { missed += n; back.textContent = `‹ ${S.room || 'Room'}${missed ? ` (${missed})` : ''}`; back.title = missed ? `Back to the room: ${missed} new` : 'Back to the room'; };
+      w.roomNews(0); w.querySelector('.titlebar .orb').after(back);
+      $('log').closest('.win').append(w);
+    }
     const head = el('div', { class: 'im-head' });
     const backBtn = () => el('button', { class: 'dm-ic dm-back', title: 'Back', 'aria-label': 'Back', onclick: () => w.close() }, el('span', { class: 'dm-dots', text: '‹' })); // phones: one row at the top, as in WhatsApp
     const log = el('div', { class: 'imlog' });
     const ups = el('div', { class: 'dm-ups' });
-    const input = el('input', { type: 'text', maxlength: 2000, placeholder: 'Message…' });
+    const input = el('input', { type: 'text', maxlength: 2000, placeholder: 'Message…' }); input.value = dmDrafts.get(k) || '';
     const emoji = el('button', { type: 'button', class: 'fbtn', title: 'Emoji', text: '😊', 'data-pop': '' });
     emoji.onclick = () => emojiPicker(emoji, t => insertAt(input, t));
     const fileIn = el('input', { type: 'file', multiple: true, style: { display: 'none' } });
@@ -2066,9 +2083,10 @@
     };
     fileIn.onchange = () => { [...fileIn.files].forEach(f => sendDmFile(obj, f)); fileIn.value = ''; };
     input.addEventListener('paste', e => { const f = pastedPics(e); if (f.length && !input.disabled) { e.preventDefault(); f.forEach(x => sendDmFile(obj, x)); } });
-    w.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); w.classList.add('drop'); } });
-    w.addEventListener('dragleave', e => { if (!w.contains(e.relatedTarget)) w.classList.remove('drop'); });
-    w.addEventListener('drop', e => { e.preventDefault(); w.classList.remove('drop'); [...e.dataTransfer.files].forEach(f => sendDmFile(obj, f)); });
+    // stopPropagation: this window can sit inside the room's pane, which takes dropped files too; they must go to this chat only
+    w.addEventListener('dragover', e => { e.stopPropagation(); if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); w.classList.add('drop'); } });
+    w.addEventListener('dragleave', e => { e.stopPropagation(); if (!w.contains(e.relatedTarget)) w.classList.remove('drop'); });
+    w.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); w.classList.remove('drop'); [...e.dataTransfer.files].forEach(f => sendDmFile(obj, f)); });
     form.onsubmit = async e => {
       e.preventDefault();
       const t = input.value.trim();
@@ -2085,13 +2103,18 @@
     dmWins.set(k, obj);
     obj.load();
     if (window.AeroSimple) AeroSimple.dm(obj);
+    if (main) renderBuddies();
     return obj;
   }
   function onDM(m) {
     const mine = lower(m.from) === lower(S.me.name);
     if (!mine && blocked(m.from)) return;
-    if (((window.AeroDC && AeroDC.on) || onPhone()) && !(m.call && !m.call.missed) && !dmWins.has(lower(m.with))) { // Stage 33: the new layout counts it in the Direct Messages list instead, a phone (stage 46) in its list of chats
+    if (!(m.call && !m.call.missed) && !dmWins.has(lower(m.with))) { // it counts in the list of friends (a phone: in its list of chats) and a note says so; the chat you are reading stays
       if (mine) return;
+      if (dmInMain()) {
+        const g = isGroupN(m.with) && groupOf(m.with), t = m.call ? `Missed ${m.call.video ? 'video' : 'voice'} call` : m.file ? (m.file.kind === 'voice' ? '🎤 Voice message' : '📎 ' + m.file.name) : m.pic ? '🖼 Picture' : m.poll ? '📊 Poll' : m.text || '';
+        toast(`${g ? `${m.from} in ${groupTitle(g)}` : m.from}: ${t.length > 80 ? t.slice(0, 80) + '…' : t}`, { ms: 5000, onclick: () => writeDM(m.with) });
+      }
       if (window.AeroSimple) AeroSimple.news(m);
       if (isGroupN(m.with)) { const g = groupOf(m.with); if (g) g.unread = (g.unread || 0) + 1; } else S.friends.unread[m.with] = (S.friends.unread[m.with] || 0) + 1;
       sfx('im'); renderBuddies();
@@ -2100,11 +2123,10 @@
       return;
     }
     if (m.call && !m.call.missed) { const w = dmWins.get(lower(m.with)); if (w) w.add(m); return; } // a call that was answered: just a line in the chat
-    if (mine && !dmWins.has(lower(m.with))) return; // sent from another device of mine: no window pops up here
-    const w = openDM(m.with);
+    const w = openDM(m.with); // it is open
     w.add(m);
     if (!mine) {
-      sfx('im'); flashWin(w.el);
+      sfx('im'); if (!w.el.classList.contains('dm-main')) flashWin(w.el);
       if (document.hidden) bumpTitle();
       daily.popup('im', m.from, m.call ? `Missed ${m.call.video ? 'video' : 'voice'} call` : m.file ? (m.file.kind === 'voice' ? 'sent a voice message' : `sent a file: ${m.file.name}`) : m.pic ? 'sent a picture' : m.text, () => openDM(m.with));
       daily.readDM(w.name); // read once somebody is really looking; until then it stays unread on my other devices, and my phone gets it

@@ -61,7 +61,7 @@ app.whenReady().then(async () => {
   const up = await req(`/dmfile?s=${bolt}&to=Nova&name=report.pdf`, makePdf(), 'application/octet-stream');
   check(up && up.ok !== false && !up.error, 'Bolt sends report.pdf ' + JSON.stringify(up).slice(0, 80));
   await req(`/dmfile?s=${bolt}&to=Nova&name=notes.txt`, 'plain text', 'application/octet-stream');
-  await wait(1200);
+  await js(`aeroOpenDM('Bolt');`); await wait(1200);
   check(await js(`return [...document.querySelectorAll('.win.dm .dm-file')].some(d => /report\\.pdf/.test(d.textContent) && [...d.querySelectorAll('button')].some(b => b.textContent === 'View'));`), 'PDF row has a View button');
   check(await js(`return [...document.querySelectorAll('.win.dm .dm-file')].filter(d => /notes\\.txt/.test(d.textContent)).every(d => ![...d.querySelectorAll('button')].some(b => b.textContent === 'View'));`), 'non-PDF row has no View button');
   await js(`[...document.querySelectorAll('.win.dm .dm-file button')].find(b => b.textContent === 'View').click();`);

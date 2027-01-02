@@ -85,7 +85,7 @@ app.whenReady().then(async () => {
   await js(`[...document.querySelectorAll('#buddies li.freq button')].find(b => b.textContent === 'Accept').click();`);
   await wait(500);
   await post('/api', { s: bolt, type: 'dm', to: 'Nova', text: 'dm to react to' });
-  await wait(900);
+  await js(`aeroOpenDM('Bolt');`); await wait(900);
   const dmL = `[...document.querySelectorAll('.win.dm .imlog .line')].find(l => /dm to react to/.test(l.textContent))`;
   await js(hover(dmL) + `document.querySelector('.msg-tools button[title="Reply"]').click();`);
   await wait(200);

@@ -42,3 +42,9 @@ html.simple #sky, html.simple .ph-scene:not(.abs), html.simple .ph-spark, html.s
 html.simple body { background: #d7e6ee !important; }
 html.simple.simple.simple #app #log, html.simple.simple.simple .imlog, html.simple.simple.simple #app #rooms, html.simple.simple.simple #app #people, html.simple.simple.simple #app #buddies { background: #fff !important; background-image: none !important; }
 html.simple .line.sys[data-sys="join"], html.simple .line.sys[data-sys="leave"] { display: none; }
+/* a DM or group in place of the room's chat on a computer (app.js, dmInMain): the window fills the middle column, with the room behind it */
+#app > .col.win:has(> .dm-main) { position: relative; }
+#app > .col.win:has(> .dm-main) > :not(.dm-main) { visibility: hidden !important; }
+html #app > .col.win > .win.float.dm.dm-main { position: absolute !important; inset: 0 !important; width: auto !important; height: auto !important; min-width: 0; min-height: 0; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: inherit !important; box-shadow: none !important; background: #eef8ff !important; resize: none; animation: none !important; display: flex; flex-direction: column; }
+#app .dm-main > .titlebar { cursor: default; flex: none; } #app .dm-main .titlebar .dm-room { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+#app .dm-main .imlog { font-size: 14px; } #app .dm-main form input[type=text] { min-height: 34px; font-size: 14px; }

@@ -45,13 +45,23 @@ app.whenReady().then(async () => {
   check(await js(`return [...document.querySelectorAll('#buddies li.friend')].some(li => /Bolt/.test(li.textContent));`), 'Bolt listed under Friends');
   await post('/api', { s: bolt, type: 'dm', to: 'Nova', text: 'hey, this DM stays saved' });
   await wait(900);
-  check(await js(`return !!document.querySelector('.win.dm') && /stays saved/.test(document.querySelector('.win.dm .imlog').textContent);`), 'incoming DM opens the DM window');
+  check(await js(`const t = [...document.querySelectorAll('.toast')].find(t => /stays saved/.test(t.textContent)); return !document.querySelector('.win.dm') && !!t && document.querySelector('#buddies li.friend .dm-unread')?.textContent === '1';`), 'a DM that comes in leaves the room on the screen, counts in the list and shows a note');
+  await js(`msgIn.value = 'half a room message'; [...document.querySelectorAll('#buddies li.friend')].find(li => /Bolt/.test(li.textContent)).click();`); await wait(900);
+  check(await js(`return /stays saved/.test(document.querySelector('.win.dm .imlog').textContent) && !document.querySelector('#buddies .dm-unread');`), 'a click on the friend opens the DM, and it is read');
+  check(await js(`const d = document.querySelector('.win.dm').getBoundingClientRect(), c = log.closest('.win').getBoundingClientRect(), i = document.querySelector('.win.dm form input[type=text]').getBoundingClientRect(); return Math.abs(d.left - c.left) < 8 && Math.abs(d.right - c.right) < 8 && Math.abs(d.top - c.top) < 8 && Math.abs(d.bottom - c.bottom) < 8 && getComputedStyle(log).visibility === 'hidden' && document.elementFromPoint(i.x + 20, i.y + 8).closest('.dm') !== null && i.bottom <= c.bottom;`), 'it takes the place of the room chat');
+  check(await js(`return document.querySelectorAll('#buddies li.on').length === 1 && /Bolt/.test(document.querySelector('#buddies li.on').textContent);`), 'the friend is marked in the list');
+  await post('/api', { s: bolt, type: 'say', text: 'said in the room' }); await wait(500);
+  check(await js(`return /\\(1\\)/.test(document.querySelector('.dm-room').textContent) && document.querySelector('.dm-room').textContent.includes(AeroDCHooks.S.room);`), 'the button back to the room counts what is new there', await js(`return document.querySelector('.dm-room')?.textContent;`)); await shot('2-main');
+  await js(`document.querySelector('.win.dm form input[type=text]').value = 'half a DM'; document.querySelector('.dm-room').click();`);
+  check(await js(`const r = msgIn.getBoundingClientRect(); return !document.querySelector('.win.dm') && !document.querySelector('#buddies li.on') && getComputedStyle(log).visibility === 'visible' && msgIn.value === 'half a room message' && /said in the room/.test(log.textContent) && document.elementFromPoint(r.x + 20, r.y + 8) === msgIn;`), 'back in the room, with what I was typing');
+  await js(`msgIn.value = ''; aeroOpenDM('Bolt');`); await wait(700); check(await js(`return document.querySelector('.win.dm form input[type=text]').value === 'half a DM';`), 'the half-written DM is kept too');
+  await js(`document.querySelector('#rooms li.on').click();`); await wait(300); check(await js(`return !document.querySelector('.win.dm');`), 'a click on the room leads back as well'); await js(`aeroOpenDM('Bolt');`); await wait(700);
   await js(`const f = document.querySelector('.win.dm form'); f.querySelector('input[type=text]').value = 'nice!'; f.requestSubmit();`);
   await wait(700);
   check(await js(`return /nice!/.test(document.querySelector('.win.dm .imlog').textContent);`), 'reply shows');
   await js(`const dt = new DataTransfer(); dt.items.add(new File(['hello file'], 'notes.txt', { type: 'text/plain' })); document.querySelector('.win.dm').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));`);
   await wait(1200);
-  check(await js(`return /notes\\.txt/.test(document.querySelector('.win.dm .dm-file')?.textContent || '');`), 'dropped file appears as a DM');
+  check(await js(`return /notes\\.txt/.test(document.querySelector('.win.dm .dm-file')?.textContent || '') && !/notes\\.txt/.test(log.textContent);`), 'dropped file appears as a DM');
   await shot('2-dm');
   // close, reopen: history reloads from server
   await js(`document.querySelector('.win.dm .xbtn').click();`);
