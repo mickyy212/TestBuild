@@ -1,15 +1,14 @@
 # What the live server runs (read this first)
 
-## Stage 45, daily chat: built, being tested, NOT live when this was written (updated 2027-01-01, 22:25 ET)
+## Live now: stage 45, daily chat (2027-01-01, 22:38 ET)
 
-**Where it stands.** Branch `claude/stage-45-daily-chat`, pushed, code at 7d424d9, on top of the live commit ae2c8c1. What is in it: `STAGE-45-DAILY-CHAT.md`. GitHub run 2 (0a8f1a4): all six screen groups passed; the server group failed only on the wording of a What's new line, fixed in 7d424d9 together with two small looks fixes. GitHub run 3 (53241703334, on 7d424d9) was still going.
-
-**Next step.** From `C:\Users\Fekre\ClaudeFiles\aero-speed-notes`:
-1. `gh run view 53241703334`. If something failed, fix it, push, and wait for a run where everything passes.
-2. Joey said on 2027-01-01: "send it live once the tests pass". So when everything passed: check with `node AeroChat/tools/sync.js` whether it is live already (`live server:` line). If not, commit this note (the tool refuses uncommitted changes; notes are not sent), then `node AeroChat/tools/sync.js server`. It copies the data first and restarts the chat for a few seconds. Undo: `node AeroChat/tools/sync.js rollback`.
-3. The dry run on 7d424d9 listed 10 files: archive.js, server.js, whatsnew.js, and in public: app.js, daily.css, daily.js, index.html, push.js, sw.js, voice.js. More than those means something else got in.
-4. The What's new entry `daily45-1` has `at` 2027-01-02T03:36Z. If it goes live much later, set it to that moment.
-5. Afterwards: check that the chat runs and the server's free space, and update this file. Another Claude session, "GitHub repo sync and local-only projects", asked to be told the final commit and test result.
+- **Live** = d9eed4e, branch `claude/stage-45-daily-chat`. Start new work from it. Sent with `server`, 10 files. What is in it: `STAGE-45-DAILY-CHAT.md`.
+- Checked right after: service running, page opens, no errors in the log, `sync.js` says in sync, 5.1 GB free.
+- Data copy from just before: `backups/updates/2027-01-02-03-38-18.tgz`. Undo: `node AeroChat/tools/sync.js rollback` (read the note on rolling back below first).
+- **Tests, all on GitHub.** Full run 53241703334 on 7d424d9: everything passed but `ui-daily-test` and `ui-pet-together-test`. Fixed in d9eed4e; run 53242880764 ran only those two and both passed (Joey asked for just the failed ones). So no full run on d9eed4e itself. What changed between: three spacing rules in daily.css (phone, group chat header), one line in app.js (`roomPetDo`), that test's waiting, and the workflow.
+- `ui-daily-test` needed its 2nd try there: "and plays" (a video or voice message) failed the first time. Look into it if it keeps happening.
+- New: a line "Only tests: name name" in the newest commit's message of a push makes GitHub run only those test files.
+- Another Claude session, "GitHub repo sync and local-only projects", asked to be told the final commit and test result. Not done.
 
 **Not tested or not sure.** Real phones (notifications, calls), ten real people in one call, sound from a shared screen, GIF search. Rolling back later: the older code deletes files and pictures after 24 hours, so what was sent meanwhile would go.
 
@@ -18,12 +17,12 @@
 **Joey's rules and decisions.**
 - Run ALL tests on GitHub, never on Joey's PC. Pushing this branch for that is approved; ask before any other push.
 - No real Android or iPhone app now. The chat is meant for about 10 people.
-- Nothing goes live without Joey's yes. The yes above is for stage 45 on the server only, after every test passes.
+- Nothing goes live without Joey's yes. The yes of 2027-01-01 was for stage 45 on the server only, and is used.
 - Storage: 3 GB for everything people send, 1 GB of disk always free, oldest out first. Explained to Joey on 2027-01-01, no objection. The server had 5.1 GB free that day.
 
-## Live now: Bubble Pocket stands in for My Pet (2026-12-29, 00:53 ET)
+## Before that: Bubble Pocket stands in for My Pet (2026-12-29, 00:53 ET)
 
-- **Live** = ae2c8c1, branch `claude/bubble-pocket-replaces-my-pet`, on top of stage 44. Start new work from it. First sent as 6b2cdab with `server`; the readable text (ae2c8c1) followed with `hot`, no restart. Every test passed on GitHub on ae2c8c1. Undo: `node tools/sync.js rollback`.
+- Was live as ae2c8c1, branch `claude/bubble-pocket-replaces-my-pet`, on top of stage 44. First sent as 6b2cdab with `server`; the readable text (ae2c8c1) followed with `hot`, no restart. Every test passed on GitHub on ae2c8c1. Undo: `node tools/sync.js rollback`.
 - My Pet buttons lead to Bubble Pocket, on phones and tablets too; its More button opens the old window. How it works: `DEVELOPING.md`, "PC extras".
 - Every test passed on GitHub on 866424c (the same code but for the What's new date). Not tried on a real phone.
 
