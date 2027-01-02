@@ -48,3 +48,7 @@ html.simple .line.sys[data-sys="join"], html.simple .line.sys[data-sys="leave"] 
 html #app > .col.win > .win.float.dm.dm-main { position: absolute !important; inset: 0 !important; width: auto !important; height: auto !important; min-width: 0; min-height: 0; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: inherit !important; box-shadow: none !important; background: #eef8ff !important; resize: none; animation: none !important; display: flex; flex-direction: column; }
 #app .dm-main > .titlebar { cursor: default; flex: none; } #app .dm-main .titlebar .dm-room { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 #app .dm-main .imlog { font-size: 14px; } #app .dm-main form input[type=text] { min-height: 34px; font-size: 14px; }
+/* stage 47: who is in the room stands at the top of the Buddy List (app.js, hereOnTop); the old box stays for the admin's new layout */
+html:not(.phone):not(.dc) #app .people-win { display: none !important; }
+.fr-heart { display: inline-block; width: 14px; height: 14px; margin-left: 5px; vertical-align: -3px; background: url(/art/px-e-heart.png) center / 14px 14px no-repeat; image-rendering: pixelated; }
+html:not(.phone) #app .list li .dm-unread { background: #d9363e !important; color: #fff !important; font-weight: 700 !important; border-radius: 3px !important; padding: 0 6px !important; }

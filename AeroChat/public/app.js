@@ -67,7 +67,8 @@
     creating: false, lockNew: false,
   };
   const blocked = n => S.settings && S.settings.blocked.map(lower).includes(lower(n));
-  const inGroups = n => S.settings.groups.some(g => g.members.map(lower).includes(lower(n)));
+  // Buddies, Family and Co-Workers are retired (stage 47): friends are the buddies now. People saved in the old groups stay in the list (online or offline) until removed.
+  const inGroups = n => isFriendN(n) || S.settings.groups.some(g => g.members.map(lower).includes(lower(n)));
   const serverNow = () => Date.now() + S.offset;
 
   // ---------- scenery ----------
@@ -231,6 +232,7 @@
       }
     });
   }
+  function inkOf(e, c) { e.style.color = c; if (window.AeroNight) e.style.setProperty('--nc', AeroNight.ink(c)); } // --nc: the same colour, light enough for night mode
   function applyStyle(e, st) {
     if (!st) return;
     if (st.b) e.style.fontWeight = '700';
@@ -238,8 +240,8 @@
     if (st.u) e.style.textDecoration = 'underline';
     e.style.fontSize = SIZES[st.size] || '';
     if (st.font) e.style.fontFamily = `"${st.font}", "Segoe UI", sans-serif`;
-    if (st.color) e.style.color = st.color;
-    if (st.bg) { e.style.background = st.bg; e.classList.add('bg'); }
+    if (st.color) inkOf(e, st.color);
+    if (st.bg) { e.style.background = st.bg; if (window.AeroNight) e.style.setProperty('--nb', AeroNight.ground(st.bg)); e.classList.add('bg'); }
   }
   function iconEl(icon, name, size = 28) {
     const d = el('span', { class: 'bicon', style: { width: size + 'px', height: size + 'px', fontSize: Math.round(size * .62) + 'px' } });
@@ -632,6 +634,7 @@
       document.body.classList.toggle('nots', !S.settings.prefs.timestamps);
       setMuteIcon(); drawFmt(); renderBuddies(); daily.simple();
       if (window.AeroDC) AeroDC.theme(S.settings.prefs.theme);
+      if (window.AeroNight) AeroNight.theme(S.settings.prefs.theme);
     });
     on('warned', d => {
       S.me.warn = d.level; drawMe();
@@ -714,6 +717,7 @@
     if (first && (d.whatsNew || []).length) setTimeout(() => showWhatsNew(d.whatsNew), 900);
     S.friends = d.friends || S.friends;
     $('adminBtn').style.display = d.me.admin ? '' : 'none';
+    if (window.AeroNight) AeroNight.theme(S.settings.prefs.theme);
     if (window.AeroDC) { AeroDC.theme(S.settings.prefs.theme); AeroDC.set(d.layout); } // Stage 33: the admin's layout switch
     setGalaxyOff(!!d.galaxyOff);
     const unreadFrom = Object.keys(S.friends.unread || {});
@@ -759,7 +763,7 @@
       const role = roleOfName(m.from);
       div.dataset.from = m.from;
       const who = el('span', { class: 'who' + (role ? ' role-' + role : '') }, m.from, roleChip(m.from), el('span', { class: 'colon', text: ': ' }));
-      who.style.color = role ? ROLE_COLOR[role] : (m.style && m.style.color) || '#1565c0';
+      inkOf(who, role ? ROLE_COLOR[role] : (m.style && m.style.color) || '#1565c0');
       if (m.poll) div.append(who, pollBox(m, null));
       else if (m.pic) div.append(who, picEl(m.pic));
       else if (m.file) div.append(who, daily.fileEl(m));
@@ -1189,6 +1193,7 @@
     list.sort((a, b) => a.name.localeCompare(b.name));
     for (const p of list) ul.appendChild(personRow(p, { extra: blocked(p.name) ? el('span', { class: 'count', text: 'blocked' }) : null }));
     $('hereCount').textContent = list.length;
+    if (S.me && S.settings && hereOnTop()) renderBuddies(); // who is here stands at the top of the Buddy List
     drawChatPets(S.freshRoom); S.freshRoom = false;
     if (window.AeroDC && AeroDC.on) AeroDC.people(); // Stage 33: the member list grouped by role
   }
@@ -1220,6 +1225,8 @@
     renderBuddies(arrivals, departures);
     for (const w of dmWins.values()) w.refreshHead();
   }
+  // On a computer the people in the room are the first part of the Buddy List (stage 47). Phones and the admin's new layout have their own places for them.
+  const hereOnTop = () => !onPhone() && !(window.AeroDC && AeroDC.on);
   function renderBuddies(arrivals = new Set(), departures = new Set()) {
     if (window.AeroSimple) AeroSimple.draw();
     if (window.AeroDC && AeroDC.on) queueMicrotask(() => AeroDC.friends()); // Stage 33: the Direct Messages list follows the Buddy List
@@ -1238,6 +1245,29 @@
 
     const F = S.friends;
     const fr = F.friends.filter(n => !blocked(n));
+    const friendRow = (n, p) => {
+      const un = F.unread[n], li = personRow(p || null, { name: n, offline: !p, extra: un ? el('span', { class: 'count dm-unread', text: String(un) }) : null });
+      li.classList.add('friend');
+      li.title = 'Click to open your DMs';
+      li.onclick = () => writeDM(n);
+      if (mainDM() && dmWins.has(lower(n))) li.classList.add('on');
+      return li;
+    };
+    const here = new Set();
+    if (hereOnTop()) {
+      const list = [...(S.peopleList || [])].sort((a, b) => (lower(b.name) === me) - (lower(a.name) === me) || a.name.localeCompare(b.name));
+      header(`Here in ${S.room}`, ` (${list.length})`, S.settings.hereOpen !== false, () => { S.settings.hereOpen = S.settings.hereOpen === false; saveSettings(); renderBuddies(); });
+      ul.lastChild.classList.add('here-h');
+      for (const p0 of list) {
+        const k = lower(p0.name), p = S.online.get(k) || p0;
+        here.add(k); grouped.add(k); // everybody stands in the list once
+        if (S.settings.hereOpen === false) continue;
+        const f = fr.find(n => lower(n) === k), li = f ? friendRow(f, p) : personRow(p, { extra: blocked(p.name) ? el('span', { class: 'count', text: 'blocked' }) : null });
+        if (f) li.querySelector('.nm').appendChild(el('span', { class: 'fr-heart', title: 'Your friend', role: 'img', 'aria-label': 'friend' }));
+        li.classList.add('here');
+        add(li, k);
+      }
+    }
     fr.forEach(n => grouped.add(lower(n)));
     const fOn = fr.filter(n => S.online.has(lower(n)));
     header('Friends', ` (${fOn.length}/${fr.length})`, S.settings.friendsOpen !== false,
@@ -1247,14 +1277,8 @@
       F.incoming.filter(n => !blocked(n)).forEach(n => ul.appendChild(el('li', { class: 'freq' }, el('span', { class: 'grow', text: `🤝 ${n} wants to be friends` }),
         el('button', { class: 'btn tiny green', text: 'Accept', onclick: e => { e.stopPropagation(); friendAct('accept', n); } }),
         el('button', { class: 'btn tiny silver', text: 'No', onclick: e => { e.stopPropagation(); friendAct('decline', n); } }))));
-      fr.sort((a, b) => (S.online.has(lower(a)) ? 0 : 1) - (S.online.has(lower(b)) ? 0 : 1) || a.localeCompare(b)).forEach(n => {
-        const p = S.online.get(lower(n)), un = F.unread[n];
-        const li = personRow(p || null, { name: n, offline: !p, extra: un ? el('span', { class: 'count dm-unread', text: String(un) }) : null });
-        li.classList.add('friend');
-        li.title = 'Click to open your DMs';
-        li.onclick = () => writeDM(n);
-        if (mainDM() && dmWins.has(lower(n))) li.classList.add('on');
-        add(li, lower(n));
+      fr.filter(n => !here.has(lower(n))).sort((a, b) => (S.online.has(lower(a)) ? 0 : 1) - (S.online.has(lower(b)) ? 0 : 1) || a.localeCompare(b)).forEach(n => {
+        add(friendRow(n, S.online.get(lower(n))), lower(n));
       });
       (F.groups || []).forEach(g => {
         const li = el('li', { class: 'friend grp', 'data-group': g.id, title: 'Group chat: ' + g.members.join(', ') },
@@ -1268,13 +1292,9 @@
       });
       if (!fr.length && !F.incoming.length) ul.appendChild(el('li', { class: 'empty', text: 'No friends yet. Right-click someone > Send friend request.' }));
     }
-    for (const g of S.settings.groups) {
-      const members = g.members.filter(n => !blocked(n) && !isFriendN(n));
-      const on = members.map(n => S.online.get(lower(n))).filter(Boolean).sort(sortP);
-      members.forEach(n => grouped.add(lower(n)));
-      members.filter(n => !S.online.has(lower(n))).forEach(n => offline.push({ name: n, departed: departures.has(lower(n)) }));
-      header(g.name, ` (${on.length}/${members.length})`, g.open, () => { g.open = !g.open; saveSettings(); renderBuddies(); }, e => groupMenu(g, e.clientX, e.clientY));
-      if (g.open) on.forEach(p => add(personRow(p), lower(p.name)));
+    for (const n of new Set(S.settings.groups.flatMap(g => g.members))) { // saved in the old groups, and not online
+      if (blocked(n) || isFriendN(n) || S.online.has(lower(n)) || grouped.has(lower(n))) continue;
+      grouped.add(lower(n)); offline.push({ name: n, departed: departures.has(lower(n)) });
     }
     const others = [...S.online.values()].filter(p => !grouped.has(lower(p.name)) && lower(p.name) !== me && !blocked(p.name)).sort(sortP);
     header('Everyone Online', ` (${others.length})`, S.settings.everyoneOpen, () => { S.settings.everyoneOpen = !S.settings.everyoneOpen; saveSettings(); renderBuddies(); });
@@ -1282,7 +1302,7 @@
       others.forEach(p => add(personRow(p), lower(p.name)));
       if (!others.length) ul.appendChild(el('li', { class: 'empty', text: 'Nobody else yet — invite a friend!' }));
     }
-    header('Offline', ` (${offline.length})`, S.settings.offlineOpen, () => { S.settings.offlineOpen = !S.settings.offlineOpen; saveSettings(); renderBuddies(); });
+    if (offline.length) header('Offline', ` (${offline.length})`, S.settings.offlineOpen, () => { S.settings.offlineOpen = !S.settings.offlineOpen; saveSettings(); renderBuddies(); });
     if (S.settings.offlineOpen) offline.sort((a, b) => a.name.localeCompare(b.name)).forEach(o => {
       const li = personRow(null, { name: o.name, offline: true });
       if (o.departed) li.classList.add('depart');
@@ -1291,24 +1311,6 @@
   }
   setInterval(() => { if (S.me) { renderBuddies(); for (const w of dmWins.values()) w.refreshHead(); } }, 60000); // refresh idle times
 
-  function groupMenu(g, x, y) {
-    menu([
-      { icon: '✎', label: 'Rename group…', click: async () => { const n = await ask({ title: 'Rename Group', label: 'New name:', value: g.name }); if (n && n.trim()) { g.name = n.trim().slice(0, 24); saveSettings(); renderBuddies(); } } },
-      { icon: '＋', label: 'New group…', click: async () => { const n = await ask({ title: 'New Group', label: 'Group name:' }); if (n && n.trim()) { S.settings.groups.push({ name: n.trim().slice(0, 24), members: [], open: true }); saveSettings(); renderBuddies(); } } },
-      { icon: '🗑', label: 'Delete group', disabled: S.settings.groups.length <= 1, click: () => {
-        const i = S.settings.groups.indexOf(g);
-        const dest = S.settings.groups[i === 0 ? 1 : 0];
-        dest.members.push(...g.members.filter(n => !dest.members.map(lower).includes(lower(n))));
-        S.settings.groups.splice(i, 1); saveSettings(); renderBuddies();
-        toast(`Moved its buddies to ${dest.name}.`);
-      } },
-    ], x, y);
-  }
-  function addBuddy(name, group) {
-    for (const g of S.settings.groups) g.members = g.members.filter(n => lower(n) !== lower(name));
-    group.members.push(name);
-    saveSettings(); renderBuddies();
-  }
   function removeBuddy(name) {
     for (const g of S.settings.groups) g.members = g.members.filter(n => lower(n) !== lower(name));
     saveSettings(); renderBuddies();
@@ -1321,9 +1323,8 @@
       { icon: '✉', label: `Invite to ${S.room}`, disabled: !S.online.has(lower(name)), click: () => api('invite', { to: [name] }).then(r => r.ok && toast(`Invited ${name} to ${S.room}.`)) },
       '-',
     ];
-    for (const g of S.settings.groups) if (g !== inG) items.push({ icon: '＋', label: `${inG ? 'Move' : 'Add'} to ${g.name}`, click: () => addBuddy(name, g) });
-    if (inG) items.push({ icon: '－', label: `Remove from ${inG.name}`, click: () => removeBuddy(name) });
-    items.push('-',
+    if (inG && !isFriendN(name)) items.push({ icon: '－', label: 'Remove from my Buddy List', click: () => removeBuddy(name) }); // somebody saved in the old groups
+    items.push(
       { icon: '🐾', label: 'Buddy Pounce…', click: () => openPrefs('pounce', name) },
       { icon: blocked(name) ? '✅' : '🚫', label: blocked(name) ? 'Unblock' : 'Block', click: () => toggleBlock(name) });
     const here = (S.peopleList || []).some(p => lower(p.name) === lower(name));
@@ -1862,7 +1863,7 @@
     const pic = iconEl(mine ? S.me.icon : (S.online.get(lower(m.from)) || {}).icon || S.iconCache[lower(m.from)] || null, m.from, 22);
     pic.classList.add('dm-pic'); div.dataset.from = m.from; // Stage 33: the picture shows only in the new layout
     const who = el('span', { class: 'who' }, m.from, el('span', { class: 'colon', text: ': ' }));
-    who.style.color = (m.style && m.style.color) || (mine ? '#1565c0' : '#c2185b');
+    inkOf(who, (m.style && m.style.color) || (mine ? '#1565c0' : '#c2185b'));
     div.append(pic, who);
     if (m.file) div.appendChild(daily.fileEl(m));
     else if (m.call) div.appendChild(callLine(m, mine, withName));
@@ -1999,7 +2000,7 @@
     input.addEventListener('keydown', e => { if (e.key === 'Escape' && obj.reply) { e.stopPropagation(); endReply(obj, replyBar); } });
     if (!grp) input.addEventListener('input', () => { if (Date.now() - (obj.typed || 0) > 2500 && input.value) { obj.typed = Date.now(); api('dmtyping', { to: name }, { quiet: true }); } });
     const st = S.settings.style;
-    input.style.fontFamily = `"${st.font}", "Segoe UI", sans-serif`; input.style.color = st.color;
+    input.style.fontFamily = `"${st.font}", "Segoe UI", sans-serif`; inkOf(input, st.color);
     const obj = {
       el: w, log, ups, input, replyBar, reply: null, name, msgs: [], more: false,
       refreshHead() {
@@ -2198,7 +2199,6 @@
       lower(p.name) === lower(S.me.name)
         ? el('div', { class: 'foot' }, el('button', { class: 'btn small', text: 'Edit My Profile', onclick: () => { w.close(); openPrefs('profile'); } }))
         : el('div', { class: 'foot' },
-          el('button', { class: 'btn small silver', text: 'Add Buddy', 'data-pop': '', onclick: e => menu(S.settings.groups.map(g => ({ icon: '＋', label: g.name, click: () => { addBuddy(p.name, g); toast(`Added ${p.name} to ${g.name}.`); } })), e.clientX, e.clientY - 100) }),
           isFriendN(p.name) ? el('button', { class: 'btn small green', text: 'Message', onclick: () => writeDM(p.name) })
             : el('button', { class: 'btn small green', text: 'Add Friend', onclick: e => { e.currentTarget.disabled = true; friendAct((S.friends.incoming || []).some(n => lower(n) === lower(p.name)) ? 'accept' : 'request', p.name); } })));
   }
@@ -2466,10 +2466,10 @@
         el('div', { class: 'row sp-pc', style: { marginTop: '10px' } }, el('span', { text: 'Light or dark' }), (() => {
           const t = el('select', { id: 'themeSel' }, [['auto', 'Auto (dark at night)'], ['light', 'Light'], ['dark', 'Dark']].map(([v, x]) => el('option', { value: v, text: x })));
           t.value = S.settings.prefs.theme || 'auto';
-          t.onchange = () => { S.settings.prefs.theme = t.value; if (window.AeroDC) AeroDC.theme(t.value); saveSettings(); };
+          t.onchange = () => { S.settings.prefs.theme = t.value; if (window.AeroDC) AeroDC.theme(t.value); if (window.AeroNight) AeroNight.theme(t.value); saveSettings(); };
           return t;
         })()),
-        el('p', { class: 'hint sp-pc', text: 'Light, Dark and Auto change how the new layout looks once the admin turns it on. Auto goes dark from 7 PM to 7 AM by your computer’s clock.' }),
+        el('p', { class: 'hint sp-pc', text: 'Auto: night mode comes on at 9 PM and day at 10 AM, Eastern time. Star Colonies keeps its own look.' }),
         el('h4', { class: 'sp-pc', text: 'Keyboard tips', style: { marginTop: '14px' } }),
         el('p', { class: 'hint', text: 'Enter sends, Shift+Enter makes a new line. Right-click anyone in your lists for more options. Type /help in a room for commands.' }));
     }
@@ -2480,14 +2480,7 @@
     show(tab);
   }
   $('prefsBtn').onclick = () => openPrefs('profile');
-  $('addBuddyBtn').onclick = async e => {
-    const n = await ask({ title: 'Add a Buddy', label: 'Screen name of your new buddy:', placeholder: 'Screen name' });
-    if (!n || !n.trim()) return;
-    const r = await api('info', { name: n.trim() });
-    if (!r.ok) return;
-    addBuddy(r.body.name, S.settings.groups[0]);
-    toast(`Added ${r.body.name} to ${S.settings.groups[0].name}. Right-click them to move groups.`);
-  };
+  $('addBuddyBtn').onclick = () => addFriendAsk();
 
   // =====================================================================
   //  Pets, Bubbles (points) and My Little Galaxy
