@@ -52,7 +52,7 @@ app.whenReady().then(async () => {
   await js(`addBuddyBtn.click();`); check(await is(`/friend request/.test(document.querySelector('.float:last-of-type')?.textContent || '')`), 'the + asks for a friend'); await closeAll();
 
   // ---------- the switch ----------
-  const on = `document.documentElement.classList.contains('night')`, dark = `getComputedStyle(document.querySelector('#rooms')).backgroundColor === 'rgb(20, 32, 63)'`;
+  const on = `document.documentElement.classList.contains('night')`, dark = `(getComputedStyle(document.querySelector('#rooms')).backgroundColor === 'rgb(20, 32, 63)')`;
   check(await js(`return !${on} && !document.querySelector('link[href="/night.css"]') && getComputedStyle(document.querySelector('#rooms')).backgroundColor === 'rgb(255, 255, 255)';`), 'by day nothing changes, and night.css is not fetched');
   await closeAll(); await shot('00-day');
   await js(`prefsBtn.click(); themeSel.value = 'dark'; themeSel.onchange();`); check(await is(`${on} && ${dark}`), 'Dark in the preferences: night at once'); await js(`themeSel.value = 'light'; themeSel.onchange();`); check(await is(`!${on} && !${dark}`), 'Light: day', await js(`return [document.documentElement.className, getComputedStyle(document.querySelector('#rooms')).backgroundColor, themeSel.value];`));
