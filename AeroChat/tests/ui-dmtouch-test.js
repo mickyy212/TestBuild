@@ -28,7 +28,8 @@ app.whenReady().then(async () => {
   const LONG = 'Screen_Recording_of_the_whole_evening_2027-01-01_final_version_2';
   await file(mina, 'Nova', 'notes.txt'); await file(mina, 'Nova', LONG + '.zip'); await file(nova, 'Mina', LONG + '.pdf');
   await fetch(`${BASE}/pic?s=${mina}&to=Nova&w=200&h=150`, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: fs.readFileSync(path.join(__dirname, '../public/art/px-e-dolphin.png')) });
-  await js(`document.querySelector('[data-chat="f:mina"]').click();`); check(await is(`document.querySelectorAll('.win.dm .dm-file').length === 3 && document.querySelector('.win.dm .chat-pic')`), 'the DM opens with three files and a picture'); await wait(400);
+  check(await is(`/Photo/.test(document.querySelector('[data-chat="f:mina"]')?.innerText || '')`), 'Mina is in the list, with the picture as the newest');
+  check(await js(`document.querySelector('[data-chat="f:mina"]').click(); return true;`), 'a tap on the row'); check(await is(`document.querySelectorAll('.win.dm .dm-file').length === 3 && document.querySelector('.win.dm .chat-pic')`), 'the DM opens with three files and a picture'); await wait(400);
 
   // Save and View
   const inside = `[...document.querySelectorAll('.win.dm .dm-file')].map(f => { const b = f.closest('.line').getBoundingClientRect(), L = [...f.querySelectorAll('b, .sz, .btn')], R = L.map(n => n.getBoundingClientRect()); return [b.right <= innerWidth && b.left >= 0, R.every(r => r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom), R.every((r, i) => R.every((q, k) => k <= i || r.right <= q.left + 1 || q.right <= r.left + 1 || r.bottom <= q.top + 1 || q.bottom <= r.top + 1)), L.filter(n => n.matches('.btn')).every(n => n.offsetHeight >= 36 && n.offsetHeight <= 44 && n.scrollWidth <= n.clientWidth + 1)].join(); }).join(' ')`;
