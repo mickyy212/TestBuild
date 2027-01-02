@@ -1,5 +1,10 @@
 # What the live server runs (read this first)
 
+## Built, not live: stage 45, daily chat (2027-01-01)
+
+- Branch `claude/stage-45-daily-chat`, on top of what is live. What is in it and what to do before sending: `STAGE-45-DAILY-CHAT.md`.
+- Tests run on GitHub only, never on Joey's PC (Joey's rule).
+
 ## Live now: Bubble Pocket stands in for My Pet (2026-12-29, 00:53 ET)
 
 - **Live** = ae2c8c1, branch `claude/bubble-pocket-replaces-my-pet`, on top of stage 44. Start new work from it. First sent as 6b2cdab with `server`; the readable text (ae2c8c1) followed with `hot`, no restart. Every test passed on GitHub on ae2c8c1. Undo: `node tools/sync.js rollback`.

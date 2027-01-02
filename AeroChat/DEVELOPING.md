@@ -104,7 +104,7 @@ The same page file, downloaded in 5-second runs:
 - Voice rooms: an AudioContext made after an `await` can stay suspended (autoplay rules); make it during the click.
 - DMs and group DMs share one path: convOf(s, nameOrGroupId) -> { key, members, member, canRead }; use convPush/convTell, never write dms directly.
 - Test ports: 8791 is the Legacy test copy's port, so never use it in tests (ui-tour-test clashed with it). Friends/DMs: dm-test, ui-dm-test (port 8801-8802); admin: admin-test (8803). The admin is AEROCHAT_ADMIN (default 'auroa').
-- DM files live in <data>/dmfiles/<id> (meta in dmfiles.json, 500 MB each; with pictures 1 GB a person a day, 3 GB for everybody, removed after 24 hours: `FILES` in server.js); DM text in dms.json; removed default rooms in admin.json.
+- DM files live in <data>/dmfiles/<id> (meta in dmfiles.json, 500 MB each; with pictures 1 GB a person a day, 3 GB for everybody, kept 90 days, pictures and voice messages a year, oldest out first when full: `FILES` in server.js); DM text in dms.json; removed default rooms in admin.json.
 - tools/sync.js repo copies code files only: new PNGs in public/art must be copied into the repo by hand.
 
 ## Lessons from each stage
