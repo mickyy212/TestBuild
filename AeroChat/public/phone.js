@@ -59,7 +59,7 @@
     const stop = () => { clearTimeout(t); t = null; };
     document.addEventListener('touchstart', e => {
       held = false; stop();
-      const n = html.classList.contains('phone') && e.touches.length === 1 && e.target.closest('#rooms li, #buddies li, #people li, .sp-row');
+      const n = html.classList.contains('phone') && e.touches.length === 1 && e.target.closest('#rooms li, #buddies li, #people li, .sp-row, .line .chat-pic, .line .snd, .line .dm-file');
       if (!n) return;
       at = e.touches[0];
       t = setTimeout(() => { held = true; n.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: at.clientX, clientY: at.clientY })); }, 550);

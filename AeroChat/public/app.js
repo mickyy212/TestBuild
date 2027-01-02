@@ -883,13 +883,23 @@
     }
     const mineM = S.me && lower(m.from) === lower(S.me.name);
     if (mineM || (S.me && (S.me.admin || S.me.role) && !withName)) div.oncontextmenu = e => { e.preventDefault(); hideTools(); menu([{ icon: '🗑', label: 'Delete message', click: () => msgAct(m, withName, 'del') }], e.clientX, e.clientY); };
-    div.addEventListener('mouseenter', () => showTools(div, m, withName));
-    div.addEventListener('mouseleave', e => { if (!msgTools.contains(e.relatedTarget)) hideTools(); });
+    div.addEventListener('mouseenter', () => { if (!onPhone()) showTools(div, m, withName); });
+    div.addEventListener('mouseleave', e => { if (!onPhone() && !msgTools.contains(e.relatedTarget)) hideTools(); });
+    // phones have no hover: a tap on the message opens the tools, and holding a picture, sound or file (words stay selectable)
+    div.addEventListener('click', e => {
+      if (!onPhone() || e.defaultPrevented || e.target.closest('a, button, input, textarea, video, .chat-pic, .snd, .poll, .link-card, .msg-quote, .spoiler, .dc-th') || !getSelection().isCollapsed) return;
+      if (toolsFor === div) hideTools(); else showTools(div, m, withName);
+    });
+    div.addEventListener('contextmenu', e => {
+      if (!onPhone() || !e.target.closest('.chat-pic, .snd, .dm-file')) return;
+      e.preventDefault(); e.stopImmediatePropagation(); showTools(div, m, withName);
+    }, true);
   }
   const msgTools = el('div', { class: 'msg-tools' });
   let toolsFor = null;
   function hideTools() { toolsFor = null; msgTools.remove(); }
-  msgTools.addEventListener('mouseleave', e => { if (!toolsFor || !toolsFor.contains(e.relatedTarget)) hideTools(); });
+  msgTools.addEventListener('mouseleave', e => { if (!onPhone() && (!toolsFor || !toolsFor.contains(e.relatedTarget))) hideTools(); });
+  document.addEventListener('pointerdown', e => { if (toolsFor && onPhone() && !msgTools.contains(e.target) && !toolsFor.contains(e.target)) hideTools(); });
   document.addEventListener('scroll', e => { if (toolsFor && !msgTools.contains(e.target)) hideTools(); }, true);
   function showTools(div, m, withName) {
     if (toolsFor === div || div.classList.contains('editing') || !S.me) return;
@@ -897,8 +907,8 @@
     toolsFor = div;
     msgTools.innerHTML = '';
     const btn = (text, title, fn) => msgTools.appendChild(el('button', { class: 'fbtn', title, text, 'data-pop': '', onclick: e => fn(e.currentTarget, e) }));
-    if (open) btn('😊', 'React (more emoji)', b => emojiPicker(b, t => msgAct(m, withName, 'react', { emoji: t.trim() }), { react: true }));
-    if (m.re && Object.keys(m.re).length) btn('👥', 'See who reacted', b => whoReacted(b, m.re));
+    if (open) btn('😊', 'React (more emoji)', b => { emojiPicker(b, t => msgAct(m, withName, 'react', { emoji: t.trim() }), { react: true }); if (onPhone()) hideTools(); });
+    if (m.re && Object.keys(m.re).length) btn('👥', 'See who reacted', b => { whoReacted(b, m.re); if (onPhone()) hideTools(); });
     if (open) btn('↩', 'Reply', () => { hideTools(); startReply(m, withName); });
     if (!withName && window.AeroDC && AeroDC.on) btn('🧵', 'Thread: reply in a thread beside the chat', () => { hideTools(); AeroDC.thread(m); }); // Stage 33
     if (mine && !m.file && !m.pic && !m.poll) btn('✏️', 'Edit', () => { hideTools(); startEdit(div, m, withName); });
