@@ -88,6 +88,12 @@ The same page file, downloaded in 5-second runs:
 - They used to be in `desktop/mods`. Don't put them back there, or the app would load them twice.
 - Test: `ui-pcextras-test` (port 8878). It uses a stand-in for YouTube, and must open the page without `?quiet` (that skips the music).
 
+## Night mode (stage 47)
+- `public/night.js` puts `.night` on `<html>` (computers only, 9 PM to 10 AM Eastern, or as set in Preferences > General) and fetches `night.css` only then. With `?quiet` auto stays day; `?night`, `?day` and `?quiet&auto` are for looking and testing.
+- `public/night.css` is written by a tool. **After any change of colours in base, aero, chat, scene, handmade, pixel or daily.css, or in mediaplayer.js, run `node tools/night-css.js`**: `night-test` fails when it is out of date. Hand-made night rules go in `tools/night-hand.css`.
+- A colour set from code: `inkOf(element, colour)` in app.js for words, so night gets a lighter one. A fixed `color:` in a `style: {}` is picked up by the tool.
+- Night pictures: `node tools/pixel-night.js` (it runs the code of `tools/pixel-art.js` with night colours).
+
 ## Gotchas that cost time before
 - Cloud session: `node tools/cloud-setup.js` sets up the tests in one go.
 - PDF viewer (DM "View" button): pdf.js 4.10.38 lives in `public/art/pdfjs-lib.png` + `pdfjs-worker.png` (really .mjs files; the /art route serves new files without a restart). The page fetches them and imports from blob URLs, so the CSP has `blob:` in script-src + `worker-src blob:`. Test: ui-pdf-test (port 8806). If server.js is ever changed anyway, a proper /pdfjs/ route would be cleaner.

@@ -3,6 +3,15 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
+  { // stage 47. `at`: set it to the real time when this goes live
+    id: 'night47-1', at: Date.parse('2027-01-02T12:00:00Z'), icon: '🌙', title: 'Night mode, and one Buddy List',
+    points: [
+      'On a computer, the chat turns dark from 9 PM to 10 AM Eastern, with a moon over the beach. To keep it light or dark all day: Preferences > General > Light or dark.',
+      'The people in the room now stand at the top of the Buddy List. A pink heart marks your friends.',
+      'Buddies, Family and Co-Workers are gone: your friends are your buddies. People you saved there and who are not your friends are under Everyone Online or Offline.',
+      'You now hear the sign-on and sign-off sounds for your friends too.',
+    ],
+  },
   { // DMs in the main chat on computers, and by touch on phones
     id: 'dmmain46-1', at: Date.parse('2027-01-02T07:15:00Z'), icon: '✉️', title: 'DMs open in the main chat, and reacting works on phones',
     points: [

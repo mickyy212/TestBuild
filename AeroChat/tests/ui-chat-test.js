@@ -45,11 +45,12 @@ app.whenReady().then(async () => {
   await wait(200);
   await js(a, `document.getElementById('msgIn').value = 'this looks so 2008 O:-) check https://example.com'; document.getElementById('sendBtn').click();`);
   await wait(300);
-  // A adds B to Buddies via the right-click menu
+  // the right-click menu: the old groups (Buddies, Family, Co-Workers) are gone since stage 47
   await js(a, `const li = document.querySelector('#buddies li[data-name="skydreamer"]'); li.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 1000, clientY: 300 }));`);
   await wait(200);
   await shot(a, 'ui2-menu');
-  await js(a, `[...document.querySelectorAll('.menu button')].find(b => b.textContent.includes('Add to Buddies')).click();`);
+  const menuText = await js(a, `window.menuText = document.querySelector('.menu').textContent; AeroDCHooks.closePop(); window.menuText;`);
+  if (!/Send friend request/.test(menuText) || /Buddies|Family|Co-Workers/.test(menuText)) { console.log('FAIL the menu still has the old groups, or no friend request: ' + menuText); }
   // B goes away
   await js(b, `document.getElementById('statusSel').value = 'away'; document.getElementById('statusSel').dispatchEvent(new Event('change'));`);
   await wait(400);

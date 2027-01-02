@@ -1414,7 +1414,7 @@
     t.style.fontStyle = st.i ? 'italic' : '';
     t.style.textDecoration = st.u ? 'underline' : '';
     t.style.fontFamily = `"${st.font}", "Segoe UI", sans-serif`;
-    t.style.color = st.color;
+    inkOf(t, st.color);
     t.style.fontSize = SIZES[st.size];
     t.style.background = st.bg ? `linear-gradient(${st.bg}, ${st.bg})` : '';
   }
